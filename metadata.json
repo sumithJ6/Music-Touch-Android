@@ -1,0 +1,8 @@
+{
+  "name": "Music Touch Android",
+  "description": "Access free music through a web interface powered by an unofficial YouTube Music API for seamless streaming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

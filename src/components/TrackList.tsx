@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Play, Plus, Sparkles, Trash2, Download, CheckCircle2 } from 'lucide-react';
 import { YTSong } from '../types';
 
 interface TrackListProps {
@@ -9,9 +9,11 @@ interface TrackListProps {
   onAddToQueue: (track: YTSong) => void;
   onStartRadio?: (track: YTSong) => void;
   onRemove?: (track: YTSong) => void;
+  downloadedIds?: string[];
+  onDownload?: (track: YTSong) => void;
 }
 
-export function TrackList({ tracks, currentTrackId, onPlay, onAddToQueue, onStartRadio, onRemove }: TrackListProps) {
+export function TrackList({ tracks, currentTrackId, onPlay, onAddToQueue, onStartRadio, onRemove, downloadedIds = [], onDownload }: TrackListProps) {
   const formatTime = (seconds?: number) => {
     if (!seconds) return '--:--';
     const m = Math.floor(seconds / 60);
@@ -86,13 +88,29 @@ export function TrackList({ tracks, currentTrackId, onPlay, onAddToQueue, onStar
               </div>
 
               <div className="flex items-center justify-end space-x-1 sm:space-x-4 pr-4">
+                {onDownload && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!downloadedIds.includes(track.videoId)) {
+                        onDownload(track);
+                      }
+                    }}
+                    className={`opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 transition rounded-full hover:bg-zinc-700/50 ${
+                      downloadedIds.includes(track.videoId) ? 'text-pink-500' : 'text-zinc-400 hover:text-white'
+                    }`}
+                    title={downloadedIds.includes(track.videoId) ? "Downloaded" : "Download mock (offline caching)"}
+                  >
+                    {downloadedIds.includes(track.videoId) ? <CheckCircle2 className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+                  </button>
+                )}
                 {onStartRadio && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       onStartRadio(track);
                     }}
-                    className="opacity-0 group-hover:opacity-100 p-2 text-zinc-400 hover:text-blue-400 transition rounded-full hover:bg-zinc-700/50"
+                    className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-blue-400 transition rounded-full hover:bg-zinc-700/50"
                     title="Start Song Radio"
                   >
                     <Sparkles className="w-4 h-4" />
@@ -104,7 +122,7 @@ export function TrackList({ tracks, currentTrackId, onPlay, onAddToQueue, onStar
                       e.stopPropagation();
                       onRemove(track);
                     }}
-                    className="opacity-0 group-hover:opacity-100 p-2 text-zinc-400 hover:text-red-400 transition flex-shrink-0 rounded-full hover:bg-zinc-700/50"
+                    className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-red-400 transition flex-shrink-0 rounded-full hover:bg-zinc-700/50"
                     title="Remove"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -115,7 +133,7 @@ export function TrackList({ tracks, currentTrackId, onPlay, onAddToQueue, onStar
                     e.stopPropagation();
                     onAddToQueue(track);
                   }}
-                  className="opacity-0 group-hover:opacity-100 p-2 text-zinc-400 hover:text-white transition rounded-full hover:bg-zinc-700/50"
+                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-white transition rounded-full hover:bg-zinc-700/50"
                   title="Add to Queue"
                 >
                   <Plus className="w-4 h-4" />

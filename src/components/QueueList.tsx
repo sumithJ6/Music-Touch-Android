@@ -1,6 +1,6 @@
 import React from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
-import { Play, GripVertical, Trash2, Sparkles } from 'lucide-react';
+import { Play, GripVertical, Trash2, Sparkles, Shuffle } from 'lucide-react';
 import { YTSong } from '../types';
 
 interface QueueListProps {
@@ -10,9 +10,10 @@ interface QueueListProps {
   onReorder: (newQueue: YTSong[]) => void;
   onRemove: (index: number) => void;
   onStartRadio?: (track: YTSong) => void;
+  onShuffle?: () => void;
 }
 
-export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemove, onStartRadio }: QueueListProps) {
+export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemove, onStartRadio, onShuffle }: QueueListProps) {
   const handleDragEnd = (result: DropResult) => {
     if (!result.destination) return;
 
@@ -45,7 +46,19 @@ export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemov
   return (
     <div className="px-6 py-4 flex-1 overflow-y-auto pb-32">
       <div className="max-w-5xl mx-auto">
-        <h2 className="text-xl font-semibold mb-4 text-white">Play Queue</h2>
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <h2 className="text-xl font-semibold text-white">Play Queue</h2>
+          {onShuffle && queue.length > 1 && (
+            <button
+              onClick={onShuffle}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-pink-400 hover:text-pink-300 bg-pink-500/10 hover:bg-pink-500/15 border border-pink-500/15 hover:border-pink-500/30 rounded-xl transition cursor-pointer shadow-sm active:scale-[0.98]"
+              title="Shuffle all tracks in the queue while preserving the playing track"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              <span>Shuffle Queue</span>
+            </button>
+          )}
+        </div>
         <DragDropContext onDragEnd={handleDragEnd}>
           <Droppable droppableId="queue-list">
             {(provided) => (
@@ -118,7 +131,7 @@ export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemov
                             {onStartRadio && (
                               <button
                                 onClick={() => onStartRadio(track)}
-                                className="opacity-0 group-hover:opacity-100 p-2 text-zinc-400 hover:text-blue-400 transition flex-shrink-0"
+                                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-blue-400 transition flex-shrink-0"
                                 title="Start Song Radio"
                               >
                                 <Sparkles className="w-4 h-4" />
@@ -126,7 +139,7 @@ export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemov
                             )}
                             <button
                               onClick={() => onRemove(idx)}
-                              className="opacity-0 group-hover:opacity-100 p-2 text-zinc-400 hover:text-red-400 transition flex-shrink-0"
+                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-red-400 transition flex-shrink-0"
                               title="Remove from Queue"
                             >
                               <Trash2 className="w-4 h-4" />

@@ -430,56 +430,75 @@ export default function App() {
   if (!hasAcceptedWarning) {
     return (
       <div className="h-screen bg-zinc-950 flex flex-col items-center justify-center font-sans p-6 overflow-y-auto selection:bg-blue-500/20 relative">
-        <div className="max-w-md w-full bg-zinc-900/80 backdrop-blur-3xl border border-zinc-800 rounded-3xl p-8 sm:p-10 flex flex-col shadow-2xl space-y-8 my-8 animate-in zoom-in-95 duration-300 relative z-10">
+        <div className="max-w-md w-full bg-zinc-900/80 backdrop-blur-3xl border border-zinc-800 rounded-3xl p-8 sm:p-10 flex flex-col shadow-2xl space-y-7 my-8 animate-in zoom-in-95 duration-300 relative z-10">
           
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center select-none">
-            <div className="relative mb-6">
-              <div className="w-20 h-20 bg-gradient-to-tr from-blue-600 to-blue-400 rounded-full shadow-lg shadow-blue-500/20 flex items-center justify-center border border-zinc-800/80">
-                 <Music className="w-10 h-10 text-white" />
+            <div className="relative mb-5">
+              <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-blue-400 rounded-full shadow-lg shadow-blue-500/20 flex items-center justify-center border border-zinc-800/80">
+                 <Music className="w-8 h-8 text-white" />
               </div>
             </div>
-            <h1 className="text-3xl font-black text-white tracking-tight mb-2">Music Touch</h1>
-            <p className="text-zinc-400 text-sm font-medium">Your Ultimate Personal Audio Portal.</p>
+            <h1 className="text-2xl font-black text-white tracking-tight mb-1.5">Music Touch</h1>
+            <p className="text-zinc-400 text-xs font-semibold">Offline Browser-Cached Music Arena.</p>
           </div>
 
-          <div className="bg-zinc-950/60 p-5 rounded-2xl border border-zinc-800/60 text-zinc-400 text-xs sm:text-sm leading-relaxed shadow-inner">
-            <strong className="text-white block mb-2 text-sm sm:text-base font-bold flex items-center gap-2">
-              <ListMusic className="w-4 h-4 text-blue-500 shrink-0" /> Stream Premium Audio
+          <div className="bg-zinc-950/60 p-4.5 rounded-2xl border border-zinc-800 text-zinc-400 text-xs leading-relaxed shadow-inner space-y-2">
+            <strong className="text-white block text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 border-b border-zinc-800 pb-2">
+              <ListMusic className="w-4 h-4 text-blue-500 shrink-0" /> Caching & Local Storage
             </strong>
-            Welcome to Music Touch portal! This stream environment plays songs, manages custom libraries, and queues high-fidelity recommendations seamlessly.
-          </div>
-
-          {/* Android App Promotion */}
-          <div className="bg-blue-500/5 hover:bg-blue-500/10 border border-blue-500/15 p-5 rounded-2xl space-y-3 transition-colors cursor-default group">
-            <div className="flex items-center gap-3 select-none">
-              <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0 border border-blue-500/20 group-hover:bg-blue-500/30 transition-colors">
-                <Smartphone className="w-5 h-5 text-blue-500" />
-              </div>
-              <div>
-                <h3 className="text-white font-bold text-sm sm:text-base tracking-tight">PWA Browser Installable</h3>
-                <p className="text-blue-400/80 text-[11px] uppercase tracking-wider font-bold mt-0.5">Offline Playback Ready</p>
-              </div>
-            </div>
-            
-            <p className="text-xs text-zinc-400 leading-relaxed font-medium pl-1">
-              Optimize playback using browser caching. Download standard tracks and listen to them offline seamlessly across any device.
+            <p>
+              To ensure 100% data preservation and play music entirely offline, this portal preserves your playlists, listening history, custom queues, and downloaded audio tracks within the <strong>Browser cache storage and LocalStorage</strong>.
             </p>
           </div>
 
+          {/* Detailed Browser Download Instructions */}
+          <div className="border border-zinc-800 p-5 rounded-2xl space-y-4 bg-zinc-950/40">
+            <div className="flex items-center gap-2.5">
+              <Smartphone className="w-4 h-4 text-blue-500" />
+              <h3 className="text-white font-bold text-xs uppercase tracking-wider">Browser App Installation</h3>
+            </div>
+            
+            <div className="space-y-3 text-[11px] text-zinc-400 leading-normal">
+              <div className="flex gap-2.5 items-start">
+                <div className="font-mono text-blue-500 px-1 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] h-4.5 flex items-center justify-center shrink-0">1</div>
+                <div>
+                  <span className="text-white font-semibold block mb-0.5">Desktop Browser (Chrome / Edge):</span>
+                  Look for the <span className="text-blue-400 font-semibold font-mono">Install</span> icon directly in your URL bar, or click <span className="text-zinc-300">Settings &gt; Save and Share &gt; Install page as app</span>.
+                </div>
+              </div>
+              
+              <div className="flex gap-2.5 items-start">
+                <div className="font-mono text-blue-500 px-1 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] h-4.5 flex items-center justify-center shrink-0">2</div>
+                <div>
+                  <span className="text-white font-semibold block mb-0.5">iOS Safari (iPhone & iPad):</span>
+                  Tap Safari's <span className="text-blue-400 font-semibold font-mono">Share</span> button at the bottom of the screen, scroll down, and select <span className="text-white font-bold">"Add to Home Screen"</span>.
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 items-start">
+                <div className="font-mono text-blue-500 px-1 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] h-4.5 flex items-center justify-center shrink-0">3</div>
+                <div>
+                  <span className="text-white font-semibold block mb-0.5">Android Chrome:</span>
+                  Tap the three-dots menu icon on the top right, and select <span className="text-white font-bold">"Install App"</span> or <span className="text-zinc-300">"Add to Home Screen"</span>.
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Accept Continue Option */}
-          <div className="pt-2">
+          <div className="pt-1">
             <button
               onClick={() => handleWarningSubmit(true)}
-              className="w-full bg-white hover:bg-zinc-200 text-zinc-950 font-black py-4 rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl shadow-white/5 cursor-pointer text-sm active:scale-[0.98] tracking-wide"
+              className="w-full bg-white hover:bg-zinc-200 text-zinc-950 font-black py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-xl shadow-white/5 cursor-pointer text-xs uppercase tracking-wider active:scale-[0.98]"
             >
-              <Check className="w-5 h-5 text-blue-600 shrink-0" /> Enter Stream Environment
+              <Check className="w-4 h-4 text-blue-600 shrink-0 font-black" /> Enter Stream Environment
             </button>
             
             {/* Bug Support Info */}
-            <div className="text-center text-[11px] text-zinc-500 font-medium select-none mt-6">
-              Support contact:{" "}
-              <a href="mailto:shadowfighter6480@gmail.com" className="text-blue-400 hover:text-blue-300 transition-colors">
+            <div className="text-center text-[10px] text-zinc-500 font-medium select-none mt-5 uppercase tracking-wider">
+              Technical Portal Support:{" "}
+              <a href="mailto:shadowfighter6480@gmail.com" className="text-blue-400 hover:text-blue-300 transition-colors lowercase font-mono">
                 shadowfighter6480@gmail.com
               </a>
             </div>
@@ -519,7 +538,7 @@ export default function App() {
 
         {/* Offline Banner alerts */}
         {isOffline && (
-          <div className="bg-red-550/20 border-b border-red-500/10 py-2.5 px-4 flex items-center justify-center gap-2 text-xs text-red-400 font-mono animate-pulse">
+          <div className="bg-red-500/20 border-b border-red-500/10 py-2.5 px-4 flex items-center justify-center gap-2 text-xs text-red-400 font-mono transition-opacity">
             <WifiOff className="w-4 h-4 shrink-0" />
             <span>Connection dropped. Displaying downloaded offline songs list.</span>
           </div>
@@ -604,14 +623,56 @@ export default function App() {
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center p-12 text-zinc-500">
-                <div className="w-16 h-16 bg-zinc-900 rounded-2xl flex items-center justify-center mb-4 shadow-inner">
-                  <Download className="w-6 h-6 text-zinc-600" />
+              <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 pb-32">
+                <div className="max-w-md mx-auto bg-zinc-900/60 border border-zinc-900 rounded-3xl p-6 sm:p-8 flex flex-col items-center text-center space-y-6">
+                  <div className="w-14 h-14 bg-blue-500/10 border border-blue-500/15 rounded-2xl flex items-center justify-center shadow-inner">
+                    <Download className="w-6 h-6 text-blue-500" />
+                  </div>
+                  
+                  <div>
+                    <h2 className="text-base font-bold text-white mb-2 select-none">No Offline Downloads</h2>
+                    <p className="text-zinc-400 text-xs leading-relaxed max-w-sm">
+                      Your offline archive is empty. Tap the three-dots <span className="text-blue-500">•••</span> options menu on any track and select <span className="text-zinc-200">Download Offline</span> to cache streams directly in your browser.
+                    </p>
+                  </div>
+
+                  {/* Browser PWA App download instructions */}
+                  <div className="w-full pt-5 border-t border-zinc-800/60 text-left space-y-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                      <Smartphone className="w-3.5 h-3.5 text-blue-500" />
+                      Download App in Browser Only
+                    </h3>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                      You can download and run this app entirely independent of App Stores. It operates out of browser sandbox caching:
+                    </p>
+
+                    <div className="space-y-3.5 text-[11px] text-zinc-400">
+                      <div className="flex gap-2.5 items-start">
+                        <span className="font-mono text-blue-500 px-1.5 py-0.5 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] shrink-0 font-bold leading-none">A</span>
+                        <div>
+                          <strong className="text-zinc-200 block">Desktop App (Chrome & My browsers):</strong>
+                          Look at the right side of your search/address bar and tap the <span className="text-blue-400 font-semibold underline">Install App</span> icon, or click triple dots <span className="text-zinc-300">&gt; Save and Share &gt; Install page as app</span>.
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2.5 items-start">
+                        <span className="font-mono text-blue-500 px-1.5 py-0.5 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] shrink-0 font-bold leading-none">B</span>
+                        <div>
+                          <strong className="text-zinc-200 block">iPhone / iPad Safari:</strong>
+                          Tap the Safari browser <span className="text-blue-400 font-semibold underline">Share</span> button at the bottom navigation drawer, scroll down, and select <span className="text-white font-bold">"Add to Home Screen"</span>.
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2.5 items-start">
+                        <span className="font-mono text-blue-500 px-1.5 py-0.5 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] shrink-0 font-bold leading-none">C</span>
+                        <div>
+                          <strong className="text-zinc-200 block">Android Mobile (Chrome):</strong>
+                          Click on Chrome's options dots near your URL bar and tap <span className="text-white font-bold">"Install App"</span> / <span className="text-zinc-300">"Add to Home Screen"</span>.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <h2 className="text-base font-bold text-white mb-1.5 select-none">No Offline Downloads</h2>
-                <p className="text-zinc-400 max-w-xs text-center text-[11px] leading-relaxed">
-                  Download songs via the three-dots context menu to listen whenever internet is unavailable.
-                </p>
               </div>
             )
           ) : searchResults.length > 0 ? (
@@ -716,7 +777,7 @@ export default function App() {
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input type="checkbox" checked={aiEnabled} onChange={(e) => setAiEnabled(e.target.checked)} className="sr-only peer" />
-                  <div className="w-8 h-4.5 bg-zinc-850 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-450 after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-blue-600"></div>
+                  <div className="w-8 h-4.5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-400 after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-blue-600"></div>
                 </label>
               </div>
 
@@ -742,7 +803,7 @@ export default function App() {
                       className={`py-2 text-[10px] rounded-lg font-black border transition-all text-center cursor-pointer ${
                         (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
                           ? 'bg-blue-600 border-blue-400 text-white shadow shadow-blue-600/10'
-                          : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
                       }`}
                     >
                       {mins === 0 ? 'Off' : `${mins}M`}
@@ -772,7 +833,7 @@ export default function App() {
 
             <button 
               onClick={() => setIsSettingsOpen(false)}
-              className="mt-6 w-full bg-white hover:bg-zinc-150 text-zinc-950 font-black py-3 rounded-xl transition active:scale-[0.98] cursor-pointer text-xs uppercase tracking-wider text-center"
+              className="mt-6 w-full bg-white hover:bg-zinc-200 text-zinc-950 font-black py-3 rounded-xl transition active:scale-[0.98] cursor-pointer text-xs uppercase tracking-wider text-center"
               type="button"
             >
               Close Control Panel

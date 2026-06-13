@@ -208,7 +208,7 @@ export function PlaylistsView({
                     <button
                       type="button"
                       onClick={() => setShowCreateModal(false)}
-                      className="flex-1 bg-zinc-800 hover:bg-zinc-750 text-white font-semibold py-2.5 rounded-xl transition text-xs cursor-pointer"
+                      className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-white font-semibold py-2.5 rounded-xl transition text-xs cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -245,7 +245,7 @@ export function PlaylistsView({
                       <div
                         key={playlist.id}
                         onClick={() => handleOpenPlaylist(playlist)}
-                        className="group bg-zinc-900/60 hover:bg-zinc-850/80 border border-zinc-850 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-md hover:shadow-blue-500/2 transition-all duration-300 relative overflow-hidden"
+                        className="group bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-md hover:shadow-blue-500/2 transition-all duration-300 relative overflow-hidden"
                       >
                         <img
                           src={firstImage}
@@ -253,7 +253,7 @@ export function PlaylistsView({
                           className="w-16 h-16 object-cover rounded-xl shadow group-hover:scale-105 transition-transform duration-300"
                         />
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-white text-sm font-bold truncate group-hover:text-blue-450 transition-colors">{playlist.name}</h4>
+                          <h4 className="text-white text-sm font-bold truncate group-hover:text-blue-400 transition-colors">{playlist.name}</h4>
                           <p className="text-zinc-500 text-xs truncate mt-0.5">{playlist.songs.length} {playlist.songs.length === 1 ? 'song' : 'songs'}</p>
                           {playlist.description && (
                             <p className="text-zinc-400 text-[10px] truncate mt-1">{playlist.description}</p>
@@ -292,7 +292,7 @@ export function PlaylistsView({
                   placeholder="E.g., acoustic morning, synthwave chill, jazz study..."
                   value={playlistSearchQuery}
                   onChange={(e) => setPlaylistSearchQuery(e.target.value)}
-                  className="flex-1 bg-zinc-950 border border-zinc-855 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all font-medium"
+                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all font-medium"
                 />
                 <button
                   type="submit"
@@ -316,7 +316,7 @@ export function PlaylistsView({
                       <div
                         key={`${pubPlaylist.playlistId}-${idx}`}
                         onClick={() => handleSelectPublicPlaylist(pubPlaylist)}
-                        className="group bg-zinc-900/40 hover:bg-zinc-850/60 border border-zinc-850 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-sm hover:shadow-blue-500/1 transition-all duration-300 text-left"
+                        className="group bg-zinc-900/40 hover:bg-zinc-800/60 border border-zinc-800 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-sm hover:shadow-blue-500/1 transition-all duration-300 text-left"
                       >
                         <img
                           src={fallbackImg}
@@ -346,7 +346,7 @@ export function PlaylistsView({
             {/* Back button */}
             <button
               onClick={() => setViewPlaylistsMode('list')}
-              className="flex items-center gap-2 text-zinc-400 hover:text-white font-bold text-xs tracking-tight py-2 px-3.5 bg-zinc-900 border border-zinc-850 rounded-xl cursor-pointer transition active:scale-[0.98]"
+              className="flex items-center gap-2 text-zinc-400 hover:text-white font-bold text-xs tracking-tight py-2 px-3.5 bg-zinc-900 border border-zinc-800 rounded-xl cursor-pointer transition active:scale-[0.98]"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back to Library</span>
@@ -361,7 +361,7 @@ export function PlaylistsView({
               <div className="space-y-6">
                 
                 {/* Hero Card block */}
-                <div className="bg-zinc-900/80 border border-zinc-850 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center md:items-start relative overflow-hidden shadow-2xl">
+                <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center md:items-start relative overflow-hidden shadow-2xl">
                   {/* Subtle decorative glow */}
                   <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
                   
@@ -425,7 +425,7 @@ export function PlaylistsView({
                           className={`flex items-center gap-2 py-3 px-5 rounded-xl font-bold text-xs select-none cursor-pointer border transition-all active:scale-[0.98] ${
                             hasJustImported
                               ? 'bg-emerald-600/10 border-emerald-500/35 text-emerald-400 cursor-default'
-                              : 'bg-zinc-800 hover:bg-zinc-750 border-zinc-750 text-blue-400 hover:text-blue-300'
+                              : 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-blue-400 hover:text-blue-300'
                           }`}
                         >
                           <FolderHeart className="w-4 h-4 shrink-0" />

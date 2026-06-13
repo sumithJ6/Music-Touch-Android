@@ -407,7 +407,7 @@ export function Player({
                     className={`p-1 text-[9px] text-left border rounded-lg transition-all cursor-pointer ${
                       acousticPreset === preset.name
                         ? 'bg-blue-600/10 border-blue-500/30 text-blue-400'
-                        : 'bg-zinc-950 border-zinc-850 hover:border-zinc-800 text-zinc-400'
+                        : 'bg-zinc-950 border-zinc-800 hover:border-zinc-800 text-zinc-400'
                     }`}
                   >
                     <div className="font-bold">{preset.name}</div>
@@ -423,7 +423,7 @@ export function Player({
 
       {/* Embedded Seek/Progress Slider bar on the bottom boundary with clear timing blocks */}
       <div className="w-full mt-2 group px-1 flex items-center gap-2.5 min-w-0">
-        <span className="font-mono text-[10px] text-zinc-550 shrink-0 w-8 text-left select-none">{formatTime(played)}</span>
+        <span className="font-mono text-[10px] text-zinc-500 shrink-0 w-8 text-left select-none">{formatTime(played)}</span>
         
         <div className="flex-1 relative pb-0.5">
           <input
@@ -439,12 +439,12 @@ export function Player({
               playerRef.current?.seekTo(val, 'seconds');
               onPositionChange(val);
             }}
-            className="w-full h-1 bg-zinc-850 group-hover:h-1.5 rounded-full appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all block outline-none"
+            className="w-full h-1 bg-zinc-800 group-hover:h-1.5 rounded-full appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all block outline-none"
             style={{ WebkitAppearance: 'none' }}
           />
         </div>
 
-        <span className="font-mono text-[10px] text-zinc-555 shrink-0 w-8 text-right select-none">{formatTime(duration)}</span>
+        <span className="font-mono text-[10px] text-zinc-500 shrink-0 w-8 text-right select-none">{formatTime(duration)}</span>
       </div>
 
     </div>

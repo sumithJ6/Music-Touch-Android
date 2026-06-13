@@ -159,7 +159,7 @@ export function TrackActionsMenu({
                         setIsOpen(false);
                         setShowPlaylistSubmenu(false);
                       }}
-                      className="w-full flex items-center px-6 py-2 text-xs text-zinc-350 hover:bg-zinc-800 transition-colors truncate text-left cursor-pointer font-medium"
+                      className="w-full flex items-center px-6 py-2 text-xs text-zinc-300 hover:bg-zinc-800 transition-colors truncate text-left cursor-pointer font-medium"
                     >
                       <FolderHeart className="w-3.5 h-3.5 text-blue-500 mr-2 shrink-0" />
                       <span className="truncate">{playlist.name}</span>

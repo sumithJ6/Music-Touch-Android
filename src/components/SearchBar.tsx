@@ -119,7 +119,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
         {/* Unified Search trigger mock bar - clicked to open the hovering search modal panel */}
         <div 
           onClick={() => setIsOpen(true)}
-          className="flex-1 min-w-0 max-w-xl mx-auto flex items-center gap-2 bg-zinc-900 hover:bg-zinc-850 border border-zinc-850 hover:border-zinc-800 rounded-full py-1.5 sm:py-2 px-3 sm:px-4 text-[11px] sm:text-sm text-zinc-400 font-medium cursor-pointer transition relative group hover:shadow-lg hover:shadow-blue-500/2 select-none"
+          className="flex-1 min-w-0 max-w-xl mx-auto flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-full py-1.5 sm:py-2 pl-3 sm:pl-4 pr-8 text-[11px] sm:text-sm text-zinc-400 font-medium cursor-pointer transition relative group hover:shadow-lg hover:shadow-blue-500/2 select-none"
         >
           <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 group-hover:scale-105 transition-transform shrink-0" />
           <span className="truncate">Search catalog, playlists, artists...</span>
@@ -242,7 +242,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
                         <button
                           type="button"
                           onClick={() => handleSearchSubmit(recSearch)}
-                          className="flex-1 text-left text-xs sm:text-sm text-zinc-350 cursor-pointer flex items-center gap-2 truncate font-medium"
+                          className="flex-1 text-left text-xs sm:text-sm text-zinc-300 cursor-pointer flex items-center gap-2 truncate font-medium"
                         >
                           <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
                           <span className="truncate">{recSearch}</span>

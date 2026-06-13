@@ -110,7 +110,7 @@ export function QueueList({
                           {/* Drag handle */}
                           <div 
                             {...provided.dragHandleProps}
-                            className="w-8 text-center text-zinc-500 hover:text-zinc-350 cursor-grab active:cursor-grabbing flex items-center justify-center shrink-0"
+                            className="w-8 text-center text-zinc-500 hover:text-zinc-300 cursor-grab active:cursor-grabbing flex items-center justify-center shrink-0"
                           >
                             <GripVertical className="w-4 h-4" />
                           </div>

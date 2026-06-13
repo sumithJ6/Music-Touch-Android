@@ -42,6 +42,7 @@ export function Player({
   
   const playerRef = useRef<ReactPlayer>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hasSeekedRef = useRef<string | null>(null);
 
   const cleanSongTitle = (title?: string) => {
     if (!title) return '';
@@ -49,11 +50,12 @@ export function Player({
     return cleaned || title;
   };
 
-  // Setup Media Session API
+  // Setup Media Session API and Initial Seek
   useEffect(() => {
-    if (initialPosition && playerRef.current) {
+    if (initialPosition && playerRef.current && currentTrack && hasSeekedRef.current !== currentTrack.videoId) {
       playerRef.current.seekTo(initialPosition, 'seconds');
       setPlayed(initialPosition);
+      hasSeekedRef.current = currentTrack.videoId;
     }
 
     if ('mediaSession' in navigator && currentTrack) {
@@ -62,7 +64,7 @@ export function Player({
         artist: Array.isArray(currentTrack.artist)
           ? currentTrack.artist.map(a => a.name).join(', ')
           : currentTrack.artist?.name || 'Unknown Artist',
-        album: currentTrack.album?.name || 'YouTube',
+        album: currentTrack.album?.name || 'Album',
         artwork: [
           { src: currentTrack.thumbnails?.[1]?.url || currentTrack.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop', sizes: '512x512', type: 'image/jpeg' }
         ]
@@ -80,7 +82,7 @@ export function Player({
         navigator.mediaSession.setActionHandler('nexttrack', null);
       };
     }
-  }, [currentTrack, initialPosition, onPlayPause, onNext, onPrevious]);
+  }, [currentTrack]); // Only re-run when the track actually changes
 
   // Infinite ambient or active canvas visualizer loop
   useEffect(() => {
@@ -116,19 +118,23 @@ export function Player({
       for (let i = 0; i < count; i++) {
         const factor = (i / count) * Math.PI * 4;
         const wave = Math.sin(factor + phase) * Math.cos(factor * 0.4 - phase * 0.6);
-        const barHeight = (Math.abs(wave) * (height / 2.2) * multiplier) + 2;
+        const barHeight = (Math.abs(wave) * (height / 1.8) * multiplier) + 2;
         
         const x = (i / count) * width;
         const y = height - barHeight;
         
         // Draw elegant gradient columns with subtle glow
         const grad = ctx.createLinearGradient(x, y, x, height);
-        grad.addColorStop(0, 'rgba(236, 72, 153, 0.45)'); // pink-500
-        grad.addColorStop(0.5, 'rgba(59, 130, 246, 0.2)'); // blue-500
+        grad.addColorStop(0, 'rgba(236, 72, 153, 0.6)'); // pink-500
+        grad.addColorStop(0.5, 'rgba(59, 130, 246, 0.3)'); // blue-500
         grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
         
         ctx.fillStyle = grad;
+        // adding a subtle shadow to bars
+        ctx.shadowColor = 'rgba(236, 72, 153, 0.2)';
+        ctx.shadowBlur = 8;
         ctx.fillRect(x, y, barWidth, barHeight);
+        ctx.shadowBlur = 0; // reset
       }
 
       animId = requestAnimationFrame(render);
@@ -162,12 +168,12 @@ export function Player({
     : currentTrack.artist?.name;
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[94%] max-w-5xl bg-zinc-950/85 backdrop-blur-xl border border-zinc-800/80 rounded-2xl shadow-3xl shadow-pink-500/5 z-50 flex flex-col p-3 transition-all duration-350 hover:border-pink-500/30 overflow-hidden">
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[94%] max-w-5xl bg-zinc-950/85 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl shadow-2xl shadow-black/80 z-50 flex flex-col p-3 transition-all duration-350 hover:border-pink-500/40 overflow-hidden">
       
       {/* Dynamic Animated Canvas Spectrum Visualizer (Rendered in background of track container) */}
       <canvas 
         ref={canvasRef} 
-        className="absolute inset-0 w-full h-full pointer-events-none rounded-2xl opacity-40 -z-10" 
+        className="absolute inset-x-0 bottom-0 w-full h-[150%] pointer-events-none opacity-50 -z-10 translate-y-1/4" 
       />
 
       {/* Hidden ReactPlayer inside player */}
@@ -207,20 +213,25 @@ export function Player({
         
         {/* Left column: Track image and identifiers */}
         <div className="flex items-center flex-1 min-w-0 md:max-w-[30%]">
-          <img 
-            src={currentThumbnail} 
-            alt="artwork" 
-            className={`w-11 h-11 sm:w-13 sm:h-13 rounded-xl object-cover flex-shrink-0 shadow-lg border border-zinc-805/50 transition-transform duration-500 ${isPlaying ? 'rotate-3' : 'scale-95 opacity-80'}`} 
-          />
+          <div className="relative shrink-0">
+            {isPlaying && (
+               <div className="absolute inset-0 bg-pink-500 blur-xl opacity-20 rounded-full animate-pulse-slow"></div>
+            )}
+            <img 
+              src={currentThumbnail} 
+              alt="artwork" 
+              className={`relative z-10 w-11 h-11 sm:w-13 sm:h-13 rounded-xl object-cover flex-shrink-0 shadow-lg border border-zinc-800/50 transition-transform duration-500 ${isPlaying ? 'scale-105' : 'scale-95 opacity-80'}`} 
+            />
+          </div>
           <div className="ml-3 flex-1 min-w-0 select-none">
-            <h4 className="text-white font-bold text-xs sm:text-sm line-clamp-1 leading-tight tracking-tight hover:text-pink-450 transition-colors" title={currentTrack.name}>
+            <h4 className="text-white font-bold text-xs sm:text-sm line-clamp-1 leading-tight tracking-tight hover:text-pink-400 transition-colors cursor-pointer" title={currentTrack.name}>
               {cleanSongTitle(currentTrack.name)}
             </h4>
             <div className="text-zinc-400 text-[10px] sm:text-xs truncate mt-1 flex items-center gap-1.5 leading-none">
-              <span className="truncate font-semibold text-zinc-300">{artistName || 'Unknown Artist'}</span>
-              <span className="text-zinc-700">•</span>
-              <span className="font-mono text-zinc-400 whitespace-nowrap bg-zinc-900/60 px-1.5 py-0.5 rounded border border-zinc-800/40">
-                {formatTime(played)}/{formatTime(duration)}
+              <span className="truncate font-medium text-zinc-350">{artistName || 'Unknown Artist'}</span>
+              <span className="text-zinc-700 font-bold">•</span>
+              <span className="font-mono text-zinc-400 whitespace-nowrap bg-zinc-900/80 px-1.5 py-0.5 rounded border border-zinc-800/60 shadow-inner">
+                {formatTime(played)} / {formatTime(duration)}
               </span>
             </div>
           </div>

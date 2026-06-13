@@ -117,41 +117,53 @@ export function QueueList({
 
                           {/* Index / Equalizer playing animation */}
                           <div 
-                            className="w-8 text-center text-zinc-500 text-sm group-hover:hidden flex items-center justify-center cursor-pointer shrink-0"
+                            className="w-6 text-center text-zinc-500 text-sm group-hover:hidden flex items-center justify-center cursor-pointer shrink-0"
                             onClick={() => onPlay(idx)}
                           >
                             {isCurrent ? (
-                              <div className="flex items-end justify-center space-x-0.5 h-4">
-                                <div className="w-1 bg-pink-500 animate-[bounce_1s_infinite] h-full" />
-                                <div className="w-1 bg-pink-500 animate-[bounce_1s_infinite_100ms] h-2/3" />
-                                <div className="w-1 bg-pink-500 animate-[bounce_1s_infinite_200ms] h-full" />
+                              <div className="flex items-end justify-center space-x-0.5 h-4 w-full">
+                                <div className="w-1 bg-pink-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                                <div className="w-1 bg-pink-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                                <div className="w-1 bg-pink-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
                               </div>
                             ) : (
-                              idx + 1
+                              <span className="opacity-60">{idx + 1}</span>
                             )}
-                          </div>
-                          
-                          {/* Play button shown on Hover */}
-                          <div 
-                            className="w-8 text-center hidden group-hover:flex items-center justify-center cursor-pointer shrink-0"
-                            onClick={() => onPlay(idx)}
-                          >
-                            <Play className="w-4 h-4 fill-white text-white" />
                           </div>
 
                           {/* Track Details */}
                           <div 
-                            className="flex items-center flex-1 min-w-0 px-2 cursor-pointer"
+                            className="flex items-center flex-1 min-w-0 px-3 cursor-pointer"
                             onClick={() => onPlay(idx)}
                           >
-                            {thumbnail && (
-                              <img src={thumbnail} alt={track.name} className="w-10 h-10 object-cover rounded mr-3 flex-shrink-0" />
-                            )}
+                            <div className="relative mr-4 shrink-0 overflow-hidden rounded-lg">
+                              {thumbnail ? (
+                                <img src={thumbnail} alt={track.name} className="w-10 h-10 sm:w-11 sm:h-11 object-cover transition-transform duration-300 group-hover:scale-105 flex-shrink-0" />
+                              ) : (
+                                <div className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-800 flex items-center justify-center">
+                                   <Play className="w-4 h-4 text-zinc-600" />
+                                </div>
+                              )}
+                              {/* Subtle overlay on hover with play icon */}
+                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[1px]">
+                                <Play className="w-5 h-5 fill-white text-white drop-shadow-md" />
+                              </div>
+                              {/* Small mobile EQ if current track */}
+                              {isCurrent && (
+                                 <div className="absolute inset-0 bg-black/50 sm:hidden flex items-center justify-center">
+                                    <div className="flex items-end space-x-0.5 h-3">
+                                      <div className="w-1 bg-pink-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                                      <div className="w-1 bg-pink-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                                      <div className="w-1 bg-pink-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                                    </div>
+                                 </div>
+                              )}
+                            </div>
                             <div className="flex-1 min-w-0 pr-2">
-                              <h4 className={`text-sm font-medium line-clamp-2 leading-tight ${isCurrent ? 'text-pink-400' : 'text-white'}`} title={track.name}>
+                              <h4 className={`text-sm sm:text-base font-semibold line-clamp-1 leading-tight tracking-tight ${isCurrent ? 'text-pink-400 font-bold' : 'text-zinc-100 group-hover:text-white transition-colors'}`} title={track.name}>
                                 {cleanSongTitle(track.name)}
                               </h4>
-                              <p className="text-zinc-400 text-xs truncate mt-0.5">{artistName || 'Unknown Artist'}</p>
+                              <p className="text-zinc-400 text-xs sm:text-sm truncate mt-0.5 group-hover:text-zinc-300 transition-colors font-medium">{artistName || 'Unknown Artist'}</p>
                             </div>
                           </div>
 

@@ -415,58 +415,60 @@ export default function App() {
 
   if (!hasAcceptedWarning) {
     return (
-      <div className="h-screen bg-zinc-950 flex flex-col items-center justify-center font-sans p-6 overflow-y-auto selection:bg-pink-500/20">
-        <div className="max-w-md w-full bg-zinc-900 border border-zinc-850 rounded-2xl p-6 sm:p-8 flex flex-col shadow-2xl space-y-6 my-8 animate-in zoom-in-95 duration-150">
+      <div className="h-screen bg-zinc-950 flex flex-col items-center justify-center font-sans p-6 overflow-y-auto selection:bg-pink-500/20 relative">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-pink-500/10 blur-[100px] rounded-full pointer-events-none"></div>
+        <div className="max-w-md w-full bg-zinc-900/80 backdrop-blur-3xl border border-zinc-800 rounded-3xl p-8 sm:p-10 flex flex-col shadow-2xl space-y-8 my-8 animate-in zoom-in-95 duration-300 relative z-10">
           
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center select-none">
-            <img src="/icon.svg" alt="Music Touch App Icon" className="w-14 h-14 rounded-full shadow-lg shadow-pink-500/20 mb-3" />
-            <h1 className="text-2xl font-black text-white tracking-tight">Music Touch</h1>
-            <p className="text-zinc-500 text-xs mt-1">Your Ultimate Personal Audio Portal</p>
+            <div className="relative mb-6">
+              <div className="absolute inset-0 bg-pink-500 blur-xl opacity-30 rounded-full animate-pulse-slow"></div>
+              <img src="/icon.svg" alt="Music Touch App Icon" className="relative w-20 h-20 rounded-full shadow-2xl shadow-pink-500/30 border border-zinc-800/80" />
+            </div>
+            <h1 className="text-3xl font-black text-white tracking-tight mb-2">Music Touch</h1>
+            <p className="text-zinc-400 text-sm font-medium">Your Ultimate Personal Audio Portal.</p>
           </div>
 
-          <p className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 text-zinc-400 text-xs leading-relaxed">
-            <strong className="text-white block mb-1 text-sm font-semibold flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-pink-500 shrink-0" /> Music Player Portal
+          <div className="bg-zinc-950/60 p-5 rounded-2xl border border-zinc-800/60 text-zinc-400 text-xs sm:text-sm leading-relaxed shadow-inner">
+            <strong className="text-white block mb-2 text-sm sm:text-base font-bold flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-pink-500 shrink-0" /> Stream Premium Audio
             </strong>
             Welcome to Music Touch portal! This stream environment plays songs, manages custom libraries, and queues high-fidelity recommendations seamlessly.
-          </p>
+          </div>
 
           {/* Android App Promotion */}
-          <div className="bg-zinc-950/20 border border-zinc-c80 p-4.5 rounded-xl space-y-Setting.5">
-            <div className="flex items-center gap-2.5 select-none">
-              <div className="w-7 h-7 rounded-full bg-pink-500/15 flex items-center justify-center shrink-0">
-                <Smartphone className="w-3.5 h-3.5 text-pink-500" />
+          <div className="bg-pink-500/5 hover:bg-pink-500/10 border border-pink-500/15 p-5 rounded-2xl space-y-3 transition-colors cursor-default group">
+            <div className="flex items-center gap-3 select-none">
+              <div className="w-10 h-10 rounded-full bg-pink-500/20 flex items-center justify-center shrink-0 border border-pink-500/20 group-hover:bg-pink-500/30 transition-colors">
+                <Smartphone className="w-5 h-5 text-pink-500" />
               </div>
               <div>
-                <h3 className="text-white font-bold text-xs">PWA Browser App Installed</h3>
-                <p className="text-zinc-500 text-[10px]">Seamless locks, cached streams & persistent play</p>
+                <h3 className="text-white font-bold text-sm sm:text-base tracking-tight">PWA Browser Installable</h3>
+                <p className="text-pink-400/80 text-[11px] uppercase tracking-wider font-bold mt-0.5">Offline Playback Ready</p>
               </div>
             </div>
             
-            <div className="space-y-2">
-              <p className="text-[11px] text-zinc-400 leading-normal">
-                Optimize playback directly using browser application caching. Listen to downloaded songs offline seamlessly without exhausting phone database units.
-              </p>
-            </div>
-          </div>
-
-          {/* Bug Support Info */}
-          <div className="text-center text-[11px] text-zinc-500 font-medium select-none">
-            Support contact:{" "}
-            <a href="mailto:shadowfighter6480@gmail.com" className="text-pink-400 hover:underline">
-              shadowfighter6480@gmail.com
-            </a>
+            <p className="text-xs text-zinc-400 leading-relaxed font-medium pl-1">
+              Optimize playback using browser caching. Download standard tracks and listen to them offline seamlessly across any device.
+            </p>
           </div>
 
           {/* Accept Continue Option */}
           <div className="pt-2">
             <button
               onClick={() => handleWarningSubmit(true)}
-              className="w-full bg-white hover:bg-zinc-150 text-zinc-950 font-black py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-lg cursor-pointer text-xs"
+              className="w-full bg-white hover:bg-zinc-200 text-zinc-950 font-black py-4 rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl shadow-white/5 cursor-pointer text-sm active:scale-[0.98] tracking-wide"
             >
-              <Check className="w-4 h-4 text-pink-600 shrink-0" /> Enter Stream Environment
+              <Check className="w-5 h-5 text-pink-600 shrink-0" /> Enter Stream Environment
             </button>
+            
+            {/* Bug Support Info */}
+            <div className="text-center text-[11px] text-zinc-500 font-medium select-none mt-6">
+              Support contact:{" "}
+              <a href="mailto:shadowfighter6480@gmail.com" className="text-pink-400 hover:text-pink-300 transition-colors">
+                shadowfighter6480@gmail.com
+              </a>
+            </div>
           </div>
 
         </div>
@@ -475,8 +477,11 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen flex bg-zinc-950 font-sans text-zinc-100 overflow-hidden select-none">
-      
+    <div className="h-screen flex bg-zinc-950 font-sans text-zinc-100 overflow-hidden select-none relative">
+      {/* Background ambient lighting */}
+      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-pink-500/5 blur-[120px] rounded-full pointer-events-none -z-10"></div>
+      <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-blue-500/5 blur-[120px] rounded-full pointer-events-none -z-10"></div>
+
       {/* Pristine Left Sidebar */}
       <Sidebar 
         viewMode={viewMode}
@@ -491,7 +496,7 @@ export default function App() {
       />
 
       {/* Main Content Pane */}
-      <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300 ${currentTrack ? 'pb-24 sm:pb-28' : ''}`}>
+      <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300 pb-[150px] sm:pb-[130px] md:pb-[90px]`}>
         
         <SearchBar 
           onSearch={handleSearch} 
@@ -625,35 +630,35 @@ export default function App() {
           )}
         </div>
 
-        {/* Improved MOBILE sticky floating settings & lists tab deck */}
-        <div className="md:hidden border-t border-zinc-900 bg-zinc-950/90 backdrop-blur-md flex justify-around py-2.5 px-4 shrink-0 z-45 relative">
+        {/* Updated MOBILE floating Navbar (Hover bar style) */}
+        <div className="md:hidden fixed bottom-[94px] sm:bottom-28 left-4 right-4 bg-zinc-900/95 backdrop-blur-2xl border border-zinc-800/80 rounded-[20px] flex justify-around items-center py-2.5 px-2 z-40 shadow-2xl shadow-black/80">
           <button 
             type="button"
             onClick={() => setViewMode('search')}
-            className={`flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${viewMode === 'search' ? 'text-pink-500 font-bold' : 'text-zinc-450'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'search' ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
-            <Search className="w-4 h-4" />
-            <span className="text-[9px] font-extrabold tracking-tight">Search</span>
+            <Search className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-bold tracking-tight">Search</span>
           </button>
 
           <button 
             type="button"
             onClick={() => { setViewMode('playlists'); setViewPlaylistsMode('list'); }}
-            className={`flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${viewMode === 'playlists' ? 'text-pink-500 font-bold' : 'text-zinc-450'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'playlists' ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
-            <Library className="w-4 h-4" />
-            <span className="text-[9px] font-extrabold tracking-tight">Library</span>
+            <Library className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-bold tracking-tight">Library</span>
           </button>
           
           <button 
             type="button"
             onClick={() => setViewMode('queue')}
-            className={`flex flex-col items-center gap-1.5 cursor-pointer transition-colors relative ${viewMode === 'queue' ? 'text-pink-500 font-bold' : 'text-zinc-450'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all relative px-2 py-1 rounded-lg ${viewMode === 'queue' ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
-            <ListMusic className="w-4 h-4" />
-            <span className="text-[9px] font-extrabold tracking-tight">Queue</span>
+            <ListMusic className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-bold tracking-tight">Queue</span>
             {queue.length > 0 && (
-              <span className="absolute -top-1 -right-1 bg-pink-500 text-white font-extrabold text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center border border-zinc-950">
+              <span className="absolute -top-0.5 right-0.5 bg-pink-500 text-white font-extrabold text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center border border-zinc-900 shadow">
                 {queue.length}
               </span>
             )}
@@ -662,19 +667,19 @@ export default function App() {
           <button 
             type="button"
             onClick={() => setViewMode('downloads')}
-            className={`flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${viewMode === 'downloads' ? 'text-pink-500 font-bold' : 'text-zinc-450'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'downloads' ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
-            <Download className="w-4 h-4" />
-            <span className="text-[9px] font-extrabold tracking-tight">Offline</span>
+            <Download className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-bold tracking-tight">Offline</span>
           </button>
           
           <button 
             type="button"
             onClick={() => setIsSettingsOpen(true)}
-            className="flex flex-col items-center gap-1.5 cursor-pointer transition-colors text-zinc-450 hover:text-pink-500"
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${isSettingsOpen ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
-            <Settings className="w-4 h-4" />
-            <span className="text-[9px] font-extrabold tracking-tight">Settings</span>
+            <Settings className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-bold tracking-tight">Settings</span>
           </button>
         </div>
 

@@ -15,6 +15,8 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [liveSuggestions, setLiveSuggestions] = useState<string[]>([]);
 
+  const [selectedIndex, setSelectedIndex] = useState<number>(-1);
+
   // Load recent searches from localStorage
   useEffect(() => {
     const saved = localStorage.getItem('recentSearches');
@@ -27,8 +29,20 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
     }
   }, []);
 
+  // Listen for Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
   // Live autocomplete debounced query fetching
   useEffect(() => {
+    setSelectedIndex(-1); // Reset selected index on query change
     if (!query.trim()) {
       setLiveSuggestions([]);
       return;
@@ -55,7 +69,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
     onSearch(searchQuery.trim());
     setViewMode('search');
     setQuery(searchQuery.trim());
-    setIsOpen(false); // Close the beautiful overlay after searching
+    setIsOpen(false);
     
     setRecentSearches(prev => {
       const filtered = prev.filter(s => s.toLowerCase() !== searchQuery.toLowerCase());
@@ -63,6 +77,23 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
       localStorage.setItem('recentSearches', JSON.stringify(updated));
       return updated;
     });
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(prev => Math.min(prev + 1, liveSuggestions.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(prev => Math.max(prev - 1, -1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (selectedIndex >= 0 && selectedIndex < liveSuggestions.length) {
+        handleSearchSubmit(liveSuggestions[selectedIndex]);
+      } else if (query.trim()) {
+        handleSearchSubmit(query);
+      }
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -148,6 +179,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
                 placeholder="Type here to search..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={handleKeyDown}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-3 pl-12 pr-11 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-pink-500 focus:border-pink-500 transition-all shadow-inner"
               />
               {query && (
@@ -176,9 +208,9 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
                         key={idx}
                         type="button"
                         onClick={() => handleSearchSubmit(suggestion)}
-                        className="w-full flex items-center hover:bg-zinc-800/40 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-zinc-200 transition cursor-pointer text-left font-medium"
+                        className={`w-full flex items-center hover:bg-zinc-800/40 rounded-xl px-3 py-2.5 text-xs sm:text-sm transition cursor-pointer text-left font-medium ${selectedIndex === idx ? 'bg-zinc-800/60 text-white border border-pink-500/30' : 'text-zinc-200 border border-transparent'}`}
                       >
-                        <Search className="w-3.5 h-3.5 text-pink-500 mr-2.5 shrink-0" />
+                        <Search className={`w-3.5 h-3.5 mr-2.5 shrink-0 ${selectedIndex === idx ? 'text-pink-400' : 'text-pink-500'}`} />
                         <span className="truncate">{suggestion}</span>
                       </button>
                     ))}
@@ -231,34 +263,6 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
                   </div>
                 </div>
               )}
-
-              {/* Static popular chips */}
-              <div className="space-y-2 border-t border-zinc-800/60 pt-4">
-                <div className="text-zinc-500 text-[10px] uppercase font-bold tracking-wider px-1 flex items-center gap-1 select-none">
-                  <Compass className="w-3 h-3 text-pink-500" /> Explore Vibing Suggestions
-                </div>
-                <div className="grid grid-cols-2 gap-2 mt-1">
-                  {[
-                    "Lofi study coding",
-                    "Synthwave Retro hits",
-                    "Acoustic Pop chillers",
-                    "Jazz Cafe lounge beats",
-                    "Workout Pump Motivation",
-                    "Relaxing Piano background"
-                  ].map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => handleSearchSubmit(chip)}
-                      className="flex items-center gap-2 text-left text-[11px] sm:text-xs bg-zinc-950 hover:bg-zinc-850 hover:border-pink-500/10 text-zinc-400 border border-zinc-800 rounded-xl p-3 cursor-pointer transition text-ellipsis overflow-hidden whitespace-nowrap font-medium"
-                    >
-                      <span className="text-pink-500 shrink-0">✨</span>
-                      <span className="truncate">{chip}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
             </div>
 
           </div>

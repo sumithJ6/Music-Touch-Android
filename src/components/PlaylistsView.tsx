@@ -88,12 +88,12 @@ export function PlaylistsView({
         setSelectedPlaylist({
           id: pubPlaylist.playlistId,
           name: pubPlaylist.name,
-          description: `Public YTMusic Playlist by ${pubPlaylist.artist?.name || 'YouTube'}`,
+          description: `Global Music Catalog collection by ${pubPlaylist.artist?.name || 'Premium Catalog'}`,
           songs: mappedSongs,
           createdAt: Date.now(),
           isLocal: false,
           thumbnails: pubPlaylist.thumbnails,
-          artistName: pubPlaylist.artist?.name
+          artistName: pubPlaylist.artist?.name || 'Curated'
         });
       }
     } catch (e) {
@@ -270,27 +270,27 @@ export function PlaylistsView({
             </div>
 
             {/* Discover Public Playlists from YouTube section */}
-            <div className="space-y-4 pt-4 border-t border-zinc-900">
+            <div className="space-y-4 pt-6 mt-8 border-t border-zinc-800/80">
               <div>
-                <h3 className="text-sm font-semibold tracking-wide text-zinc-500 uppercase">Search Public YouTube Playlists</h3>
-                <p className="text-[11px] text-zinc-400 mt-1">Look up and explore playlists directly from YouTube Music using the unofficial API.</p>
+                <h3 className="text-sm font-bold tracking-tight text-white mb-0.5 flex items-center gap-1.5"><Search className="w-4 h-4 text-pink-500" /> Discover Global Playlists</h3>
+                <p className="text-xs text-zinc-400 mt-1">Explore our vast premium network of curated playlists globally.</p>
               </div>
 
               <form onSubmit={handlePublicSearch} className="flex gap-2 max-w-lg">
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Hits, Rock Classics, Jazz, Coding, Lofi..."
+                  placeholder="e.g. Hits, Rock Classics, Coding, Lofi..."
                   value={playlistSearchQuery}
                   onChange={(e) => setPlaylistSearchQuery(e.target.value)}
-                  className="flex-1 bg-zinc-900/90 border border-zinc-850 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-pink-500 placeholder-zinc-500"
+                  className="flex-1 bg-zinc-950/80 border border-zinc-800/80 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-pink-500 placeholder-zinc-500 shadow-inner hover:border-zinc-700/80 transition-colors"
                 />
                 <button
                   type="submit"
                   disabled={isSearchingPublic}
-                  className="bg-zinc-800 hover:bg-zinc-750 text-white font-bold p-2.5 rounded-xl cursor-pointer shrink-0 border border-zinc-800"
+                  className="bg-zinc-800 hover:bg-zinc-700 text-white font-bold p-3 rounded-xl cursor-pointer shrink-0 border border-zinc-700 transition-colors"
                 >
-                  {isSearchingPublic ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+                  {isSearchingPublic ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
                 </button>
               </form>
 
@@ -301,18 +301,18 @@ export function PlaylistsView({
                     return (
                       <div
                         key={`${pub.playlistId}-${idx}`}
-                        className="group bg-zinc-900/40 hover:bg-zinc-850/60 border border-zinc-850 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-pink-500/20 transition-all duration-300"
+                        className="group bg-zinc-900/40 hover:bg-zinc-800/80 border border-zinc-800/60 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-pink-500/20 shadow-sm hover:shadow-pink-500/5 transition-all duration-300"
                         onClick={() => handleSelectPublicPlaylist(pub)}
                       >
                         <img
                           src={pubThumbnail}
                           alt={pub.name}
-                          className="w-16 h-16 object-cover rounded-xl shadow"
+                          className="w-16 h-16 object-cover rounded-xl shadow border border-zinc-800/40"
                         />
                         <div className="flex-1 min-w-0">
-                          <span className="text-[8px] bg-pink-500/10 text-pink-400 border border-pink-500/15 font-bold uppercase tracking-widest px-1.5 py-0.5 rounded-md">Public YT</span>
-                          <h4 className="text-white text-sm font-bold truncate mt-1 px-0.5">{pub.name}</h4>
-                          <p className="text-zinc-500 text-xs truncate mt-0.5">By {pub.artist?.name || 'YouTube'}</p>
+                          <span className="text-[9px] bg-pink-500/10 text-pink-400 border border-pink-500/15 font-extrabold uppercase tracking-widest px-1.5 py-0.5 rounded-md">Global Mix</span>
+                          <h4 className="text-white text-sm font-bold truncate mt-1.5 px-0.5 block hover:text-pink-400 transition-colors">{pub.name}</h4>
+                          <p className="text-zinc-400 text-xs truncate mt-0.5 px-0.5">By {pub.artist?.name || 'Curated'}</p>
                         </div>
                       </div>
                     );
@@ -337,7 +337,7 @@ export function PlaylistsView({
             {isLoadingSongs ? (
               <div className="flex flex-col items-center justify-center p-32 space-y-3">
                 <Loader2 className="w-8 h-8 text-pink-500 animate-spin" />
-                <p className="text-xs text-zinc-400 font-medium">Fetching tracks from YouTube Music playlist...</p>
+                <p className="text-xs text-zinc-400 font-medium">Loading tracks from Global Music Catalog...</p>
               </div>
             ) : selectedPlaylist ? (
               <div className="space-y-6">
@@ -353,8 +353,8 @@ export function PlaylistsView({
                     className="w-40 h-40 sm:w-48 sm:h-48 object-cover rounded-2xl shadow-2xl shadow-black/80"
                   />
                   <div className="flex-1 flex flex-col justify-end text-center md:text-left min-w-0 mt-2">
-                    <span className="text-[10px] font-bold text-pink-500 uppercase tracking-widest block bg-pink-500/10 border border-pink-500/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5">
-                      {selectedPlaylist.isLocal ? 'Local Playlist' : 'Public YT Playlist'}
+                    <span className="text-[10px] font-bold text-pink-500 uppercase tracking-widest block bg-pink-500/10 border border-pink-500/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5 shadow-sm">
+                      {selectedPlaylist.isLocal ? 'Personal Collection' : 'Global Playlist Catalog'}
                     </span>
                     <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight line-clamp-2">{selectedPlaylist.name}</h1>
                     

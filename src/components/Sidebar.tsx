@@ -101,93 +101,23 @@ export function Sidebar({
             </button>
           );
         })}
-
-        {/* Sidebar Bedtime Control Section */}
-        <div className="pt-4 mt-4 border-t border-zinc-800/60 space-y-3">
-          <div className="px-2.5 flex items-center justify-between">
-            <span className="text-zinc-500 text-[9px] font-bold uppercase tracking-wider block">
-              Bedtime controls
-            </span>
-            {sleepSecondsLeft !== null && (
-              <span className="text-[9px] font-mono text-pink-400 bg-pink-500/10 border border-pink-500/20 px-1.5 py-0.5 rounded-full animate-pulse select-none">
-                {Math.floor(sleepSecondsLeft / 60)}:{String(sleepSecondsLeft % 60).padStart(2, '0')}
-              </span>
-            )}
-          </div>
-
-          <div className="bg-zinc-950/40 border border-zinc-800/50 rounded-xl p-3.5 space-y-2.5">
-            <div className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-              <span className="text-xs font-bold text-zinc-300">Sleep Timer</span>
-            </div>
-            
-            <p className="text-[10px] text-zinc-400 leading-normal font-normal">
-              Pauses your stream automatically once the countdown finishes.
-            </p>
-
-            <div className="grid grid-cols-4 gap-1 pt-0.5">
-              {[0, 15, 30, 60].map((mins) => (
-                <button
-                  key={mins}
-                  onClick={() => handleSetSleepTimer(mins)}
-                  className={`py-1 text-[9px] rounded-lg font-extrabold border transition-all text-center cursor-pointer ${
-                    (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
-                      ? 'bg-pink-600/20 border-pink-500/30 text-pink-300'
-                      : 'bg-zinc-850 border-zinc-800/60 text-zinc-400 hover:text-zinc-300 hover:bg-zinc-800'
-                  }`}
-                >
-                  {mins === 0 ? 'Off' : `${mins}m`}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Smart Radio AI integration section */}
-        <div className="pt-3 space-y-2">
-          <div className="bg-zinc-950/40 border border-zinc-800/50 rounded-xl p-3.5 flex items-center justify-between gap-2.5">
-            <div className="space-y-1 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-                <span className="text-xs font-bold text-zinc-300">Radio AI</span>
-              </div>
-              <p className="text-[9px] text-zinc-450 leading-snug font-normal">
-                Auto-queues related tracks.
-              </p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer shrink-0">
-              <input 
-                type="checkbox" 
-                checked={aiEnabled} 
-                onChange={(e) => setAiEnabled(e.target.checked)} 
-                className="sr-only peer" 
-              />
-              <div className="w-8 h-4.5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-pink-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-400 after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-pink-600"></div>
-            </label>
-          </div>
-        </div>
       </nav>
 
-      {/* Footer Settings Link */}
-      <div className="p-3 border-t border-zinc-800/50 mt-auto flex flex-col gap-2.5 bg-zinc-900/40">
-        
-        {/* Google Play Store Banner */}
-        <div 
-          className="w-full flex items-center justify-center gap-1.5 bg-zinc-950/50 text-zinc-500 border border-zinc-850 py-1.5 px-2 rounded-lg text-[9px] select-none"
-          title="Direct Google Play Store is presently unavailable"
-        >
-          <svg className="w-3 h-3 opacity-30 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M3 5.25v13.5c0 .73.54 1.34 1.25 1.46l9.64-9.64-9.64-9.64c-.71.12-1.25.73-1.25 1.32zm12.3 6.75l2.76-1.59-12.8-7.39 10.04 8.98zm3.62-2.09c.47.27.7.79.54 1.29-.16.5-.62.83-1.14.83h-.12l-1.92-1.11 2.64-1.01zm-3.62 1.34l-10.04 8.98 12.8-7.39-2.76-1.59z" />
-          </svg>
-          Google Play Store (Unavailable)
-        </div>
-
+      {/* Footer Settings Link - Modern Hover Bar Structure */}
+      <div className="p-3 border-t border-zinc-800/50 mt-auto flex flex-col gap-2.5 bg-zinc-900/40 relative">
         <button
           onClick={onOpenSettings}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800/40 transition-colors group cursor-pointer"
+          className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-zinc-300 hover:text-white hover:bg-zinc-800/60 transition-all group cursor-pointer shadow-sm shadow-black/20 border border-zinc-800/40"
         >
-          <Settings className="w-4 h-4 group-hover:rotate-45 transition-transform text-zinc-500 group-hover:text-zinc-300" />
-          <span>Control Panel</span>
+          <div className="flex items-center gap-2.5">
+            <Settings className="w-4 h-4 group-hover:rotate-45 transition-transform text-zinc-400 group-hover:text-pink-400" />
+            <span>Control Center</span>
+          </div>
+          {sleepSecondsLeft !== null && (
+            <span className="text-[9px] font-mono text-pink-400 bg-pink-500/10 px-1.5 py-0.5 rounded-full animate-pulse select-none">
+              {Math.floor(sleepSecondsLeft / 60)}:{String(sleepSecondsLeft % 60).padStart(2, '0')}
+            </span>
+          )}
         </button>
       </div>
 

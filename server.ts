@@ -152,6 +152,39 @@ async function startServer() {
     }
   });
 
+  // Get Lyrics from LRCLib
+  app.get("/api/lyrics", async (req, res) => {
+    try {
+      const track = req.query.track as string;
+      const artist = req.query.artist as string;
+      if (!track || !artist) {
+         res.status(400).json({ error: "Missing track or artist parameter" });
+         return;
+      }
+      const url = new URL("https://lrclib.net/api/search");
+      url.searchParams.append("track_name", track);
+      url.searchParams.append("artist_name", artist);
+      
+      const response = await fetch(url.toString(), {
+        headers: {
+          'User-Agent': 'Music Touch Player (shadowfighter6480@gmail.com)'
+        }
+      });
+      const data = await response.json();
+      
+      if (Array.isArray(data) && data.length > 0) {
+        // Find best match with synced lyrics if possible
+        const syncedMatch = data.find(item => item.syncedLyrics);
+        res.json(syncedMatch || data[0]);
+      } else {
+         res.json({ error: "No lyrics found" });
+      }
+    } catch (error) {
+      console.error("Lyrics error:", error);
+      res.status(500).json({ error: "Failed to fetch lyrics" });
+    }
+  });
+
   // App Version endpoint for update checks
   app.get("/api/version", (req, res) => {
     res.json({ version: 2 });

@@ -868,6 +868,7 @@ export default function App() {
         currentTrack={currentTrack}
         isPlaying={isPlaying}
         onPlayPause={() => setIsPlaying(!isPlaying)}
+        onSetIsPlaying={setIsPlaying}
         onNext={currentTrackIndex !== null && currentTrackIndex < queue.length - 1 ? handleNext : undefined}
         onPrevious={currentTrackIndex !== null && currentTrackIndex > 0 ? handlePrevious : undefined}
         onToggleQueue={() => setViewMode(viewMode === 'queue' ? 'search' : 'queue')}

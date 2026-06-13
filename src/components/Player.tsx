@@ -5,7 +5,7 @@ import { YTSong } from '../types';
 
 const PLAYER_CONFIG = {
   youtube: {
-    playerVars: { disablekb: 1 },
+    playerVars: { disablekb: 1, playsinline: 1 },
   }
 };
 
@@ -13,6 +13,7 @@ interface PlayerProps {
   currentTrack: YTSong | null;
   isPlaying: boolean;
   onPlayPause: () => void;
+  onSetIsPlaying: (state: boolean) => void;
   onNext?: () => void;
   onPrevious?: () => void;
   onToggleQueue?: () => void;
@@ -27,7 +28,8 @@ interface PlayerProps {
 export function Player({ 
   currentTrack, 
   isPlaying, 
-  onPlayPause, 
+  onPlayPause,
+  onSetIsPlaying,
   onNext, 
   onPrevious, 
   onToggleQueue, 
@@ -49,36 +51,93 @@ export function Player({
   const [showPremiumDesk, setShowPremiumDesk] = useState(false);
   const [acousticPreset, setAcousticPreset] = useState('Flat Console');
 
-  // Human scrolling lyrics stream setup
-  const songLyrics = useMemo(() => {
-    if (!currentTrack) return [];
-    const title = currentTrack.name || '';
-    return [
-      "🎤 (Studio Instrumental Intro)",
-      `✨ Loaded playback stream for "${title.replace(/\s*[\(\[][^\)\]]*(official|music|lyric|video|audio)[\)\]]\s*/gi, '').trim()}"`,
-      "⚡ Establishing premium connection path...",
-      "🎵 Vibing through high-definition channels",
-      "🌅 Melodic tones filling the late hour",
-      "💫 Beat patterns matching physical waves",
-      "🌟 Fully custom human audio integration",
-      "🌙 Relaxing into the closing track ambience"
-    ];
-  }, [currentTrack]);
-
-  const currentLyricIndex = duration > 0 ? Math.min(
-    songLyrics.length - 1,
-    Math.floor((played / duration) * songLyrics.length)
-  ) : 0;
-  
-  const playerRef = useRef<ReactPlayer>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const hasSeekedRef = useRef<string | null>(null);
+  const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
+  const [syncedLyrics, setSyncedLyrics] = useState<{time: number, text: string}[] | null>(null);
+  const [plainLyrics, setPlainLyrics] = useState<string | null>(null);
+  const [isLyricsLoading, setIsLyricsLoading] = useState(false);
 
   const cleanSongTitle = (title?: string) => {
     if (!title) return '';
     const cleaned = title.replace(/\s*[\(\[][^\)\]]*(official|music|lyric|video|audio|visualizer|live|remaster|hd|hq)[\)\]]\s*/gi, '').trim();
     return cleaned || title;
   };
+
+  useEffect(() => {
+    if (!currentTrack) return;
+    let isMounted = true;
+    const fetchLyrics = async () => {
+      setIsLyricsLoading(true);
+      setSyncedLyrics(null);
+      setPlainLyrics(null);
+      try {
+        const qTitle = encodeURIComponent(cleanSongTitle(currentTrack.name));
+        const artist = Array.isArray(currentTrack.artist) ? currentTrack.artist[0].name : currentTrack.artist?.name || '';
+        const qArtist = encodeURIComponent(artist);
+        
+        const res = await fetch(`/api/lyrics?track=${qTitle}&artist=${qArtist}`);
+        const data = await res.json();
+        
+        if (!isMounted) return;
+
+        if (data.syncedLyrics) {
+          const lines = data.syncedLyrics.split('\n');
+          const parsed = lines.map((line: string) => {
+            const match = line.match(/\[(\d+):(\d+\.\d+)\](.*)/);
+            if (match) {
+              return {
+                time: parseInt(match[1]) * 60 + parseFloat(match[2]),
+                text: match[3].trim() || '...'
+              };
+            }
+            return null;
+          }).filter(Boolean);
+          setSyncedLyrics(parsed);
+        } else if (data.plainLyrics) {
+          setPlainLyrics(data.plainLyrics);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      if (isMounted) setIsLyricsLoading(false);
+    };
+    fetchLyrics();
+    return () => { isMounted = false; };
+  }, [currentTrack]);
+
+  const activeLyricIndex = useMemo(() => {
+    if (!syncedLyrics) return -1;
+    for (let i = syncedLyrics.length - 1; i >= 0; i--) {
+      // Small 0.5s offset to highlight lyrics slightly ahead or right on time
+      if (played >= syncedLyrics[i].time - 0.3) {
+        return i;
+      }
+    }
+    return 0;
+  }, [played, syncedLyrics]);
+
+  const lyricsContainerRef = useRef<HTMLDivElement>(null);
+  const fullScreenLyricsContainerRef = useRef<HTMLDivElement>(null);
+  
+  const playerRef = useRef<ReactPlayer>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hasSeekedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (activeLyricIndex >= 0 && lyricsContainerRef.current) {
+      const container = lyricsContainerRef.current;
+      const activeEl = container.children[activeLyricIndex] as HTMLElement;
+      if (activeEl) {
+        container.scrollTo({ top: activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2, behavior: 'smooth' });
+      }
+    }
+    if (activeLyricIndex >= 0 && fullScreenLyricsContainerRef.current) {
+      const container = fullScreenLyricsContainerRef.current;
+      const activeEl = container.children[activeLyricIndex] as HTMLElement;
+      if (activeEl) {
+        container.scrollTo({ top: activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2, behavior: 'smooth' });
+      }
+    }
+  }, [activeLyricIndex]);
 
   // Setup Media Session API and Initial Seek
   useEffect(() => {
@@ -100,8 +159,8 @@ export function Player({
         ]
       });
 
-      navigator.mediaSession.setActionHandler('play', onPlayPause);
-      navigator.mediaSession.setActionHandler('pause', onPlayPause);
+      navigator.mediaSession.setActionHandler('play', () => onSetIsPlaying(true));
+      navigator.mediaSession.setActionHandler('pause', () => onSetIsPlaying(false));
       navigator.mediaSession.setActionHandler('previoustrack', onPrevious || null);
       navigator.mediaSession.setActionHandler('nexttrack', onNext || null);
       
@@ -211,6 +270,7 @@ export function Player({
         muted={isMuted}
         playbackRate={playbackRate}
         loop={loop}
+        playsinline={true}
         width="0"
         height="0"
         onProgress={(e: any) => {
@@ -222,6 +282,8 @@ export function Player({
         onDuration={(total: number) => setDuration(total)}
         onBuffer={() => setIsBuffering(true)}
         onBufferEnd={() => setIsBuffering(false)}
+        onPlay={() => onSetIsPlaying(true)}
+        onPause={() => onSetIsPlaying(false)}
         onEnded={() => {
           if (!loop) {
             onNext && onNext();
@@ -235,15 +297,18 @@ export function Player({
         
         {/* Left column: Track image and identifiers */}
         <div className="flex items-center flex-1 min-w-0 md:max-w-[30%]">
-          <div className="relative shrink-0">
+          <div className="relative shrink-0 cursor-pointer group" onClick={() => setIsNowPlayingOpen(true)}>
             <img 
               src={currentThumbnail} 
               alt="artwork" 
-              className={`relative z-10 w-11 h-11 sm:w-13 sm:h-13 rounded-xl object-cover flex-shrink-0 border border-zinc-800/50 transition-transform duration-500 ${isPlaying ? 'scale-100' : 'scale-95 opacity-80'}`} 
+              className={`relative z-10 w-11 h-11 sm:w-13 sm:h-13 rounded-xl object-cover flex-shrink-0 border border-zinc-800/50 transition-all duration-300 group-hover:opacity-80 ${isPlaying ? 'scale-100' : 'scale-95 opacity-80'}`} 
             />
+            <div className="absolute inset-0 z-20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8M9 9 3 3m6 6V4.2M9 9H4.2"/></svg>
+            </div>
           </div>
-          <div className="ml-3 flex-1 min-w-0 select-none">
-            <h4 className="text-white font-semibold text-xs sm:text-sm line-clamp-1 leading-tight tracking-tight hover:text-blue-400 transition-colors cursor-pointer" title={currentTrack.name}>
+          <div className="ml-3 flex-1 min-w-0 select-none cursor-pointer" onClick={() => setIsNowPlayingOpen(true)}>
+            <h4 className="text-white font-semibold text-xs sm:text-sm line-clamp-1 leading-tight tracking-tight hover:text-blue-400 transition-colors" title={currentTrack.name}>
               {cleanSongTitle(currentTrack.name)}
             </h4>
             <div className="text-zinc-500 text-[10px] sm:text-xs truncate mt-1 leading-none">
@@ -365,25 +430,34 @@ export function Player({
           
           {/* Scrolling Lyrics */}
           <div className="bg-zinc-950/60 border border-zinc-900 rounded-xl p-3 flex flex-col h-28 justify-between">
-            <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-1 flex items-center gap-1">
-              <Music className="w-2.5 h-2.5 text-blue-500" /> Human Lyrics Stream
+            <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-1 flex items-center justify-between">
+              <span className="flex items-center gap-1"><Music className="w-2.5 h-2.5 text-blue-500" /> Synced Lyrics Stream</span>
+              <button onClick={() => setIsNowPlayingOpen(true)} className="px-2 py-0.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded cursor-pointer transition-colors">Expand</button>
             </span>
-            <div className="flex-1 overflow-y-auto space-y-1.5 p-0.5 text-left scrollbar-thin">
-              {songLyrics.map((lyric, idx) => {
-                const isActive = idx === currentLyricIndex;
-                return (
-                  <p 
-                    key={idx} 
-                    className={`text-[11px] font-semibold transition-all duration-300 ${
-                      isActive 
-                        ? 'text-blue-400 scale-[1.01] translate-x-0.5' 
-                        : 'text-zinc-600 font-medium'
-                    }`}
-                  >
-                    {lyric}
-                  </p>
-                );
-              })}
+            <div className="flex-1 overflow-y-auto space-y-2 p-0.5 text-left scrollbar-thin relative" ref={lyricsContainerRef}>
+              {isLyricsLoading ? (
+                <div className="h-full flex items-center justify-center text-xs text-zinc-500"><Loader2 className="w-4 h-4 animate-spin" /></div>
+              ) : syncedLyrics ? (
+                syncedLyrics.map((lyric, idx) => {
+                  const isActive = idx === activeLyricIndex;
+                  return (
+                    <p 
+                      key={idx} 
+                      className={`text-[12px] transition-all duration-300 ${
+                        isActive 
+                          ? 'text-white font-bold scale-[1.02] origin-left' 
+                          : 'text-zinc-600 font-medium'
+                      }`}
+                    >
+                      {lyric.text}
+                    </p>
+                  );
+                })
+              ) : plainLyrics ? (
+                <div className="text-[11px] text-zinc-400 whitespace-pre-wrap">{plainLyrics}</div>
+              ) : (
+                <div className="text-[11px] text-zinc-500 italic h-full flex items-center justify-center">No lyrics found.</div>
+              )}
             </div>
           </div>
 
@@ -446,6 +520,67 @@ export function Player({
 
         <span className="font-mono text-[10px] text-zinc-500 shrink-0 w-8 text-right select-none">{formatTime(duration)}</span>
       </div>
+
+      {/* FULL SCREEN NOW PLAYING OVERLAY */}
+      {isNowPlayingOpen && (
+        <div className="fixed inset-0 z-[100] bg-zinc-950 flex flex-col md:flex-row shadow-2xl animate-in slide-in-from-bottom duration-300">
+          <div className="absolute top-4 right-4 z-[110]">
+            <button 
+              onClick={() => setIsNowPlayingOpen(false)}
+              className="w-10 h-10 bg-zinc-900 hover:bg-zinc-800 text-white rounded-full flex items-center justify-center transition"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          
+          <div className="flex-1 border-b md:border-b-0 md:border-r border-zinc-900 bg-zinc-950/50 flex flex-col items-center justify-center p-8 relative overflow-hidden">
+            <div className="absolute inset-0 bg-blue-500/5 blur-[100px] -z-10"></div>
+            <img 
+              src={currentThumbnail} 
+              alt="artwork" 
+              className="w-64 h-64 md:w-96 md:h-96 object-cover rounded-3xl shadow-2xl mb-8 border border-zinc-800/50 mt-12 md:mt-0" 
+            />
+            <h2 className="text-2xl md:text-4xl font-extrabold text-white text-center max-w-lg mb-2">{cleanSongTitle(currentTrack.name)}</h2>
+            <p className="text-zinc-400 text-sm md:text-lg text-center">{artistName}</p>
+          </div>
+
+          <div className="flex-1 bg-zinc-950 flex flex-col relative">
+            <div className="p-6 border-b border-zinc-900 select-none">
+              <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
+                <Music className="w-4 h-4 text-blue-500" /> Live Lyrics Sync
+              </h3>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 scrollbar-hide text-left" ref={fullScreenLyricsContainerRef}>
+              {isLyricsLoading ? (
+                <div className="h-full flex items-center justify-center text-zinc-500"><Loader2 className="w-6 h-6 animate-spin" /></div>
+              ) : syncedLyrics ? (
+                syncedLyrics.map((lyric, idx) => {
+                  const isActive = idx === activeLyricIndex;
+                  return (
+                    <p 
+                      key={idx} 
+                      className={`text-2xl md:text-4xl font-bold transition-all duration-300 origin-left ${
+                        isActive 
+                          ? 'text-white scale-[1.02]' 
+                          : 'text-zinc-700 blur-[0.5px] scale-100'
+                      }`}
+                    >
+                      {lyric.text}
+                    </p>
+                  );
+                })
+              ) : plainLyrics ? (
+                <div className="text-xl md:text-2xl text-zinc-400 font-semibold leading-relaxed whitespace-pre-wrap max-w-3xl">{plainLyrics}</div>
+              ) : (
+                <div className="text-xl text-zinc-600 italic h-full flex flex-col items-center justify-center">
+                  <Music className="w-12 h-12 text-zinc-800 mb-4" />
+                  <span>No lyrics available for this track</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

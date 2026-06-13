@@ -73,7 +73,7 @@ export function QueueList({
           {onShuffle && queue.length > 1 && (
             <button
               onClick={onShuffle}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-pink-400 hover:text-pink-300 bg-pink-500/10 hover:bg-pink-500/15 border border-pink-500/15 hover:border-pink-500/30 rounded-xl transition cursor-pointer shadow-sm active:scale-[0.98]"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/15 border border-blue-500/15 hover:border-blue-500/30 rounded-xl transition cursor-pointer shadow-sm active:scale-[0.98]"
               title="Shuffle all tracks in the queue while preserving the playing track"
             >
               <Shuffle className="w-3.5 h-3.5" />
@@ -122,9 +122,9 @@ export function QueueList({
                           >
                             {isCurrent ? (
                               <div className="flex items-end justify-center space-x-0.5 h-4 w-full">
-                                <div className="w-1 bg-pink-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
-                                <div className="w-1 bg-pink-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
-                                <div className="w-1 bg-pink-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                                <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                                <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                                <div className="w-1 bg-blue-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
                               </div>
                             ) : (
                               <span className="opacity-60">{idx + 1}</span>
@@ -152,15 +152,15 @@ export function QueueList({
                               {isCurrent && (
                                  <div className="absolute inset-0 bg-black/50 sm:hidden flex items-center justify-center">
                                     <div className="flex items-end space-x-0.5 h-3">
-                                      <div className="w-1 bg-pink-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
-                                      <div className="w-1 bg-pink-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
-                                      <div className="w-1 bg-pink-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                                      <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                                      <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                                      <div className="w-1 bg-blue-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
                                     </div>
                                  </div>
                               )}
                             </div>
                             <div className="flex-1 min-w-0 pr-2">
-                              <h4 className={`text-sm sm:text-base font-semibold line-clamp-1 leading-tight tracking-tight ${isCurrent ? 'text-pink-400 font-bold' : 'text-zinc-100 group-hover:text-white transition-colors'}`} title={track.name}>
+                              <h4 className={`text-sm sm:text-base font-semibold line-clamp-1 leading-tight tracking-tight ${isCurrent ? 'text-blue-400 font-bold' : 'text-zinc-100 group-hover:text-white transition-colors'}`} title={track.name}>
                                 {cleanSongTitle(track.name)}
                               </h4>
                               <p className="text-zinc-400 text-xs sm:text-sm truncate mt-0.5 group-hover:text-zinc-300 transition-colors font-medium">{artistName || 'Unknown Artist'}</p>

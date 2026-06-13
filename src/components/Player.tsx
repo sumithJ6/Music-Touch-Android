@@ -1,7 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Flame, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music } from 'lucide-react';
 import ReactPlayer from 'react-player';
 import { YTSong } from '../types';
+
+const PLAYER_CONFIG = {
+  youtube: {
+    playerVars: { disablekb: 1 },
+  }
+};
 
 interface PlayerProps {
   currentTrack: YTSong | null;
@@ -107,7 +113,7 @@ export function Player({
       const width = canvas.width;
       const height = canvas.height;
       
-      // We will render beautiful pulsing pink & blue wave bars matching playstate
+      // We will render beautiful pulsing blue wave bars matching playstate
       const count = Math.min(100, Math.floor(width / 8));
       const barWidth = Math.max(3, (width / count) - 4);
       const speed = isPlaying ? 0.08 : 0.015;
@@ -123,18 +129,14 @@ export function Player({
         const x = (i / count) * width;
         const y = height - barHeight;
         
-        // Draw elegant gradient columns with subtle glow
+        // Draw elegant gradient columns
         const grad = ctx.createLinearGradient(x, y, x, height);
-        grad.addColorStop(0, 'rgba(236, 72, 153, 0.6)'); // pink-500
-        grad.addColorStop(0.5, 'rgba(59, 130, 246, 0.3)'); // blue-500
+        grad.addColorStop(0, 'rgba(59, 130, 246, 0.4)'); // blue-500
+        grad.addColorStop(0.5, 'rgba(147, 197, 253, 0.2)'); // blue-300
         grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
         
         ctx.fillStyle = grad;
-        // adding a subtle shadow to bars
-        ctx.shadowColor = 'rgba(236, 72, 153, 0.2)';
-        ctx.shadowBlur = 8;
         ctx.fillRect(x, y, barWidth, barHeight);
-        ctx.shadowBlur = 0; // reset
       }
 
       animId = requestAnimationFrame(render);
@@ -168,12 +170,12 @@ export function Player({
     : currentTrack.artist?.name;
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[94%] max-w-5xl bg-zinc-950/85 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl shadow-2xl shadow-black/80 z-50 flex flex-col p-3 transition-all duration-350 hover:border-pink-500/40 overflow-hidden">
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[94%] max-w-5xl bg-zinc-950/85 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl shadow-xl z-50 flex flex-col p-3 transition-all duration-300 hover:border-blue-500/30 overflow-hidden">
       
       {/* Dynamic Animated Canvas Spectrum Visualizer (Rendered in background of track container) */}
       <canvas 
         ref={canvasRef} 
-        className="absolute inset-x-0 bottom-0 w-full h-[150%] pointer-events-none opacity-50 -z-10 translate-y-1/4" 
+        className="absolute inset-x-0 bottom-0 w-full h-[120%] pointer-events-none opacity-40 -z-10 translate-y-1/4" 
       />
 
       {/* Hidden ReactPlayer inside player */}
@@ -201,11 +203,7 @@ export function Player({
             onNext && onNext();
           }
         }}
-        config={{
-          youtube: {
-            playerVars: { disablekb: 1 },
-          }
-        }}
+        config={PLAYER_CONFIG}
       />
 
       {/* Main Track Controls */}
@@ -214,21 +212,18 @@ export function Player({
         {/* Left column: Track image and identifiers */}
         <div className="flex items-center flex-1 min-w-0 md:max-w-[30%]">
           <div className="relative shrink-0">
-            {isPlaying && (
-               <div className="absolute inset-0 bg-pink-500 blur-xl opacity-20 rounded-full animate-pulse-slow"></div>
-            )}
             <img 
               src={currentThumbnail} 
               alt="artwork" 
-              className={`relative z-10 w-11 h-11 sm:w-13 sm:h-13 rounded-xl object-cover flex-shrink-0 shadow-lg border border-zinc-800/50 transition-transform duration-500 ${isPlaying ? 'scale-105' : 'scale-95 opacity-80'}`} 
+              className={`relative z-10 w-11 h-11 sm:w-13 sm:h-13 rounded-xl object-cover flex-shrink-0 border border-zinc-800/50 transition-transform duration-500 ${isPlaying ? 'scale-100' : 'scale-95 opacity-80'}`} 
             />
           </div>
           <div className="ml-3 flex-1 min-w-0 select-none">
-            <h4 className="text-white font-bold text-xs sm:text-sm line-clamp-1 leading-tight tracking-tight hover:text-pink-400 transition-colors cursor-pointer" title={currentTrack.name}>
+            <h4 className="text-white font-semibold text-xs sm:text-sm line-clamp-1 leading-tight tracking-tight hover:text-blue-400 transition-colors cursor-pointer" title={currentTrack.name}>
               {cleanSongTitle(currentTrack.name)}
             </h4>
             <div className="text-zinc-400 text-[10px] sm:text-xs truncate mt-1 flex items-center gap-1.5 leading-none">
-              <span className="truncate font-medium text-zinc-350">{artistName || 'Unknown Artist'}</span>
+              <span className="truncate font-medium text-zinc-400">{artistName || 'Unknown Artist'}</span>
               <span className="text-zinc-700 font-bold">•</span>
               <span className="font-mono text-zinc-400 whitespace-nowrap bg-zinc-900/80 px-1.5 py-0.5 rounded border border-zinc-800/60 shadow-inner">
                 {formatTime(played)} / {formatTime(duration)}
@@ -258,11 +253,11 @@ export function Player({
           
           <button 
             onClick={onPlayPause}
-            className="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-full bg-white text-black hover:scale-105 active:scale-95 transition cursor-pointer shadow-lg shadow-pink-500/5 hover:shadow-white/10"
+            className="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-full bg-white text-black hover:scale-105 active:scale-95 transition cursor-pointer shadow-md"
             title={isPlaying ? "Pause" : "Play"}
           >
             {isBuffering ? (
-              <Loader2 className="w-5 h-5 animate-spin text-pink-500" />
+              <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
             ) : isPlaying ? (
               <Pause className="w-4 h-4 sm:w-4.5 sm:h-4.5 fill-current" />
             ) : (
@@ -281,7 +276,7 @@ export function Player({
 
           <button
             onClick={() => setLoop(!loop)}
-            className={`hidden sm:flex transition-all p-1.5 w-7 h-7 items-center justify-center rounded-full border ${loop ? 'text-pink-500 bg-pink-500/10 border-pink-500/15' : 'text-zinc-400 bg-zinc-900/60 border-zinc-800/60 hover:text-white'}`}
+            className={`hidden sm:flex transition-all p-1.5 w-7 h-7 items-center justify-center rounded-full border ${loop ? 'text-blue-500 bg-blue-500/10 border-blue-500/15' : 'text-zinc-400 bg-zinc-900/60 border-zinc-800/60 hover:text-white'}`}
             title={loop ? "Repeat Song: On" : "Repeat Song: Off"}
           >
             <Repeat className="w-3.5 h-3.5" />
@@ -291,8 +286,8 @@ export function Player({
         {/* Right column: Action shortcuts / volumes */}
         <div className="flex items-center justify-end gap-1.5 sm:gap-3 pl-2 shrink-0 md:min-w-[20%]">
           {sleepSecondsLeft !== undefined && sleepSecondsLeft !== null && (
-            <div className="flex items-center gap-1 bg-pink-500/10 border border-pink-500/20 text-pink-400 text-[9px] sm:text-[10px] px-2 py-1 rounded-full font-mono select-none" title="Sleep timer active">
-              <Clock className="w-3 h-3 text-pink-500 shrink-0" />
+            <div className="flex items-center gap-1 bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[9px] sm:text-[10px] px-2 py-1 rounded-full font-mono select-none" title="Sleep timer active">
+              <Clock className="w-3 h-3 text-blue-500 shrink-0" />
               <span>{Math.floor(sleepSecondsLeft / 60)}:{String(sleepSecondsLeft % 60).padStart(2, '0')}</span>
             </div>
           )}
@@ -300,7 +295,7 @@ export function Player({
           {onToggleQueue && (
             <button 
               onClick={onToggleQueue}
-              className={`p-2 rounded-xl transition-colors shrink-0 ${isQueueVisible ? 'text-pink-400 bg-pink-500/10 border border-pink-500/15' : 'text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent'}`}
+              className={`p-2 rounded-xl transition-colors shrink-0 ${isQueueVisible ? 'text-blue-400 bg-blue-500/10 border border-blue-500/15' : 'text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent'}`}
               title="Show Play Queue"
             >
               <ListMusic className="w-4.5 h-4.5" />
@@ -314,7 +309,7 @@ export function Player({
               className="text-zinc-400 hover:text-white transition p-1.5"
               title={isMuted ? "Unmute" : "Mute"}
             >
-              {isMuted || volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-pink-500" />}
+              {isMuted || volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-blue-500" />}
             </button>
             <input 
               type="range"
@@ -327,7 +322,7 @@ export function Player({
                 onVolumeChange(val);
                 if (val > 0) setIsMuted(false);
               }}
-              className="w-16 md:w-20 h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-white hover:accent-pink-500"
+              className="w-16 md:w-20 h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-white hover:accent-blue-500"
             />
           </div>
         </div>
@@ -349,7 +344,7 @@ export function Player({
             playerRef.current?.seekTo(val, 'seconds');
             onPositionChange(val);
           }}
-          className="w-full h-1 bg-zinc-800 group-hover:h-1.5 rounded-full appearance-none cursor-pointer accent-pink-500 hover:accent-pink-400 transition-all block outline-none"
+          className="w-full h-1 bg-zinc-800 group-hover:h-1.5 rounded-full appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all block outline-none"
           style={{ WebkitAppearance: 'none' }}
         />
       </div>

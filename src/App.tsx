@@ -6,7 +6,7 @@ import { Player } from './components/Player';
 import { QueueList } from './components/QueueList';
 import { PlaylistsView } from './components/PlaylistsView';
 import { YTSong, YTPlaylist } from './types';
-import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download } from 'lucide-react';
+import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat } from 'lucide-react';
 
 const CURRENT_CLIENT_VERSION = 2;
 
@@ -415,15 +415,15 @@ export default function App() {
 
   if (!hasAcceptedWarning) {
     return (
-      <div className="h-screen bg-zinc-950 flex flex-col items-center justify-center font-sans p-6 overflow-y-auto selection:bg-pink-500/20 relative">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-pink-500/10 blur-[100px] rounded-full pointer-events-none"></div>
+      <div className="h-screen bg-zinc-950 flex flex-col items-center justify-center font-sans p-6 overflow-y-auto selection:bg-blue-500/20 relative">
         <div className="max-w-md w-full bg-zinc-900/80 backdrop-blur-3xl border border-zinc-800 rounded-3xl p-8 sm:p-10 flex flex-col shadow-2xl space-y-8 my-8 animate-in zoom-in-95 duration-300 relative z-10">
           
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center select-none">
             <div className="relative mb-6">
-              <div className="absolute inset-0 bg-pink-500 blur-xl opacity-30 rounded-full animate-pulse-slow"></div>
-              <img src="/icon.svg" alt="Music Touch App Icon" className="relative w-20 h-20 rounded-full shadow-2xl shadow-pink-500/30 border border-zinc-800/80" />
+              <div className="w-20 h-20 bg-gradient-to-tr from-blue-600 to-blue-400 rounded-full shadow-lg shadow-blue-500/20 flex items-center justify-center border border-zinc-800/80">
+                 <Music className="w-10 h-10 text-white" />
+              </div>
             </div>
             <h1 className="text-3xl font-black text-white tracking-tight mb-2">Music Touch</h1>
             <p className="text-zinc-400 text-sm font-medium">Your Ultimate Personal Audio Portal.</p>
@@ -431,20 +431,20 @@ export default function App() {
 
           <div className="bg-zinc-950/60 p-5 rounded-2xl border border-zinc-800/60 text-zinc-400 text-xs sm:text-sm leading-relaxed shadow-inner">
             <strong className="text-white block mb-2 text-sm sm:text-base font-bold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-pink-500 shrink-0" /> Stream Premium Audio
+              <ListMusic className="w-4 h-4 text-blue-500 shrink-0" /> Stream Premium Audio
             </strong>
             Welcome to Music Touch portal! This stream environment plays songs, manages custom libraries, and queues high-fidelity recommendations seamlessly.
           </div>
 
           {/* Android App Promotion */}
-          <div className="bg-pink-500/5 hover:bg-pink-500/10 border border-pink-500/15 p-5 rounded-2xl space-y-3 transition-colors cursor-default group">
+          <div className="bg-blue-500/5 hover:bg-blue-500/10 border border-blue-500/15 p-5 rounded-2xl space-y-3 transition-colors cursor-default group">
             <div className="flex items-center gap-3 select-none">
-              <div className="w-10 h-10 rounded-full bg-pink-500/20 flex items-center justify-center shrink-0 border border-pink-500/20 group-hover:bg-pink-500/30 transition-colors">
-                <Smartphone className="w-5 h-5 text-pink-500" />
+              <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0 border border-blue-500/20 group-hover:bg-blue-500/30 transition-colors">
+                <Smartphone className="w-5 h-5 text-blue-500" />
               </div>
               <div>
                 <h3 className="text-white font-bold text-sm sm:text-base tracking-tight">PWA Browser Installable</h3>
-                <p className="text-pink-400/80 text-[11px] uppercase tracking-wider font-bold mt-0.5">Offline Playback Ready</p>
+                <p className="text-blue-400/80 text-[11px] uppercase tracking-wider font-bold mt-0.5">Offline Playback Ready</p>
               </div>
             </div>
             
@@ -459,13 +459,13 @@ export default function App() {
               onClick={() => handleWarningSubmit(true)}
               className="w-full bg-white hover:bg-zinc-200 text-zinc-950 font-black py-4 rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl shadow-white/5 cursor-pointer text-sm active:scale-[0.98] tracking-wide"
             >
-              <Check className="w-5 h-5 text-pink-600 shrink-0" /> Enter Stream Environment
+              <Check className="w-5 h-5 text-blue-600 shrink-0" /> Enter Stream Environment
             </button>
             
             {/* Bug Support Info */}
             <div className="text-center text-[11px] text-zinc-500 font-medium select-none mt-6">
               Support contact:{" "}
-              <a href="mailto:shadowfighter6480@gmail.com" className="text-pink-400 hover:text-pink-300 transition-colors">
+              <a href="mailto:shadowfighter6480@gmail.com" className="text-blue-400 hover:text-blue-300 transition-colors">
                 shadowfighter6480@gmail.com
               </a>
             </div>
@@ -478,9 +478,6 @@ export default function App() {
 
   return (
     <div className="h-screen flex bg-zinc-950 font-sans text-zinc-100 overflow-hidden select-none relative">
-      {/* Background ambient lighting */}
-      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-pink-500/5 blur-[120px] rounded-full pointer-events-none -z-10"></div>
-      <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-blue-500/5 blur-[120px] rounded-full pointer-events-none -z-10"></div>
 
       {/* Pristine Left Sidebar */}
       <Sidebar 
@@ -618,7 +615,7 @@ export default function App() {
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-12 text-zinc-500">
               <div className="w-16 h-16 bg-zinc-900 rounded-3xl flex items-center justify-center mb-4 shadow-inner">
-                <Music className="w-6 h-6 text-pink-500 animate-[bounce_2s_infinite]" />
+                <Music className="w-6 h-6 text-blue-500 animate-[bounce_2s_infinite]" />
               </div>
               <h2 className="text-base font-bold text-white mb-1 tracking-tight select-none">Welcome to Music Touch</h2>
               <p className="text-zinc-400 max-w-xs text-center text-xs leading-normal">
@@ -635,7 +632,7 @@ export default function App() {
           <button 
             type="button"
             onClick={() => setViewMode('search')}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'search' ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'search' ? 'text-blue-500 font-bold bg-blue-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
             <Search className="w-[18px] h-[18px]" />
             <span className="text-[10px] font-bold tracking-tight">Search</span>
@@ -644,7 +641,7 @@ export default function App() {
           <button 
             type="button"
             onClick={() => { setViewMode('playlists'); setViewPlaylistsMode('list'); }}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'playlists' ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'playlists' ? 'text-blue-500 font-bold bg-blue-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
             <Library className="w-[18px] h-[18px]" />
             <span className="text-[10px] font-bold tracking-tight">Library</span>
@@ -653,12 +650,12 @@ export default function App() {
           <button 
             type="button"
             onClick={() => setViewMode('queue')}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-all relative px-2 py-1 rounded-lg ${viewMode === 'queue' ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all relative px-2 py-1 rounded-lg ${viewMode === 'queue' ? 'text-blue-500 font-bold bg-blue-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
             <ListMusic className="w-[18px] h-[18px]" />
             <span className="text-[10px] font-bold tracking-tight">Queue</span>
             {queue.length > 0 && (
-              <span className="absolute -top-0.5 right-0.5 bg-pink-500 text-white font-extrabold text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center border border-zinc-900 shadow">
+              <span className="absolute -top-0.5 right-0.5 bg-blue-500 text-white font-extrabold text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center border border-zinc-900 shadow">
                 {queue.length}
               </span>
             )}
@@ -667,7 +664,7 @@ export default function App() {
           <button 
             type="button"
             onClick={() => setViewMode('downloads')}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'downloads' ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'downloads' ? 'text-blue-500 font-bold bg-blue-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
             <Download className="w-[18px] h-[18px]" />
             <span className="text-[10px] font-bold tracking-tight">Offline</span>
@@ -676,7 +673,7 @@ export default function App() {
           <button 
             type="button"
             onClick={() => setIsSettingsOpen(true)}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${isSettingsOpen ? 'text-pink-500 font-bold bg-pink-500/10' : 'text-zinc-400 hover:text-white'}`}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${isSettingsOpen ? 'text-blue-500 font-bold bg-blue-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
             <Settings className="w-[18px] h-[18px]" />
             <span className="text-[10px] font-bold tracking-tight">Settings</span>
@@ -688,23 +685,23 @@ export default function App() {
       {/* SPECIFICATION-COMPLIANT HOVERING CONTROL PANEL WIDGET */}
       {isSettingsOpen && (
         <div className="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 flex items-center justify-center p-6 animate-in fade-in duration-150">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sm:p-7 max-w-sm w-full shadow-3xl hover:border-pink-500/10 transition-all duration-300 relative animate-in zoom-in-95 duration-150 text-left">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sm:p-7 max-w-sm w-full shadow-2xl hover:border-blue-500/10 transition-all duration-300 relative animate-in zoom-in-95 duration-150 text-left">
             
             <h2 className="text-base font-bold text-white flex items-center gap-2 mb-6 select-none border-b border-zinc-800 pb-3">
-              <Settings className="w-4 h-4 text-pink-500" />
+              <Settings className="w-4 h-4 text-blue-500" />
               Music Touch Control Center
             </h2>
             
             <div className="space-y-6">
-              {/* Radio AI state checkable */}
+              {/* Auto play state checkable */}
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <h3 className="text-white font-bold text-xs flex items-center gap-1.5 select-none"><Sparkles className="w-3.5 h-3.5 text-pink-500" /> Smart Radio AI</h3>
+                  <h3 className="text-white font-bold text-xs flex items-center gap-1.5 select-none"><Repeat className="w-3.5 h-3.5 text-blue-500" /> Continuous Auto-Play</h3>
                   <p className="text-[10px] text-zinc-400 mt-1 leading-relaxed">Automatically appends tailored recommended songs to your play queue.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input type="checkbox" checked={aiEnabled} onChange={(e) => setAiEnabled(e.target.checked)} className="sr-only peer" />
-                  <div className="w-8 h-4.5 bg-zinc-850 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-450 after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-pink-600"></div>
+                  <div className="w-8 h-4.5 bg-zinc-850 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-450 after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-blue-600"></div>
                 </label>
               </div>
 
@@ -712,10 +709,10 @@ export default function App() {
               <div className="pt-5 border-t border-zinc-800/80">
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="text-white font-bold text-xs flex items-center gap-1.5 select-none">
-                    <Clock className="w-3.5 h-3.5 text-pink-500" /> Sleep Bedtime Countdown
+                    <Clock className="w-3.5 h-3.5 text-blue-500" /> Sleep Bedtime Countdown
                   </h3>
                   {sleepSecondsLeft !== null && (
-                    <span className="text-[10px] bg-pink-500/15 text-pink-400 border border-pink-500/20 font-mono py-0.5 px-2 rounded-full animate-pulse select-none">
+                    <span className="text-[10px] bg-blue-500/15 text-blue-400 border border-blue-500/20 font-mono py-0.5 px-2 rounded-full select-none">
                       {Math.floor(sleepSecondsLeft / 60)}m left
                     </span>
                   )}
@@ -729,7 +726,7 @@ export default function App() {
                       onClick={() => handleSetSleepTimer(mins)}
                       className={`py-2 text-[10px] rounded-lg font-black border transition-all text-center cursor-pointer ${
                         (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
-                          ? 'bg-pink-600 border-pink-400 text-white shadow shadow-pink-600/10 animate-pulse-once'
+                          ? 'bg-blue-600 border-blue-400 text-white shadow shadow-blue-600/10'
                           : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
                       }`}
                     >
@@ -772,9 +769,9 @@ export default function App() {
       {/* UPDATE PROMPT MODAL */}
       {showUpdatePrompt && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6 animate-in fade-in transition-all">
-          <div className="bg-zinc-900 border border-pink-500/50 rounded-2xl p-6 sm:p-8 max-w-sm w-full shadow-3xl text-center">
-            <div className="w-16 h-16 bg-pink-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-pink-500/20">
-              <Download className="w-7 h-7 text-pink-500" />
+          <div className="bg-zinc-900 border border-blue-500/50 rounded-2xl p-6 sm:p-8 max-w-sm w-full shadow-2xl text-center">
+            <div className="w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-blue-500/20">
+              <Download className="w-7 h-7 text-blue-500" />
             </div>
             <h2 className="text-xl font-black text-white mb-2 tracking-tight">App Update Available</h2>
             <p className="text-zinc-400 text-sm mb-6 leading-relaxed px-2">

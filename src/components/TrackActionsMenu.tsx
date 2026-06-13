@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MoreVertical, Play, Plus, Sparkles, Download, Trash2, FolderPlus, FolderHeart, Check, PlusCircle } from 'lucide-react';
+import { MoreVertical, Play, Plus, Repeat, Download, Trash2, FolderPlus, FolderHeart, Check, PlusCircle } from 'lucide-react';
 import { YTSong, YTPlaylist } from '../types';
 
 interface TrackActionsMenuProps {
@@ -106,7 +106,7 @@ export function TrackActionsMenu({
               onClick={(e) => handleAction(e, onStartRadio)}
               className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
             >
-              <Sparkles className="w-4 h-4 text-pink-500 mr-3" />
+              <Repeat className="w-4 h-4 text-blue-500 mr-3" />
               <span>Start Song Radio</span>
             </button>
           )}
@@ -115,10 +115,10 @@ export function TrackActionsMenu({
             <button
               onClick={(e) => handleAction(e, onDownload)}
               className={`w-full flex items-center px-4 py-2.5 text-sm transition-colors cursor-pointer ${
-                isDownloaded ? 'text-pink-400 font-semibold' : 'text-zinc-200'
+                isDownloaded ? 'text-blue-400 font-semibold' : 'text-zinc-200'
               } hover:bg-zinc-800`}
             >
-              <Download className={`w-4 h-4 mr-3 ${isDownloaded ? 'text-pink-500' : 'text-zinc-400'}`} />
+              <Download className={`w-4 h-4 mr-3 ${isDownloaded ? 'text-blue-500' : 'text-zinc-400'}`} />
               <span>{isDownloaded ? 'Cached Offline' : 'Download Offline'}</span>
             </button>
           )}
@@ -161,7 +161,7 @@ export function TrackActionsMenu({
                       }}
                       className="w-full flex items-center px-4 py-2 text-xs text-zinc-200 hover:bg-zinc-800 transition-colors truncate text-left cursor-pointer font-medium"
                     >
-                      <FolderHeart className="w-3.5 h-3.5 text-pink-500 mr-2.5 shrink-0" />
+                      <FolderHeart className="w-3.5 h-3.5 text-blue-500 mr-2.5 shrink-0" />
                       <span className="truncate">{playlist.name}</span>
                     </button>
                   ))
@@ -177,7 +177,7 @@ export function TrackActionsMenu({
                     setIsOpen(false);
                     setShowPlaylistSubmenu(false);
                   }}
-                  className="w-full flex items-center px-4 py-2 text-xs text-pink-400 hover:bg-zinc-800 transition-colors font-semibold cursor-pointer"
+                  className="w-full flex items-center px-4 py-2 text-xs text-blue-400 hover:bg-zinc-800 transition-colors font-semibold cursor-pointer"
                 >
                   <PlusCircle className="w-3.5 h-3.5 mr-2 shrink-0" />
                   <span>New Playlist...</span>

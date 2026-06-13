@@ -154,15 +154,15 @@ export function PlaylistsView({
             <div className="flex items-center justify-between flex-wrap gap-4 border-b border-zinc-800 pb-4">
               <div>
                 <h2 className="text-2xl font-black text-white flex items-center tracking-tight">
-                  <Library className="w-6 h-6 text-pink-500 mr-2 shrink-0" />
+                  <Library className="w-6 h-6 text-blue-500 mr-2 shrink-0" />
                   My Library
                 </h2>
-                <p className="text-xs text-zinc-400 mt-1">Manage local playlists and discover/import YouTube public lists.</p>
+                <p className="text-xs text-zinc-400 mt-1">Manage local playlists and discover collections.</p>
               </div>
               
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-2 bg-pink-600 hover:bg-pink-700 text-white font-extrabold text-xs tracking-tight rounded-xl py-2.5 px-4 cursor-pointer shadow-lg shadow-pink-600/10 active:scale-[0.98] transition-all"
+                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs tracking-tight rounded-xl py-2.5 px-4 cursor-pointer shadow-lg shadow-blue-600/10 active:scale-[0.98] transition-all"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create Local Playlist</span>
@@ -177,7 +177,7 @@ export function PlaylistsView({
                   className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
                 >
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                    <FolderOpen className="w-5 h-5 text-pink-500" />
+                    <FolderOpen className="w-5 h-5 text-blue-500" />
                     New Playlist
                   </h3>
                   <div className="space-y-3">
@@ -187,14 +187,14 @@ export function PlaylistsView({
                       placeholder="Playlist Name"
                       value={newPlaylistName}
                       onChange={(e) => setNewPlaylistName(e.target.value)}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
                     <textarea
                       placeholder="Description (Optional)"
                       value={newPlaylistDesc}
                       onChange={(e) => setNewPlaylistDesc(e.target.value)}
                       rows={3}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-pink-500 resize-none"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
                     />
                   </div>
                   <div className="flex gap-2.5 pt-2">
@@ -207,7 +207,7 @@ export function PlaylistsView({
                     </button>
                     <button
                       type="submit"
-                      className="flex-1 bg-pink-600 hover:bg-pink-700 text-white font-bold py-2.5 rounded-xl transition text-xs cursor-pointer"
+                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition text-xs cursor-pointer"
                     >
                       Create
                     </button>
@@ -225,7 +225,7 @@ export function PlaylistsView({
                   <p className="text-zinc-400 text-sm font-medium">You haven't created any playlists yet.</p>
                   <button
                     onClick={() => setShowCreateModal(true)}
-                    className="text-pink-400 hover:text-pink-300 font-semibold text-xs mt-2 hover:underline cursor-pointer"
+                    className="text-blue-400 hover:text-blue-300 font-semibold text-xs mt-2 hover:underline cursor-pointer"
                   >
                     Click here to create your first playlist
                   </button>
@@ -238,7 +238,7 @@ export function PlaylistsView({
                       <div
                         key={playlist.id}
                         onClick={() => handleOpenPlaylist(playlist)}
-                        className="group bg-zinc-900/60 hover:bg-zinc-850/80 border border-zinc-850 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-pink-500/20 shadow-md hover:shadow-pink-500/2 transition-all duration-300 relative overflow-hidden"
+                        className="group bg-zinc-900/60 hover:bg-zinc-850/80 border border-zinc-850 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-md hover:shadow-blue-500/2 transition-all duration-300 relative overflow-hidden"
                       >
                         <img
                           src={firstImage}
@@ -246,7 +246,7 @@ export function PlaylistsView({
                           className="w-16 h-16 object-cover rounded-xl shadow group-hover:scale-105 transition-transform duration-300"
                         />
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-white text-sm font-bold truncate group-hover:text-pink-450 transition-colors">{playlist.name}</h4>
+                          <h4 className="text-white text-sm font-bold truncate group-hover:text-blue-450 transition-colors">{playlist.name}</h4>
                           <p className="text-zinc-500 text-xs truncate mt-0.5">{playlist.songs.length} {playlist.songs.length === 1 ? 'song' : 'songs'}</p>
                           {playlist.description && (
                             <p className="text-zinc-400 text-[10px] truncate mt-1">{playlist.description}</p>
@@ -269,57 +269,7 @@ export function PlaylistsView({
               )}
             </div>
 
-            {/* Discover Public Playlists from YouTube section */}
-            <div className="space-y-4 pt-6 mt-8 border-t border-zinc-800/80">
-              <div>
-                <h3 className="text-sm font-bold tracking-tight text-white mb-0.5 flex items-center gap-1.5"><Search className="w-4 h-4 text-pink-500" /> Discover Global Playlists</h3>
-                <p className="text-xs text-zinc-400 mt-1">Explore our vast premium network of curated playlists globally.</p>
-              </div>
-
-              <form onSubmit={handlePublicSearch} className="flex gap-2 max-w-lg">
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Hits, Rock Classics, Coding, Lofi..."
-                  value={playlistSearchQuery}
-                  onChange={(e) => setPlaylistSearchQuery(e.target.value)}
-                  className="flex-1 bg-zinc-950/80 border border-zinc-800/80 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-pink-500 placeholder-zinc-500 shadow-inner hover:border-zinc-700/80 transition-colors"
-                />
-                <button
-                  type="submit"
-                  disabled={isSearchingPublic}
-                  className="bg-zinc-800 hover:bg-zinc-700 text-white font-bold p-3 rounded-xl cursor-pointer shrink-0 border border-zinc-700 transition-colors"
-                >
-                  {isSearchingPublic ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
-                </button>
-              </form>
-
-              {publicPlaylists.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-                  {publicPlaylists.map((pub, idx) => {
-                    const pubThumbnail = pub.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop';
-                    return (
-                      <div
-                        key={`${pub.playlistId}-${idx}`}
-                        className="group bg-zinc-900/40 hover:bg-zinc-800/80 border border-zinc-800/60 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-pink-500/20 shadow-sm hover:shadow-pink-500/5 transition-all duration-300"
-                        onClick={() => handleSelectPublicPlaylist(pub)}
-                      >
-                        <img
-                          src={pubThumbnail}
-                          alt={pub.name}
-                          className="w-16 h-16 object-cover rounded-xl shadow border border-zinc-800/40"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <span className="text-[9px] bg-pink-500/10 text-pink-400 border border-pink-500/15 font-extrabold uppercase tracking-widest px-1.5 py-0.5 rounded-md">Global Mix</span>
-                          <h4 className="text-white text-sm font-bold truncate mt-1.5 px-0.5 block hover:text-pink-400 transition-colors">{pub.name}</h4>
-                          <p className="text-zinc-400 text-xs truncate mt-0.5 px-0.5">By {pub.artist?.name || 'Curated'}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            {/* Discover Public Playlists from YouTube section REMOVED */}
 
           </div>
         ) : (
@@ -336,7 +286,7 @@ export function PlaylistsView({
 
             {isLoadingSongs ? (
               <div className="flex flex-col items-center justify-center p-32 space-y-3">
-                <Loader2 className="w-8 h-8 text-pink-500 animate-spin" />
+                <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
                 <p className="text-xs text-zinc-400 font-medium">Loading tracks from Global Music Catalog...</p>
               </div>
             ) : selectedPlaylist ? (
@@ -345,7 +295,7 @@ export function PlaylistsView({
                 {/* Hero Card block */}
                 <div className="bg-zinc-900/80 border border-zinc-850 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center md:items-start relative overflow-hidden shadow-2xl">
                   {/* Subtle decorative glow */}
-                  <div className="absolute top-0 right-0 w-48 h-48 bg-pink-500/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
+                  <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
                   
                   <img
                     src={selectedPlaylist.songs?.[0]?.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'}
@@ -353,7 +303,7 @@ export function PlaylistsView({
                     className="w-40 h-40 sm:w-48 sm:h-48 object-cover rounded-2xl shadow-2xl shadow-black/80"
                   />
                   <div className="flex-1 flex flex-col justify-end text-center md:text-left min-w-0 mt-2">
-                    <span className="text-[10px] font-bold text-pink-500 uppercase tracking-widest block bg-pink-500/10 border border-pink-500/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5 shadow-sm">
+                    <span className="text-[10px] font-bold text-blue-500 uppercase tracking-widest block bg-blue-500/10 border border-blue-500/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5 shadow-sm">
                       {selectedPlaylist.isLocal ? 'Personal Collection' : 'Global Playlist Catalog'}
                     </span>
                     <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight line-clamp-2">{selectedPlaylist.name}</h1>
@@ -373,7 +323,7 @@ export function PlaylistsView({
                       {selectedPlaylist.songs.length > 0 ? (
                         <button
                           onClick={() => onPlayPlaylist(selectedPlaylist)}
-                          className="flex items-center justify-center gap-2 bg-pink-600 hover:bg-pink-700 text-white font-extrabold text-sm rounded-xl py-3 px-6 cursor-pointer shadow-lg shadow-pink-600/15 active:scale-[0.98] transition-all"
+                          className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm rounded-xl py-3 px-6 cursor-pointer shadow-lg shadow-blue-600/15 active:scale-[0.98] transition-all"
                         >
                           <Play className="w-4 h-4 fill-white" />
                           <span>Play Playlist</span>

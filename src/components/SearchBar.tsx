@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2, Settings, History, Clock, X, Compass, Sparkles, Sliders } from 'lucide-react';
+import { Search, Loader2, Settings, History, Clock, X, Compass, Sparkles, Sliders, Music } from 'lucide-react';
 
 interface SearchBarProps {
   onSearch: (query: string) => void;
@@ -110,19 +110,21 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
         
         {/* Decreased Logo Size: Sleeter & Smaller to give maximum vertical screen estate */}
         <div className="flex items-center gap-2 select-none md:hidden shrink-0">
-          <img src="/icon.svg" alt="Music Touch App Logo" className="w-6 h-6 rounded-full shadow-md shadow-pink-500/20" />
+          <div className="w-6 h-6 rounded-full shadow-md shadow-blue-500/20 bg-gradient-to-tr from-blue-600 to-blue-400 flex items-center justify-center">
+            <Music className="w-3.5 h-3.5 text-white" />
+          </div>
           <span className="text-sm font-black text-white tracking-tight">Music Touch</span>
         </div>
 
         {/* Unified Search trigger mock bar - clicked to open the hovering search modal panel */}
         <div 
           onClick={() => setIsOpen(true)}
-          className="flex-1 max-w-xl mx-auto flex items-center gap-3 bg-zinc-900 hover:bg-zinc-850 border border-zinc-850 hover:border-zinc-800 rounded-full py-2 px-4 text-xs sm:text-sm text-zinc-400 font-medium cursor-pointer transition relative group hover:shadow-lg hover:shadow-pink-500/2 select-none"
+          className="flex-1 max-w-xl mx-auto flex items-center gap-3 bg-zinc-900 hover:bg-zinc-850 border border-zinc-850 hover:border-zinc-800 rounded-full py-2 px-4 text-xs sm:text-sm text-zinc-400 font-medium cursor-pointer transition relative group hover:shadow-lg hover:shadow-blue-500/2 select-none"
         >
-          <Search className="w-4 h-4 text-pink-500 group-hover:scale-105 transition-transform" />
+          <Search className="w-4 h-4 text-blue-500 group-hover:scale-105 transition-transform" />
           <span className="truncate">Search tracks, playlists, artists...</span>
           {isLoading && (
-            <Loader2 className="absolute right-4 w-4 h-4 text-pink-500 animate-spin" />
+            <Loader2 className="absolute right-4 w-4 h-4 text-blue-500 animate-spin" />
           )}
         </div>
 
@@ -130,7 +132,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
         <div className="flex items-center gap-1 sm:gap-2 select-none shrink-0 md:hidden">
           <button
             onClick={() => setViewMode(viewMode === 'history' ? 'search' : 'history')}
-            className={`p-2 rounded-xl transition-all ${viewMode === 'history' ? 'bg-pink-500/10 text-pink-400 border border-pink-500/15' : 'text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent'}`}
+            className={`p-2 rounded-xl transition-all ${viewMode === 'history' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/15' : 'text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent'}`}
             title="Listening History"
           >
             <History className="w-4 h-4" />
@@ -164,7 +166,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
             {/* Panel Heading */}
             <div className="text-left select-none">
               <h3 className="text-sm font-extrabold text-white flex items-center gap-1.5 uppercase tracking-wider">
-                <Search className="w-4 h-4 text-pink-500" />
+                <Search className="w-4 h-4 text-blue-500" />
                 Stream Search Portal
               </h3>
               <p className="text-[11px] text-zinc-400 mt-1">Instant search indexing YouTube Music streams</p>
@@ -180,7 +182,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-3 pl-12 pr-11 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-pink-500 focus:border-pink-500 transition-all shadow-inner"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-3 pl-12 pr-11 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-inner"
               />
               {query && (
                 <button
@@ -199,8 +201,8 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
               {/* Autocomplete suggestions from YTMusic API */}
               {query.trim().length > 0 && liveSuggestions.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="text-zinc-500 text-[10px] uppercase font-bold tracking-wider mb-1 px-1 flex items-center gap-1 selection:bg-pink-500/20">
-                    <Sparkles className="w-3 h-3 text-pink-500" /> Auto Predictions
+                  <div className="text-zinc-500 text-[10px] uppercase font-bold tracking-wider mb-1 px-1 flex items-center gap-1 selection:bg-blue-500/20">
+                    <Search className="w-3 h-3 text-blue-500" /> Auto Predictions
                   </div>
                   <div className="space-y-1">
                     {liveSuggestions.map((suggestion, idx) => (
@@ -208,9 +210,9 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
                         key={idx}
                         type="button"
                         onClick={() => handleSearchSubmit(suggestion)}
-                        className={`w-full flex items-center hover:bg-zinc-800/40 rounded-xl px-3 py-2.5 text-xs sm:text-sm transition cursor-pointer text-left font-medium ${selectedIndex === idx ? 'bg-zinc-800/60 text-white border border-pink-500/30' : 'text-zinc-200 border border-transparent'}`}
+                        className={`w-full flex items-center hover:bg-zinc-800/40 rounded-xl px-3 py-2.5 text-xs sm:text-sm transition cursor-pointer text-left font-medium ${selectedIndex === idx ? 'bg-zinc-800/60 text-white border border-blue-500/30' : 'text-zinc-200 border border-transparent'}`}
                       >
-                        <Search className={`w-3.5 h-3.5 mr-2.5 shrink-0 ${selectedIndex === idx ? 'text-pink-400' : 'text-pink-500'}`} />
+                        <Search className={`w-3.5 h-3.5 mr-2.5 shrink-0 ${selectedIndex === idx ? 'text-blue-400' : 'text-blue-500'}`} />
                         <span className="truncate">{suggestion}</span>
                       </button>
                     ))}
@@ -229,7 +231,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
                         setRecentSearches([]);
                         localStorage.removeItem('recentSearches');
                       }}
-                      className="hover:text-pink-400 font-extrabold cursor-pointer transition-colors"
+                      className="hover:text-blue-400 font-extrabold cursor-pointer transition-colors"
                     >
                       Clear All
                     </button>

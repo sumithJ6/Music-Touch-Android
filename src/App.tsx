@@ -202,6 +202,20 @@ export default function App() {
     setPlaylists(prev => [newPlaylist, ...prev]);
   };
 
+  const handleImportPlaylist = (playlist: YTPlaylist) => {
+    const importedPlaylist: YTPlaylist = {
+      ...playlist,
+      id: `local_import_${Date.now()}`,
+      isLocal: true,
+      createdAt: Date.now(),
+    };
+    setPlaylists(prev => {
+      // Prevent duplicating the exact playlist if somehow double clicked
+      if (prev.some(p => p.name === playlist.name && p.isLocal)) return prev;
+      return [importedPlaylist, ...prev];
+    });
+  };
+
   const handleDeletePlaylist = (id: string) => {
     setPlaylists(prev => prev.filter(p => p.id !== id));
   };
@@ -529,6 +543,7 @@ export default function App() {
               onAddToPlaylist={handleAddToPlaylist}
               viewPlaylistsMode={viewPlaylistsMode}
               setViewPlaylistsMode={setViewPlaylistsMode}
+              onImportPlaylist={handleImportPlaylist}
             />
           ) : viewMode === 'queue' ? (
             <QueueList 

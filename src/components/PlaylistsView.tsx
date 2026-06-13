@@ -17,6 +17,7 @@ interface PlaylistsViewProps {
   onAddToPlaylist: (track: YTSong, playlistId: string) => void;
   viewPlaylistsMode: 'list' | 'detail';
   setViewPlaylistsMode: (mode: 'list' | 'detail') => void;
+  onImportPlaylist?: (playlist: YTPlaylist) => void;
 }
 
 export function PlaylistsView({
@@ -33,11 +34,17 @@ export function PlaylistsView({
   onAddToPlaylist,
   viewPlaylistsMode,
   setViewPlaylistsMode,
+  onImportPlaylist,
 }: PlaylistsViewProps) {
   const [selectedPlaylist, setSelectedPlaylist] = useState<YTPlaylist | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [newPlaylistDesc, setNewPlaylistDesc] = useState('');
+  const [hasJustImported, setHasJustImported] = useState(false);
+
+  useEffect(() => {
+    setHasJustImported(false);
+  }, [selectedPlaylist?.id]);
   
   // Public playlists states
   const [playlistSearchQuery, setPlaylistSearchQuery] = useState('');
@@ -269,7 +276,68 @@ export function PlaylistsView({
               )}
             </div>
 
-            {/* Discover Public Playlists from YouTube section REMOVED */}
+            {/* Discover Public Playlists from YouTube/Catalog section */}
+            <div className="pt-8 border-t border-zinc-900 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold tracking-wide text-zinc-500 uppercase flex items-center gap-2">
+                  <Search className="w-4 h-4 text-blue-500" />
+                  Explore Global Playlist Catalog
+                </h3>
+                <p className="text-[11px] text-zinc-400 mt-1">Search millions of public playlists from the global music catalog curated by curators and users.</p>
+              </div>
+
+              <form onSubmit={handlePublicSearch} className="flex gap-2 max-w-xl">
+                <input
+                  type="text"
+                  placeholder="E.g., acoustic morning, synthwave chill, jazz study..."
+                  value={playlistSearchQuery}
+                  onChange={(e) => setPlaylistSearchQuery(e.target.value)}
+                  className="flex-1 bg-zinc-950 border border-zinc-855 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all font-medium"
+                />
+                <button
+                  type="submit"
+                  disabled={isSearchingPublic}
+                  className="flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs px-4 rounded-xl transition cursor-pointer shrink-0"
+                >
+                  {isSearchingPublic ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Search className="w-3.5 h-3.5" />
+                  )}
+                  <span>Search Catalog</span>
+                </button>
+              </form>
+
+              {publicPlaylists.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+                  {publicPlaylists.map((pubPlaylist, idx) => {
+                    const fallbackImg = pubPlaylist.thumbnails?.[1]?.url || pubPlaylist.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop';
+                    return (
+                      <div
+                        key={`${pubPlaylist.playlistId}-${idx}`}
+                        onClick={() => handleSelectPublicPlaylist(pubPlaylist)}
+                        className="group bg-zinc-900/40 hover:bg-zinc-850/60 border border-zinc-850 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-sm hover:shadow-blue-500/1 transition-all duration-300 text-left"
+                      >
+                        <img
+                          src={fallbackImg}
+                          alt={pubPlaylist.name}
+                          className="w-13 h-13 object-cover rounded-xl shadow group-hover:scale-105 transition-transform duration-300 shrink-0"
+                          referrerPolicy="no-referrer"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <h4 className="text-white text-xs sm:text-sm font-bold truncate group-hover:text-blue-400 transition-colors">{pubPlaylist.name}</h4>
+                          <p className="text-zinc-500 text-[10px] sm:text-xs truncate font-medium mt-0.5">By {pubPlaylist.artist?.name || 'Curators'}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                playlistSearchQuery && !isSearchingPublic && (
+                  <p className="text-xs text-zinc-500 italic">No search results shown. Try entering other terms above.</p>
+                )
+              )}
+            </div>
 
           </div>
         ) : (
@@ -343,6 +411,25 @@ export function PlaylistsView({
                           title="Delete Playlist"
                         >
                           <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+
+                      {!selectedPlaylist.isLocal && onImportPlaylist && selectedPlaylist.songs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onImportPlaylist(selectedPlaylist);
+                            setHasJustImported(true);
+                          }}
+                          disabled={hasJustImported}
+                          className={`flex items-center gap-2 py-3 px-5 rounded-xl font-bold text-xs select-none cursor-pointer border transition-all active:scale-[0.98] ${
+                            hasJustImported
+                              ? 'bg-emerald-600/10 border-emerald-500/35 text-emerald-400 cursor-default'
+                              : 'bg-zinc-800 hover:bg-zinc-750 border-zinc-750 text-blue-400 hover:text-blue-300'
+                          }`}
+                        >
+                          <FolderHeart className="w-4 h-4 shrink-0" />
+                          <span>{hasJustImported ? 'Imported to Library' : 'Import to My Playlists'}</span>
                         </button>
                       )}
                     </div>

@@ -139,11 +139,11 @@ export function TrackActionsMenu({
                 <FolderPlus className="w-4 h-4 text-zinc-400 mr-3" />
                 <span>Add to Playlist</span>
               </span>
-              <span className="text-xs text-zinc-500">▶</span>
+              <span className={`text-[10px] text-zinc-500 transition-transform duration-200 ${showPlaylistSubmenu ? 'rotate-90' : ''}`}>▶</span>
             </button>
 
             {showPlaylistSubmenu && (
-              <div className="absolute right-full top-0 mr-1 w-52 rounded-xl bg-zinc-900 border border-zinc-800 shadow-2xl py-1.5 z-50 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-right-2 duration-100">
+              <div className="bg-zinc-950 border-y border-zinc-800/50 py-1.5 max-h-48 overflow-y-auto animate-in slide-in-from-top-1 duration-150">
                 {playlists.length === 0 ? (
                   <div className="px-4 py-2 text-xs text-zinc-500 italic text-center">
                     No playlists created yet.
@@ -159,14 +159,14 @@ export function TrackActionsMenu({
                         setIsOpen(false);
                         setShowPlaylistSubmenu(false);
                       }}
-                      className="w-full flex items-center px-4 py-2 text-xs text-zinc-200 hover:bg-zinc-800 transition-colors truncate text-left cursor-pointer font-medium"
+                      className="w-full flex items-center px-6 py-2 text-xs text-zinc-350 hover:bg-zinc-800 transition-colors truncate text-left cursor-pointer font-medium"
                     >
-                      <FolderHeart className="w-3.5 h-3.5 text-blue-500 mr-2.5 shrink-0" />
+                      <FolderHeart className="w-3.5 h-3.5 text-blue-500 mr-2 shrink-0" />
                       <span className="truncate">{playlist.name}</span>
                     </button>
                   ))
                 )}
-                <div className="border-t border-zinc-800/80 my-1"></div>
+                <div className="border-t border-zinc-800/40 my-1"></div>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -177,7 +177,7 @@ export function TrackActionsMenu({
                     setIsOpen(false);
                     setShowPlaylistSubmenu(false);
                   }}
-                  className="w-full flex items-center px-4 py-2 text-xs text-blue-400 hover:bg-zinc-800 transition-colors font-semibold cursor-pointer"
+                  className="w-full flex items-center px-6 py-2 text-xs text-blue-400 hover:bg-zinc-800 transition-colors font-semibold cursor-pointer"
                 >
                   <PlusCircle className="w-3.5 h-3.5 mr-2 shrink-0" />
                   <span>New Playlist...</span>

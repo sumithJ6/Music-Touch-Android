@@ -106,25 +106,25 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
   return (
     <>
       {/* 1. Header Bar containing the search triggers, settings, and micro-logo */}
-      <div className="sticky top-0 z-40 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-900 px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+      <div className="sticky top-0 z-40 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-900 px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2.5 sm:gap-4">
         
         {/* Decreased Logo Size: Sleeter & Smaller to give maximum vertical screen estate */}
-        <div className="flex items-center gap-2 select-none md:hidden shrink-0">
+        <div className="flex items-center gap-1.5 select-none md:hidden shrink-0">
           <div className="w-6 h-6 rounded-full shadow-md shadow-blue-500/20 bg-gradient-to-tr from-blue-600 to-blue-400 flex items-center justify-center">
             <Music className="w-3.5 h-3.5 text-white" />
           </div>
-          <span className="text-sm font-black text-white tracking-tight">Music Touch</span>
+          <span className="text-xs font-black text-white tracking-tight hidden xs:block">Music Touch</span>
         </div>
 
         {/* Unified Search trigger mock bar - clicked to open the hovering search modal panel */}
         <div 
           onClick={() => setIsOpen(true)}
-          className="flex-1 max-w-xl mx-auto flex items-center gap-3 bg-zinc-900 hover:bg-zinc-850 border border-zinc-850 hover:border-zinc-800 rounded-full py-2 px-4 text-xs sm:text-sm text-zinc-400 font-medium cursor-pointer transition relative group hover:shadow-lg hover:shadow-blue-500/2 select-none"
+          className="flex-1 min-w-0 max-w-xl mx-auto flex items-center gap-2 bg-zinc-900 hover:bg-zinc-850 border border-zinc-850 hover:border-zinc-800 rounded-full py-1.5 sm:py-2 px-3 sm:px-4 text-[11px] sm:text-sm text-zinc-400 font-medium cursor-pointer transition relative group hover:shadow-lg hover:shadow-blue-500/2 select-none"
         >
-          <Search className="w-4 h-4 text-blue-500 group-hover:scale-105 transition-transform" />
-          <span className="truncate">Search tracks, playlists, artists...</span>
+          <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 group-hover:scale-105 transition-transform shrink-0" />
+          <span className="truncate">Search catalog, playlists, artists...</span>
           {isLoading && (
-            <Loader2 className="absolute right-4 w-4 h-4 text-blue-500 animate-spin" />
+            <Loader2 className="absolute right-3 w-3.5 h-3.5 text-blue-500 animate-spin" />
           )}
         </div>
 
@@ -132,18 +132,18 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
         <div className="flex items-center gap-1 sm:gap-2 select-none shrink-0 md:hidden">
           <button
             onClick={() => setViewMode(viewMode === 'history' ? 'search' : 'history')}
-            className={`p-2 rounded-xl transition-all ${viewMode === 'history' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/15' : 'text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent'}`}
+            className={`p-1.5 sm:p-2 rounded-xl transition-all ${viewMode === 'history' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/15' : 'text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent'}`}
             title="Listening History"
           >
-            <History className="w-4 h-4" />
+            <History className="w-3.5 h-3.5" />
           </button>
           
           <button
             onClick={onOpenSettings}
-            className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent transition-all"
+            className="p-1.5 sm:p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent transition-all"
             title="Open Control Panel"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -202,7 +202,7 @@ export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setVi
               {query.trim().length > 0 && liveSuggestions.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="text-zinc-500 text-[10px] uppercase font-bold tracking-wider mb-1 px-1 flex items-center gap-1 selection:bg-blue-500/20">
-                    <Search className="w-3 h-3 text-blue-500" /> Auto Predictions
+                    <Search className="w-3 h-3 text-blue-500" /> Search Suggestions
                   </div>
                   <div className="space-y-1">
                     {liveSuggestions.map((suggestion, idx) => (

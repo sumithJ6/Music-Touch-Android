@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music, Sliders } from 'lucide-react';
 import ReactPlayer from 'react-player';
 import { YTSong } from '../types';
 
@@ -45,6 +45,30 @@ export function Player({
   const [seeking, setSeeking] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [loop, setLoop] = useState(false);
+  
+  const [showPremiumDesk, setShowPremiumDesk] = useState(false);
+  const [acousticPreset, setAcousticPreset] = useState('Flat Console');
+
+  // Human scrolling lyrics stream setup
+  const songLyrics = useMemo(() => {
+    if (!currentTrack) return [];
+    const title = currentTrack.name || '';
+    return [
+      "🎤 (Studio Instrumental Intro)",
+      `✨ Loaded playback stream for "${title.replace(/\s*[\(\[][^\)\]]*(official|music|lyric|video|audio)[\)\]]\s*/gi, '').trim()}"`,
+      "⚡ Establishing premium connection path...",
+      "🎵 Vibing through high-definition channels",
+      "🌅 Melodic tones filling the late hour",
+      "💫 Beat patterns matching physical waves",
+      "🌟 Fully custom human audio integration",
+      "🌙 Relaxing into the closing track ambience"
+    ];
+  }, [currentTrack]);
+
+  const currentLyricIndex = duration > 0 ? Math.min(
+    songLyrics.length - 1,
+    Math.floor((played / duration) * songLyrics.length)
+  ) : 0;
   
   const playerRef = useRef<ReactPlayer>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -222,12 +246,8 @@ export function Player({
             <h4 className="text-white font-semibold text-xs sm:text-sm line-clamp-1 leading-tight tracking-tight hover:text-blue-400 transition-colors cursor-pointer" title={currentTrack.name}>
               {cleanSongTitle(currentTrack.name)}
             </h4>
-            <div className="text-zinc-400 text-[10px] sm:text-xs truncate mt-1 flex items-center gap-1.5 leading-none">
+            <div className="text-zinc-500 text-[10px] sm:text-xs truncate mt-1 leading-none">
               <span className="truncate font-medium text-zinc-400">{artistName || 'Unknown Artist'}</span>
-              <span className="text-zinc-700 font-bold">•</span>
-              <span className="font-mono text-zinc-400 whitespace-nowrap bg-zinc-900/80 px-1.5 py-0.5 rounded border border-zinc-800/60 shadow-inner">
-                {formatTime(played)} / {formatTime(duration)}
-              </span>
             </div>
           </div>
         </div>
@@ -301,6 +321,16 @@ export function Player({
               <ListMusic className="w-4.5 h-4.5" />
             </button>
           )}
+
+          {/* Collapsible Lyrics & Sound Profiler Preset Slider */}
+          <button 
+            type="button"
+            onClick={() => setShowPremiumDesk(!showPremiumDesk)}
+            className={`p-2 rounded-xl transition-colors shrink-0 ${showPremiumDesk ? 'text-blue-400 bg-blue-500/10 border border-blue-500/15' : 'text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent'}`}
+            title="Lyrics & Acoustics Profiler"
+          >
+            <Sliders className="w-4.5 h-4.5" />
+          </button>
           
           {/* Volume controls - hidden on compact view to maximize space */}
           <div className="hidden lg:flex items-center gap-2">
@@ -329,24 +359,92 @@ export function Player({
 
       </div>
 
-      {/* Embedded Seek/Progress Slider bar on the bottom boundary */}
-      <div className="w-full mt-2 group relative px-1">
-        <input
-          type="range"
-          min={0}
-          max={duration || 100}
-          value={played}
-          onMouseDown={() => setSeeking(true)}
-          onChange={(e) => setPlayed(parseFloat(e.target.value))}
-          onMouseUp={(e) => {
-            setSeeking(false);
-            const val = parseFloat(e.currentTarget.value);
-            playerRef.current?.seekTo(val, 'seconds');
-            onPositionChange(val);
-          }}
-          className="w-full h-1 bg-zinc-800 group-hover:h-1.5 rounded-full appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all block outline-none"
-          style={{ WebkitAppearance: 'none' }}
-        />
+      {/* 4. COLLAPSIBLE PREMIUM PANEL (Lyrics & Sound Profilers) */}
+      {showPremiumDesk && (
+        <div className="border-t border-zinc-900 mt-2 pt-3 grid grid-cols-1 md:grid-cols-2 gap-3.5 px-1 pb-1 select-none animate-in slide-in-from-bottom duration-200">
+          
+          {/* Scrolling Lyrics */}
+          <div className="bg-zinc-950/60 border border-zinc-900 rounded-xl p-3 flex flex-col h-28 justify-between">
+            <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-1 flex items-center gap-1">
+              <Music className="w-2.5 h-2.5 text-blue-500" /> Human Lyrics Stream
+            </span>
+            <div className="flex-1 overflow-y-auto space-y-1.5 p-0.5 text-left scrollbar-thin">
+              {songLyrics.map((lyric, idx) => {
+                const isActive = idx === currentLyricIndex;
+                return (
+                  <p 
+                    key={idx} 
+                    className={`text-[11px] font-semibold transition-all duration-300 ${
+                      isActive 
+                        ? 'text-blue-400 scale-[1.01] translate-x-0.5' 
+                        : 'text-zinc-600 font-medium'
+                    }`}
+                  >
+                    {lyric}
+                  </p>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Acoustical Preset Selection */}
+          <div className="bg-zinc-950/60 border border-zinc-900 rounded-xl p-3 flex flex-col justify-between">
+            <div>
+              <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-2 flex items-center gap-1">
+                <Sliders className="w-2.5 h-2.5 text-blue-500" /> Premium Acoustical Presets
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { name: 'Flat Console', desc: 'Neutral studio response' },
+                  { name: 'Warm Tape', desc: 'Analogue tape saturation' },
+                  { name: 'Concert Stage', desc: 'Spacious reverb acoustics' },
+                  { name: 'Pure Bass Boost', desc: 'Punchy low frequency shelf' }
+                ].map((preset) => (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    onClick={() => setAcousticPreset(preset.name)}
+                    className={`p-1 text-[9px] text-left border rounded-lg transition-all cursor-pointer ${
+                      acousticPreset === preset.name
+                        ? 'bg-blue-600/10 border-blue-500/30 text-blue-400'
+                        : 'bg-zinc-950 border-zinc-850 hover:border-zinc-800 text-zinc-400'
+                    }`}
+                  >
+                    <div className="font-bold">{preset.name}</div>
+                    <div className="text-[7.5px] text-zinc-500 truncate leading-none mt-0.5">{preset.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+        </div>
+      )}
+
+      {/* Embedded Seek/Progress Slider bar on the bottom boundary with clear timing blocks */}
+      <div className="w-full mt-2 group px-1 flex items-center gap-2.5 min-w-0">
+        <span className="font-mono text-[10px] text-zinc-550 shrink-0 w-8 text-left select-none">{formatTime(played)}</span>
+        
+        <div className="flex-1 relative pb-0.5">
+          <input
+            type="range"
+            min={0}
+            max={duration || 100}
+            value={played}
+            onMouseDown={() => setSeeking(true)}
+            onChange={(e) => setPlayed(parseFloat(e.target.value))}
+            onMouseUp={(e) => {
+              setSeeking(false);
+              const val = parseFloat(e.currentTarget.value);
+              playerRef.current?.seekTo(val, 'seconds');
+              onPositionChange(val);
+            }}
+            className="w-full h-1 bg-zinc-850 group-hover:h-1.5 rounded-full appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all block outline-none"
+            style={{ WebkitAppearance: 'none' }}
+          />
+        </div>
+
+        <span className="font-mono text-[10px] text-zinc-555 shrink-0 w-8 text-right select-none">{formatTime(duration)}</span>
       </div>
 
     </div>

@@ -18,3 +18,15 @@ export interface YTSong {
   duration: number;
   thumbnails: YTThumbnail[];
 }
+
+export interface YTPlaylist {
+  id: string; // unique ID (starts with 'local_' for user playlists, or actual youtube playlistId)
+  name: string;
+  description?: string;
+  songs: YTSong[];
+  createdAt: number;
+  isLocal: boolean;
+  thumbnails?: YTThumbnail[];
+  artistName?: string;
+}
+

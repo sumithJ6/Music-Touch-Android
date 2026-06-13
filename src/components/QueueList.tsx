@@ -1,7 +1,8 @@
 import React from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
-import { Play, GripVertical, Trash2, Sparkles, Shuffle } from 'lucide-react';
-import { YTSong } from '../types';
+import { Play, GripVertical, Shuffle } from 'lucide-react';
+import { YTSong, YTPlaylist } from '../types';
+import { TrackActionsMenu } from './TrackActionsMenu';
 
 interface QueueListProps {
   queue: YTSong[];
@@ -11,9 +12,30 @@ interface QueueListProps {
   onRemove: (index: number) => void;
   onStartRadio?: (track: YTSong) => void;
   onShuffle?: () => void;
+  playlists?: YTPlaylist[];
+  onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
+  onCreatePlaylistWithTrack?: (track: YTSong) => void;
 }
 
-export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemove, onStartRadio, onShuffle }: QueueListProps) {
+export function QueueList({ 
+  queue, 
+  currentTrackIndex, 
+  onPlay, 
+  onReorder, 
+  onRemove, 
+  onStartRadio, 
+  onShuffle,
+  playlists = [],
+  onAddToPlaylist = () => {},
+  onCreatePlaylistWithTrack,
+}: QueueListProps) {
+  
+  const cleanSongTitle = (title: string) => {
+    if (!title) return '';
+    const cleaned = title.replace(/\s*[\(\[][^\)\]]*(official|music|lyric|video|audio|visualizer|live|remaster|hd|hq)[\)\]]\s*/gi, '').trim();
+    return cleaned || title;
+  };
+
   const handleDragEnd = (result: DropResult) => {
     if (!result.destination) return;
 
@@ -44,10 +66,10 @@ export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemov
   }
 
   return (
-    <div className="px-6 py-4 flex-1 overflow-y-auto pb-32">
+    <div className="px-1 sm:px-6 py-4 flex-1 overflow-y-auto pb-32 select-none">
       <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <h2 className="text-xl font-semibold text-white">Play Queue</h2>
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
+          <h2 className="text-xl font-bold text-white tracking-tight">Play Queue</h2>
           {onShuffle && queue.length > 1 && (
             <button
               onClick={onShuffle}
@@ -59,6 +81,7 @@ export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemov
             </button>
           )}
         </div>
+        
         <DragDropContext onDragEnd={handleDragEnd}>
           <Droppable droppableId="queue-list">
             {(provided) => (
@@ -80,71 +103,73 @@ export function QueueList({ queue, currentTrackIndex, onPlay, onReorder, onRemov
                         <div
                           ref={provided.innerRef}
                           {...provided.draggableProps}
-                          className={`group flex items-center p-2 rounded-lg transition ${
-                            snapshot.isDragging ? 'bg-zinc-800 shadow-xl' : 'hover:bg-zinc-800/50'
-                          } ${isCurrent ? 'bg-zinc-800/80' : ''}`}
+                          className={`group flex items-center p-2.5 rounded-xl transition ${
+                            snapshot.isDragging ? 'bg-zinc-800 shadow-xl' : 'hover:bg-zinc-800/40'
+                          } ${isCurrent ? 'bg-zinc-800/80 border border-zinc-700/35' : 'border border-transparent'}`}
                         >
+                          {/* Drag handle */}
                           <div 
                             {...provided.dragHandleProps}
-                            className="w-8 text-center text-zinc-500 hover:text-white cursor-grab active:cursor-grabbing flex items-center justify-center"
+                            className="w-8 text-center text-zinc-500 hover:text-zinc-350 cursor-grab active:cursor-grabbing flex items-center justify-center shrink-0"
                           >
                             <GripVertical className="w-4 h-4" />
                           </div>
 
+                          {/* Index / Equalizer playing animation */}
                           <div 
-                            className="w-8 text-center hidden group-hover:flex items-center justify-center cursor-pointer"
-                            onClick={() => onPlay(idx)}
-                          >
-                            <Play className="w-4 h-4 fill-white text-white" />
-                          </div>
-                          <div 
-                            className="w-8 text-center text-zinc-500 text-sm group-hover:hidden flex items-center justify-center cursor-pointer"
+                            className="w-8 text-center text-zinc-500 text-sm group-hover:hidden flex items-center justify-center cursor-pointer shrink-0"
                             onClick={() => onPlay(idx)}
                           >
                             {isCurrent ? (
                               <div className="flex items-end justify-center space-x-0.5 h-4">
-                                <div className="w-1 bg-blue-500 animate-[bounce_1s_infinite] h-full" />
-                                <div className="w-1 bg-blue-500 animate-[bounce_1s_infinite_100ms] h-2/3" />
-                                <div className="w-1 bg-blue-500 animate-[bounce_1s_infinite_200ms] h-full" />
+                                <div className="w-1 bg-pink-500 animate-[bounce_1s_infinite] h-full" />
+                                <div className="w-1 bg-pink-500 animate-[bounce_1s_infinite_100ms] h-2/3" />
+                                <div className="w-1 bg-pink-500 animate-[bounce_1s_infinite_200ms] h-full" />
                               </div>
                             ) : (
                               idx + 1
                             )}
                           </div>
-
+                          
+                          {/* Play button shown on Hover */}
                           <div 
-                            className="flex items-center flex-1 min-w-0 px-4 cursor-pointer"
+                            className="w-8 text-center hidden group-hover:flex items-center justify-center cursor-pointer shrink-0"
+                            onClick={() => onPlay(idx)}
+                          >
+                            <Play className="w-4 h-4 fill-white text-white" />
+                          </div>
+
+                          {/* Track Details */}
+                          <div 
+                            className="flex items-center flex-1 min-w-0 px-2 cursor-pointer"
                             onClick={() => onPlay(idx)}
                           >
                             {thumbnail && (
-                              <img src={thumbnail} alt={track.name} className="w-10 h-10 object-cover rounded mr-4 flex-shrink-0" />
+                              <img src={thumbnail} alt={track.name} className="w-10 h-10 object-cover rounded mr-3 flex-shrink-0" />
                             )}
-                            <div className="truncate">
-                              <h4 className={`text-sm font-medium truncate ${isCurrent ? 'text-blue-400' : 'text-white'}`}>
-                                {track.name}
+                            <div className="flex-1 min-w-0 pr-2">
+                              <h4 className={`text-sm font-medium line-clamp-2 leading-tight ${isCurrent ? 'text-pink-400' : 'text-white'}`} title={track.name}>
+                                {cleanSongTitle(track.name)}
                               </h4>
                               <p className="text-zinc-400 text-xs truncate mt-0.5">{artistName || 'Unknown Artist'}</p>
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-end space-x-2 pr-2">
-                            {onStartRadio && (
-                              <button
-                                onClick={() => onStartRadio(track)}
-                                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-blue-400 transition flex-shrink-0"
-                                title="Start Song Radio"
-                              >
-                                <Sparkles className="w-4 h-4" />
-                              </button>
-                            )}
-                            <button
-                              onClick={() => onRemove(idx)}
-                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-red-400 transition flex-shrink-0"
-                              title="Remove from Queue"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                            <div className="w-12 text-right text-zinc-400 text-xs flex-shrink-0">
+                          {/* Actions: TrackActionsMenu drop-down popover */}
+                          <div className="flex items-center justify-end space-x-2 pr-1 sm:pr-2">
+                            <TrackActionsMenu
+                              track={track}
+                              onPlay={() => onPlay(idx)}
+                              onAddToQueue={undefined} // Already in queue, so omit option
+                              onStartRadio={onStartRadio ? () => onStartRadio(track) : undefined}
+                              onRemove={() => onRemove(idx)}
+                              playlists={playlists}
+                              onAddToPlaylist={onAddToPlaylist}
+                              onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
+                              isQueueRow={true}
+                            />
+                            
+                            <div className="w-9 sm:w-12 text-right text-zinc-400 text-[10px] sm:text-xs flex-shrink-0 font-mono">
                               {formatTime(track.duration)}
                             </div>
                           </div>

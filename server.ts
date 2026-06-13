@@ -36,6 +36,38 @@ async function startServer() {
     }
   });
 
+  // Search playlists endpoint
+  app.get("/api/search/playlists", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) {
+         res.status(400).json({ error: "Missing query parameter 'q'" });
+         return;
+      }
+      const results = await ytmusic.searchPlaylists(query);
+      res.json(results);
+    } catch (error) {
+      console.error("Search playlists error:", error);
+      res.status(500).json({ error: "Failed to search playlists" });
+    }
+  });
+
+  // Get playlist songs endpoint
+  app.get("/api/playlist/:id/songs", async (req, res) => {
+    try {
+      const id = req.params.id;
+      if (!id) {
+         res.status(400).json({ error: "Missing playlist id" });
+         return;
+      }
+      const results = await ytmusic.getPlaylistVideos(id);
+      res.json(results);
+    } catch (error) {
+      console.error("Fetch playlist songs error:", error);
+      res.status(500).json({ error: "Failed to fetch playlist songs" });
+    }
+  });
+
   // Get search suggestions
   app.get("/api/suggestions", async (req, res) => {
     try {
@@ -118,6 +150,11 @@ async function startServer() {
       console.error("Gemini related songs error:", error);
       res.status(500).json({ error: "Failed to generate related songs" });
     }
+  });
+
+  // App Version endpoint for update checks
+  app.get("/api/version", (req, res) => {
+    res.json({ version: 2 });
   });
 
   // Vite middleware for development

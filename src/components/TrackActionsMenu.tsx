@@ -1,0 +1,218 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { MoreVertical, Play, Plus, Sparkles, Download, Trash2, FolderPlus, FolderHeart, Check, PlusCircle } from 'lucide-react';
+import { YTSong, YTPlaylist } from '../types';
+
+interface TrackActionsMenuProps {
+  track: YTSong;
+  onPlay?: () => void;
+  onAddToQueue?: () => void;
+  onStartRadio?: () => void;
+  onRemove?: () => void;
+  downloadedIds?: string[];
+  onDownload?: () => void;
+  playlists: YTPlaylist[];
+  onAddToPlaylist: (track: YTSong, playlistId: string) => void;
+  onRemoveFromPlaylist?: (track: YTSong, playlistId: string) => void;
+  onCreatePlaylistWithTrack?: (track: YTSong) => void;
+  isQueueRow?: boolean;
+}
+
+export function TrackActionsMenu({
+  track,
+  onPlay,
+  onAddToQueue,
+  onStartRadio,
+  onRemove,
+  downloadedIds = [],
+  onDownload,
+  playlists,
+  onAddToPlaylist,
+  onRemoveFromPlaylist,
+  onCreatePlaylistWithTrack,
+  isQueueRow = false,
+}: TrackActionsMenuProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [showPlaylistSubmenu, setShowPlaylistSubmenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const isDownloaded = downloadedIds.includes(track.videoId);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+        setShowPlaylistSubmenu(false);
+      }
+    }
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen]);
+
+  const toggleMenu = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setIsOpen(!isOpen);
+    setShowPlaylistSubmenu(false);
+  };
+
+  const handleAction = (e: React.MouseEvent, action: (() => void) | undefined) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (action) {
+      action();
+    }
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="relative shrink-0" ref={menuRef}>
+      <button
+        onClick={toggleMenu}
+        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition-all cursor-pointer"
+        title="More actions"
+      >
+        <MoreVertical className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+      </button>
+
+      {isOpen && (
+        <div className="absolute right-0 mt-2 w-56 rounded-xl bg-zinc-900 border border-zinc-800 shadow-2xl z-50 py-1.5 text-left animate-in fade-in slide-in-from-top-2 duration-100">
+          
+          {onPlay && (
+            <button
+              onClick={(e) => handleAction(e, onPlay)}
+              className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              <Play className="w-4 h-4 text-zinc-400 mr-3" />
+              <span>Play Now</span>
+            </button>
+          )}
+
+          {onAddToQueue && (
+            <button
+              onClick={(e) => handleAction(e, onAddToQueue)}
+              className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-zinc-400 mr-3" />
+              <span>Add to Queue</span>
+            </button>
+          )}
+
+          {onStartRadio && (
+            <button
+              onClick={(e) => handleAction(e, onStartRadio)}
+              className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-pink-500 mr-3" />
+              <span>Start Song Radio</span>
+            </button>
+          )}
+
+          {onDownload && (
+            <button
+              onClick={(e) => handleAction(e, onDownload)}
+              className={`w-full flex items-center px-4 py-2.5 text-sm transition-colors cursor-pointer ${
+                isDownloaded ? 'text-pink-400 font-semibold' : 'text-zinc-200'
+              } hover:bg-zinc-800`}
+            >
+              <Download className={`w-4 h-4 mr-3 ${isDownloaded ? 'text-pink-500' : 'text-zinc-400'}`} />
+              <span>{isDownloaded ? 'Cached Offline' : 'Download Offline'}</span>
+            </button>
+          )}
+
+          {/* ADD TO PLAYLIST SUBMENU */}
+          <div className="border-t border-zinc-800/80 my-1"></div>
+          
+          <div className="relative">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setShowPlaylistSubmenu(!showPlaylistSubmenu);
+              }}
+              className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center">
+                <FolderPlus className="w-4 h-4 text-zinc-400 mr-3" />
+                <span>Add to Playlist</span>
+              </span>
+              <span className="text-xs text-zinc-500">▶</span>
+            </button>
+
+            {showPlaylistSubmenu && (
+              <div className="absolute right-full top-0 mr-1 w-52 rounded-xl bg-zinc-900 border border-zinc-800 shadow-2xl py-1.5 z-50 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-right-2 duration-100">
+                {playlists.length === 0 ? (
+                  <div className="px-4 py-2 text-xs text-zinc-500 italic text-center">
+                    No playlists created yet.
+                  </div>
+                ) : (
+                  playlists.map(playlist => (
+                    <button
+                      key={playlist.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        onAddToPlaylist(track, playlist.id);
+                        setIsOpen(false);
+                        setShowPlaylistSubmenu(false);
+                      }}
+                      className="w-full flex items-center px-4 py-2 text-xs text-zinc-200 hover:bg-zinc-800 transition-colors truncate text-left cursor-pointer font-medium"
+                    >
+                      <FolderHeart className="w-3.5 h-3.5 text-pink-500 mr-2.5 shrink-0" />
+                      <span className="truncate">{playlist.name}</span>
+                    </button>
+                  ))
+                )}
+                <div className="border-t border-zinc-800/80 my-1"></div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (onCreatePlaylistWithTrack) {
+                      onCreatePlaylistWithTrack(track);
+                    }
+                    setIsOpen(false);
+                    setShowPlaylistSubmenu(false);
+                  }}
+                  className="w-full flex items-center px-4 py-2 text-xs text-pink-400 hover:bg-zinc-800 transition-colors font-semibold cursor-pointer"
+                >
+                  <PlusCircle className="w-3.5 h-3.5 mr-2 shrink-0" />
+                  <span>New Playlist...</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {onRemoveFromPlaylist && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onRemoveFromPlaylist(track, ''); // active ID will be parsed parent-side
+                setIsOpen(false);
+              }}
+              className="w-full flex items-center px-4 py-2.5 text-sm text-red-400 hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4 text-red-500 mr-3" />
+              <span>Remove from Playlist</span>
+            </button>
+          )}
+
+          {onRemove && (
+            <button
+              onClick={(e) => handleAction(e, onRemove)}
+              className="w-full flex items-center px-4 py-2.5 text-sm text-red-400 hover:bg-zinc-800 transition-colors cursor-pointer border-t border-zinc-800/80 mt-1"
+            >
+              <Trash2 className="w-4 h-4 text-red-500 mr-3" />
+              <span>{isQueueRow ? 'Remove from Queue' : 'Remove History'}</span>
+            </button>
+          )}
+
+        </div>
+      )}
+    </div>
+  );
+}

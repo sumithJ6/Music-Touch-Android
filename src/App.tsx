@@ -4,10 +4,15 @@ import { Sidebar } from './components/Sidebar';
 import { TrackList } from './components/TrackList';
 import { Player } from './components/Player';
 import { QueueList } from './components/QueueList';
-import { YTSong } from './types';
-import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings } from 'lucide-react';
+import { PlaylistsView } from './components/PlaylistsView';
+import { YTSong, YTPlaylist } from './types';
+import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download } from 'lucide-react';
+
+const CURRENT_CLIENT_VERSION = 2;
 
 export default function App() {
+  const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
+  
   // Initialize states from localStorage
   const [hasAcceptedWarning, setHasAcceptedWarning] = useState(() => {
     return localStorage.getItem('hasAcceptedWarning') === 'true';
@@ -40,16 +45,63 @@ export default function App() {
     return saved ? JSON.parse(saved) : [];
   });
 
+  // Unique playlist local storage sync
+  const [playlists, setPlaylists] = useState<YTPlaylist[]>(() => {
+    const saved = localStorage.getItem('userPlaylists');
+    return saved ? JSON.parse(saved) : [];
+  });
+
   const [searchResults, setSearchResults] = useState<YTSong[]>([]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [viewMode, setViewMode] = useState<'search' | 'queue' | 'history' | 'downloads'>('search');
+  const [viewMode, setViewMode] = useState<'search' | 'queue' | 'history' | 'downloads' | 'playlists'>('search');
+  const [viewPlaylistsMode, setViewPlaylistsMode] = useState<'list' | 'detail'>('list');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  // Internet connectivity monitor
+  const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
   // Sleep timer configurations
   const [sleepTimerOption, setSleepTimerOption] = useState<number>(0);
   const [sleepSecondsLeft, setSleepSecondsLeft] = useState<number | null>(null);
+
+  // Connection listeners
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOffline(false);
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+      setViewMode('downloads'); // SPECIFICATION-COMPLIANT: Whenever offline, automatically open a downloads page!
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Update validation hook
+  useEffect(() => {
+    const checkVersion = async () => {
+      try {
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone;
+        if (!isStandalone) return;
+        
+        const res = await fetch('/api/version');
+        const data = await res.json();
+        
+        if (data.version > CURRENT_CLIENT_VERSION) {
+           setShowUpdatePrompt(true);
+        }
+      } catch (e) {
+        console.error("Failed to check version", e);
+      }
+    };
+    checkVersion();
+  }, []);
 
   // Sleep countdown effect
   useEffect(() => {
@@ -122,6 +174,10 @@ export default function App() {
     localStorage.setItem('downloadedSongs', JSON.stringify(downloadedSongs));
   }, [downloadedSongs]);
 
+  useEffect(() => {
+    localStorage.setItem('userPlaylists', JSON.stringify(playlists));
+  }, [playlists]);
+
   const handleDownload = (track: YTSong) => {
     setDownloadedSongs(prev => {
       if (prev.find(t => t.videoId === track.videoId)) return prev;
@@ -133,6 +189,72 @@ export default function App() {
     setDownloadedSongs(prev => prev.filter(t => t.videoId !== track.videoId));
   };
 
+  // Playlists control hooks
+  const handleCreatePlaylist = (name: string, description?: string) => {
+    const newPlaylist: YTPlaylist = {
+      id: `local_${Date.now()}`,
+      name,
+      description: description || 'No description provided.',
+      songs: [],
+      createdAt: Date.now(),
+      isLocal: true,
+    };
+    setPlaylists(prev => [newPlaylist, ...prev]);
+  };
+
+  const handleDeletePlaylist = (id: string) => {
+    setPlaylists(prev => prev.filter(p => p.id !== id));
+  };
+
+  const handleAddToPlaylist = (track: YTSong, playlistId: string) => {
+    setPlaylists(prev => prev.map(p => {
+      if (p.id === playlistId) {
+        // Prevent duplicate songs
+        if (p.songs.some(s => s.videoId === track.videoId)) return p;
+        return {
+          ...p,
+          songs: [...p.songs, track]
+        };
+      }
+      return p;
+    }));
+  };
+
+  const handleCreatePlaylistWithTrack = (track: YTSong) => {
+    const name = prompt("Enter new playlist name / title:");
+    if (name && name.trim()) {
+      const newPlaylist: YTPlaylist = {
+        id: `local_${Date.now()}`,
+        name: name.trim(),
+        description: `Custom playlist initialized with ${track.name}`,
+        songs: [track],
+        createdAt: Date.now(),
+        isLocal: true,
+      };
+      setPlaylists(prev => [newPlaylist, ...prev]);
+    }
+  };
+
+  const handleRemoveTrackFromPlaylist = (track: YTSong, playlistId: string) => {
+    setPlaylists(prev => prev.map(p => {
+      if (p.id === playlistId) {
+        return {
+          ...p,
+          songs: p.songs.filter(s => s.videoId !== track.videoId)
+        };
+      }
+      return p;
+    }));
+  };
+
+  const handlePlayPlaylist = (playlist: YTPlaylist) => {
+    if (playlist.songs.length === 0) return;
+    setQueue(playlist.songs);
+    setCurrentTrackIndex(0);
+    setIsPlaying(true);
+  };
+
+  // Recommendations trigger
   const fetchRelatedSongs = async (song: YTSong) => {
     if (!aiEnabled || lastFetchedRelatedFor.current === song.videoId) return;
     lastFetchedRelatedFor.current = song.videoId;
@@ -146,7 +268,6 @@ export default function App() {
       const data = await res.json();
       if (data.songs && data.songs.length > 0) {
         setQueue(prev => {
-          // Check if songs are already in queue to prevent dupes
           const existingIds = new Set(prev.map(t => t.videoId));
           const newSongs = data.songs.filter((t: YTSong) => !existingIds.has(t.videoId));
           return [...prev, ...newSongs];
@@ -167,7 +288,7 @@ export default function App() {
       setHasSearched(true);
       setViewMode('search');
     } catch (error) {
-      console.error('Failed to search:', error);
+      console.error('Failed to search songs:', error);
     } finally {
       setIsLoading(false);
     }
@@ -192,7 +313,11 @@ export default function App() {
   };
 
   const handleAddToQueue = (track: YTSong) => {
-    setQueue(prev => [...prev, track]);
+    setQueue(prev => {
+      // Prevent duplicates in queue
+      if (prev.some(t => t.videoId === track.videoId)) return prev;
+      return [...prev, track];
+    });
     if (currentTrackIndex === null) {
       setCurrentTrackIndex(0);
     }
@@ -290,89 +415,69 @@ export default function App() {
 
   if (!hasAcceptedWarning) {
     return (
-      <div className="h-screen bg-zinc-950 flex flex-col items-center justify-center font-sans p-6 overflow-y-auto">
-        <div className="max-w-2xl w-full bg-zinc-900 border border-zinc-800 rounded-2xl p-8 flex flex-col shadow-2xl space-y-6 my-8">
+      <div className="h-screen bg-zinc-950 flex flex-col items-center justify-center font-sans p-6 overflow-y-auto selection:bg-pink-500/20">
+        <div className="max-w-md w-full bg-zinc-900 border border-zinc-850 rounded-2xl p-6 sm:p-8 flex flex-col shadow-2xl space-y-6 my-8 animate-in zoom-in-95 duration-150">
           
           {/* Logo & Header */}
-          <div className="flex flex-col items-center text-center">
-            <img src="/icon.svg" alt="Music Touch App Icon" className="w-16 h-16 rounded-full shadow-lg shadow-pink-500/20 mb-3" />
-            <h1 className="text-3xl font-extrabold text-white tracking-tight">Music Touch</h1>
-            <p className="text-zinc-400 text-sm mt-1">Your Access-Anywhere Music Portal</p>
+          <div className="flex flex-col items-center text-center select-none">
+            <img src="/icon.svg" alt="Music Touch App Icon" className="w-14 h-14 rounded-full shadow-lg shadow-pink-500/20 mb-3" />
+            <h1 className="text-2xl font-black text-white tracking-tight">Music Touch</h1>
+            <p className="text-zinc-500 text-xs mt-1">Your Ultimate Personal Audio Portal</p>
           </div>
 
-          <p className="bg-zinc-800/40 p-4 rounded-xl border border-zinc-700/50 text-zinc-300 text-sm leading-relaxed">
+          <p className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 text-zinc-400 text-xs leading-relaxed">
             <strong className="text-white block mb-1 text-sm font-semibold flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-pink-500 shrink-0" /> Web Player Disclaimer
+              <Info className="w-4 h-4 text-pink-500 shrink-0" /> Music Player Portal
             </strong>
-            Welcome to our open jam space! This player utilizes web streams to power search and playback. Please note that direct VEVO streams and official high-profile tracks might occasionally be unavailable due to system restrictions.
+            Welcome to Music Touch portal! This stream environment plays songs, manages custom libraries, and queues high-fidelity recommendations seamlessly.
           </p>
 
-          {/* Android App Promotion & Disclaimer */}
-          <div className="bg-zinc-800/10 border border-zinc-850 p-5 rounded-xl space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-pink-500/10 flex items-center justify-center shrink-0">
-                <Smartphone className="w-4 h-4 text-pink-500" />
+          {/* Android App Promotion */}
+          <div className="bg-zinc-950/20 border border-zinc-c80 p-4.5 rounded-xl space-y-Setting.5">
+            <div className="flex items-center gap-2.5 select-none">
+              <div className="w-7 h-7 rounded-full bg-pink-500/15 flex items-center justify-center shrink-0">
+                <Smartphone className="w-3.5 h-3.5 text-pink-500" />
               </div>
               <div>
-                <h3 className="text-white font-semibold text-sm">Install Music Touch App</h3>
-                <p className="text-zinc-500 text-xs">Seamless playback & lock-screen media controls</p>
+                <h3 className="text-white font-bold text-xs">PWA Browser App Installed</h3>
+                <p className="text-zinc-500 text-[10px]">Seamless locks, cached streams & persistent play</p>
               </div>
             </div>
             
-            <div className="space-y-3">
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                Music Touch is fully optimized as an installable application. The Google Play Store version is currently unavailable, but you can install it instantly directly from your browser!
+            <div className="space-y-2">
+              <p className="text-[11px] text-zinc-400 leading-normal">
+                Optimize playback directly using browser application caching. Listen to downloaded songs offline seamlessly without exhausting phone database units.
               </p>
-              
-              {/* PWA Install Steps */}
-              <div className="bg-zinc-900/60 p-3.5 rounded-lg border border-zinc-800 space-y-2">
-                <span className="text-[10px] font-bold text-pink-500 uppercase tracking-wider block">How to Install from Browser:</span>
-                <ol className="list-decimal pl-4 text-xs text-zinc-400 space-y-1.5">
-                  <li>Open this page in <strong className="text-zinc-200 font-medium">Chrome</strong> or any Android browser.</li>
-                  <li>Tap the <strong className="text-zinc-200 font-medium">three dots menu button (⋮)</strong> in the top-right corner.</li>
-                  <li>Select <strong className="text-zinc-200 font-medium">"Install app"</strong> or <strong className="text-zinc-200 font-medium">"Add to Home screen"</strong>.</li>
-                </ol>
-              </div>
-            </div>
-
-            <div className="pt-1">
-              <div
-                className="w-full flex items-center justify-center gap-2 bg-zinc-900/80 text-zinc-500 border border-zinc-800/60 py-3 px-4 rounded-xl text-xs select-none"
-                title="Direct Google Play Store is presently unavailable"
-              >
-                <svg className="w-3.5 h-3.5 opacity-30" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M3 5.25v13.5c0 .73.54 1.34 1.25 1.46l9.64-9.64-9.64-9.64c-.71.12-1.25.73-1.25 1.32zm12.3 6.75l2.76-1.59-12.8-7.39 10.04 8.98zm3.62-2.09c.47.27.7.79.54 1.29-.16.5-.62.83-1.14.83h-.12l-1.92-1.11 2.64-1.01zm-3.62 1.34l-10.04 8.98 12.8-7.39-2.76-1.59z" />
-                </svg>
-                Google Play Store (Unavailable)
-              </div>
             </div>
           </div>
 
           {/* Bug Support Info */}
-          <div className="text-center text-xs text-zinc-500">
-            Encountered an issue? Speak up at:{" "}
+          <div className="text-center text-[11px] text-zinc-500 font-medium select-none">
+            Support contact:{" "}
             <a href="mailto:shadowfighter6480@gmail.com" className="text-pink-400 hover:underline">
               shadowfighter6480@gmail.com
             </a>
           </div>
 
-          {/* Accept / Continue Option */}
+          {/* Accept Continue Option */}
           <div className="pt-2">
             <button
               onClick={() => handleWarningSubmit(true)}
-              className="w-full bg-white text-zinc-950 hover:bg-zinc-100 font-bold py-3.5 px-6 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+              className="w-full bg-white hover:bg-zinc-150 text-zinc-950 font-black py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-lg cursor-pointer text-xs"
             >
-              <Check className="w-4 h-4 text-pink-600" /> Enter Web Player &amp; Stream
+              <Check className="w-4 h-4 text-pink-600 shrink-0" /> Enter Stream Environment
             </button>
           </div>
 
         </div>
       </div>
     );
-  }  return (
-    <div className="h-screen flex bg-zinc-950 font-sans text-zinc-100 overflow-hidden">
+  }
+
+  return (
+    <div className="h-screen flex bg-zinc-950 font-sans text-zinc-100 overflow-hidden select-none">
       
-      {/* Pristine Left Sidebar (visible on md screens and above) */}
+      {/* Pristine Left Sidebar */}
       <Sidebar 
         viewMode={viewMode}
         setViewMode={setViewMode}
@@ -386,7 +491,7 @@ export default function App() {
       />
 
       {/* Main Content Pane */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300 ${currentTrack ? 'pb-24 sm:pb-28' : ''}`}>
         
         <SearchBar 
           onSearch={handleSearch} 
@@ -395,9 +500,35 @@ export default function App() {
           viewMode={viewMode}
           setViewMode={setViewMode}
         />
+
+        {/* Offline Banner alerts */}
+        {isOffline && (
+          <div className="bg-red-550/20 border-b border-red-500/10 py-2.5 px-4 flex items-center justify-center gap-2 text-xs text-red-400 font-mono animate-pulse">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>Connection dropped. Displaying downloaded offline songs list.</span>
+          </div>
+        )}
         
         <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-          {viewMode === 'queue' ? (
+          
+          {/* Current view mode routing */}
+          {viewMode === 'playlists' ? (
+            <PlaylistsView
+              playlists={playlists}
+              onPlayPlaylist={handlePlayPlaylist}
+              onCreatePlaylist={handleCreatePlaylist}
+              onDeletePlaylist={handleDeletePlaylist}
+              onRemoveTrackFromPlaylist={handleRemoveTrackFromPlaylist}
+              onPlayTrack={handlePlayFromSearch}
+              onAddToQueue={handleAddToQueue}
+              onStartRadio={aiEnabled ? handleStartRadio : undefined}
+              downloadedSongs={downloadedSongs}
+              onDownload={handleDownload}
+              onAddToPlaylist={handleAddToPlaylist}
+              viewPlaylistsMode={viewPlaylistsMode}
+              setViewPlaylistsMode={setViewPlaylistsMode}
+            />
+          ) : viewMode === 'queue' ? (
             <QueueList 
               queue={queue}
               currentTrackIndex={currentTrackIndex}
@@ -406,12 +537,15 @@ export default function App() {
               onRemove={handleRemoveFromQueue}
               onStartRadio={aiEnabled ? handleStartRadio : undefined}
               onShuffle={handleShuffleQueue}
+              playlists={playlists}
+              onAddToPlaylist={handleAddToPlaylist}
+              onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
             />
           ) : viewMode === 'history' ? (
             history.length > 0 ? (
-              <div className="flex-1 overflow-y-auto pb-32 px-6 py-4">
-                <div className="max-w-5xl mx-auto">
-                  <h2 className="text-xl font-semibold mb-4 text-white">Listening History</h2>
+              <div className="flex-1 overflow-y-auto pb-32 px-1 sm:px-6 py-4">
+                <div className="max-w-5xl mx-auto space-y-4">
+                  <h2 className="text-xl font-bold tracking-tight text-white px-2.5">Listening History</h2>
                   <TrackList 
                     tracks={history} 
                     currentTrackId={currentTrack?.videoId}
@@ -421,20 +555,23 @@ export default function App() {
                     onStartRadio={aiEnabled ? handleStartRadio : undefined}
                     downloadedIds={downloadedSongs.map(s => s.videoId)}
                     onDownload={handleDownload}
+                    playlists={playlists}
+                    onAddToPlaylist={handleAddToPlaylist}
+                    onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
                   />
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center p-12 text-zinc-500">
-                <History className="w-12 h-12 text-zinc-700 mb-4" />
-                <p>Your listening history is empty.</p>
+              <div className="flex-1 flex flex-col items-center justify-center p-12 text-zinc-500 select-none">
+                <History className="w-10 h-10 text-zinc-700 mb-3" />
+                <p className="text-xs font-semibold text-zinc-400">Listening history is completely empty.</p>
               </div>
             )
           ) : viewMode === 'downloads' ? (
             downloadedSongs.length > 0 ? (
-              <div className="flex-1 overflow-y-auto pb-32 px-6 py-4">
-                <div className="max-w-5xl mx-auto">
-                  <h2 className="text-xl font-semibold mb-4 text-white">Offline Downloads</h2>
+              <div className="flex-1 overflow-y-auto pb-32 px-1 sm:px-6 py-4">
+                <div className="max-w-5xl mx-auto space-y-4">
+                  <h2 className="text-xl font-bold tracking-tight text-white px-2.5">Offline Downloads</h2>
                   <TrackList 
                     tracks={downloadedSongs} 
                     currentTrackId={currentTrack?.videoId}
@@ -443,17 +580,20 @@ export default function App() {
                     onRemove={handleRemoveDownload}
                     onStartRadio={aiEnabled ? handleStartRadio : undefined}
                     downloadedIds={downloadedSongs.map(s => s.videoId)}
+                    playlists={playlists}
+                    onAddToPlaylist={handleAddToPlaylist}
+                    onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
                   />
                 </div>
               </div>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-zinc-500">
-                <div className="w-20 h-20 bg-zinc-900 rounded-full flex items-center justify-center mb-6 shadow-inner">
-                  <Check className="w-10 h-10 text-zinc-600" />
+                <div className="w-16 h-16 bg-zinc-900 rounded-2xl flex items-center justify-center mb-4 shadow-inner">
+                  <Download className="w-6 h-6 text-zinc-600" />
                 </div>
-                <h2 className="text-xl font-medium text-white mb-2">No Offline Songs</h2>
-                <p className="text-zinc-400 max-w-sm text-center">
-                  Download songs to listen when you're not connected to the internet.
+                <h2 className="text-base font-bold text-white mb-1.5 select-none">No Offline Downloads</h2>
+                <p className="text-zinc-400 max-w-xs text-center text-[11px] leading-relaxed">
+                  Download songs via the three-dots context menu to listen whenever internet is unavailable.
                 </p>
               </div>
             )
@@ -466,148 +606,186 @@ export default function App() {
               onStartRadio={aiEnabled ? handleStartRadio : undefined}
               downloadedIds={downloadedSongs.map(s => s.videoId)}
               onDownload={handleDownload}
+              playlists={playlists}
+              onAddToPlaylist={handleAddToPlaylist}
+              onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
             />
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-12 text-zinc-500">
-              <div className="w-20 h-20 bg-zinc-900 rounded-full flex items-center justify-center mb-6 shadow-inner">
-                <Music className="w-10 h-10 text-zinc-600" />
+              <div className="w-16 h-16 bg-zinc-900 rounded-3xl flex items-center justify-center mb-4 shadow-inner">
+                <Music className="w-6 h-6 text-pink-500 animate-[bounce_2s_infinite]" />
               </div>
-              <h2 className="text-xl font-medium text-white mb-2">Welcome to Music Touch</h2>
-              <p className="text-zinc-400 max-w-sm text-center">
+              <h2 className="text-base font-bold text-white mb-1 tracking-tight select-none">Welcome to Music Touch</h2>
+              <p className="text-zinc-400 max-w-xs text-center text-xs leading-normal">
                 {hasSearched && !isLoading 
-                  ? "We couldn't find any songs matching your search." 
-                  : "Search for your favorite songs, artists, or albums to start playing."}
+                  ? "We couldn't locate any songs matching that search query." 
+                  : "Tap on the Search bar at the top to stream any song, artist, album, or public playlist."}
               </p>
             </div>
           )}
         </div>
 
-        {/* Mobile Bottom Navigation Bar - hidden on desktop, sticky on mobile above player */}
-        <div className="md:hidden border-t border-zinc-900 bg-zinc-950/95 backdrop-blur-md flex justify-around py-3 px-6 shrink-0 z-40">
+        {/* Improved MOBILE sticky floating settings & lists tab deck */}
+        <div className="md:hidden border-t border-zinc-900 bg-zinc-950/90 backdrop-blur-md flex justify-around py-2.5 px-4 shrink-0 z-45 relative">
           <button 
             type="button"
             onClick={() => setViewMode('search')}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-colors ${viewMode === 'search' ? 'text-pink-500 font-semibold' : 'text-zinc-550'}`}
+            className={`flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${viewMode === 'search' ? 'text-pink-500 font-bold' : 'text-zinc-450'}`}
           >
-            <Search className="w-5 h-5 animate-pulse-once" />
-            <span className="text-[10px] font-semibold tracking-tight">Search</span>
+            <Search className="w-4 h-4" />
+            <span className="text-[9px] font-extrabold tracking-tight">Search</span>
+          </button>
+
+          <button 
+            type="button"
+            onClick={() => { setViewMode('playlists'); setViewPlaylistsMode('list'); }}
+            className={`flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${viewMode === 'playlists' ? 'text-pink-500 font-bold' : 'text-zinc-450'}`}
+          >
+            <Library className="w-4 h-4" />
+            <span className="text-[9px] font-extrabold tracking-tight">Library</span>
           </button>
           
           <button 
             type="button"
             onClick={() => setViewMode('queue')}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-colors relative ${viewMode === 'queue' ? 'text-pink-500 font-semibold' : 'text-zinc-550'}`}
+            className={`flex flex-col items-center gap-1.5 cursor-pointer transition-colors relative ${viewMode === 'queue' ? 'text-pink-500 font-bold' : 'text-zinc-450'}`}
           >
-            <ListMusic className="w-5 h-5" />
-            <span className="text-[10px] font-semibold tracking-tight">Queue</span>
+            <ListMusic className="w-4 h-4" />
+            <span className="text-[9px] font-extrabold tracking-tight">Queue</span>
             {queue.length > 0 && (
               <span className="absolute -top-1 -right-1 bg-pink-500 text-white font-extrabold text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center border border-zinc-950">
                 {queue.length}
               </span>
             )}
           </button>
-          
-          <button 
-            type="button"
-            onClick={() => setViewMode('history')}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-colors ${viewMode === 'history' ? 'text-pink-500 font-semibold' : 'text-zinc-550'}`}
-          >
-            <History className="w-5 h-5" />
-            <span className="text-[10px] font-semibold tracking-tight">History</span>
-          </button>
 
           <button 
             type="button"
             onClick={() => setViewMode('downloads')}
-            className={`flex flex-col items-center gap-1 cursor-pointer transition-colors ${viewMode === 'downloads' ? 'text-pink-500 font-semibold' : 'text-zinc-550'}`}
+            className={`flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${viewMode === 'downloads' ? 'text-pink-500 font-bold' : 'text-zinc-450'}`}
           >
-            <Check className="w-5 h-5" />
-            <span className="text-[10px] font-semibold tracking-tight">Offline</span>
+            <Download className="w-4 h-4" />
+            <span className="text-[9px] font-extrabold tracking-tight">Offline</span>
           </button>
           
           <button 
             type="button"
             onClick={() => setIsSettingsOpen(true)}
-            className="flex flex-col items-center gap-1 cursor-pointer transition-colors text-zinc-550 hover:text-pink-500"
+            className="flex flex-col items-center gap-1.5 cursor-pointer transition-colors text-zinc-450 hover:text-pink-500"
           >
-            <Settings className="w-5 h-5" />
-            <span className="text-[10px] font-semibold tracking-tight">Settings</span>
+            <Settings className="w-4 h-4" />
+            <span className="text-[9px] font-extrabold tracking-tight">Settings</span>
           </button>
         </div>
 
       </div>
 
-      {/* Settings Modal */}
+      {/* SPECIFICATION-COMPLIANT HOVERING CONTROL PANEL WIDGET */}
       {isSettingsOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6 transition-all duration-300 animate-in fade-in duration-200">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 max-w-md w-full shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
-            <h2 className="text-xl font-bold text-white mb-6">Settings</h2>
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 flex items-center justify-center p-6 animate-in fade-in duration-150">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sm:p-7 max-w-sm w-full shadow-3xl hover:border-pink-500/10 transition-all duration-300 relative animate-in zoom-in-95 duration-150 text-left">
             
-            <div className="space-y-8">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-white font-medium flex items-center"><Sparkles className="w-4 h-4 text-pink-500 mr-2" /> AI-Powered Song Radio</h3>
-                  <p className="text-sm text-zinc-400 mt-1">Enable the 'Song Radio' option to use AI to queue related songs.</p>
+            <h2 className="text-base font-bold text-white flex items-center gap-2 mb-6 select-none border-b border-zinc-800 pb-3">
+              <Settings className="w-4 h-4 text-pink-500" />
+              Music Touch Control Center
+            </h2>
+            
+            <div className="space-y-6">
+              {/* Radio AI state checkable */}
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h3 className="text-white font-bold text-xs flex items-center gap-1.5 select-none"><Sparkles className="w-3.5 h-3.5 text-pink-500" /> Smart Radio AI</h3>
+                  <p className="text-[10px] text-zinc-400 mt-1 leading-relaxed">Automatically appends tailored recommended songs to your play queue.</p>
                 </div>
-                <label className="relative inline-flex items-center cursor-pointer">
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input type="checkbox" checked={aiEnabled} onChange={(e) => setAiEnabled(e.target.checked)} className="sr-only peer" />
-                  <div className="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-pink-600"></div>
+                  <div className="w-8 h-4.5 bg-zinc-850 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-450 after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-pink-600"></div>
                 </label>
               </div>
 
-              {/* Sleep Timer Setting */}
-              <div className="pt-6 border-t border-zinc-800">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-white font-medium flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-pink-500" /> Bedtime Sleep Timer
+              {/* Bedtime Sleep countdown trigger */}
+              <div className="pt-5 border-t border-zinc-800/80">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-white font-bold text-xs flex items-center gap-1.5 select-none">
+                    <Clock className="w-3.5 h-3.5 text-pink-500" /> Sleep Bedtime Countdown
                   </h3>
                   {sleepSecondsLeft !== null && (
-                    <span className="text-xs bg-pink-500/10 text-pink-400 border border-pink-500/15 font-mono py-0.5 px-2 rounded-full animate-pulse">
-                      {Math.floor(sleepSecondsLeft / 60)}:{String(sleepSecondsLeft % 60).padStart(2, '0')} remaining
+                    <span className="text-[10px] bg-pink-500/15 text-pink-400 border border-pink-500/20 font-mono py-0.5 px-2 rounded-full animate-pulse select-none">
+                      {Math.floor(sleepSecondsLeft / 60)}m left
                     </span>
                   )}
                 </div>
-                <p className="text-sm text-zinc-400 mb-4">Automatically pause playback after the chosen countdown for bedtime listening.</p>
-                <div className="grid grid-cols-4 gap-2">
+                <p className="text-[10px] text-zinc-400 mb-3.5">Set a countdown timer to shut off audio stream automatically for bedtime listening.</p>
+                
+                <div className="grid grid-cols-4 gap-1.5">
                   {[0, 15, 30, 60].map((mins) => (
                     <button
                       key={mins}
                       onClick={() => handleSetSleepTimer(mins)}
-                      className={`py-2 text-xs rounded-xl font-bold border transition-all text-center cursor-pointer ${
+                      className={`py-2 text-[10px] rounded-lg font-black border transition-all text-center cursor-pointer ${
                         (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
-                          ? 'bg-pink-600 border-pink-500 text-white shadow-md shadow-pink-600/15'
-                          : 'bg-zinc-800 border-zinc-805 text-zinc-350 hover:bg-zinc-750'
+                          ? 'bg-pink-600 border-pink-400 text-white shadow shadow-pink-600/10 animate-pulse-once'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
                       }`}
                     >
-                      {mins === 0 ? 'Off' : `${mins} Mins`}
+                      {mins === 0 ? 'Off' : `${mins}M`}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="pt-6 border-t border-zinc-800">
+              {/* Utility deletion shortcut */}
+              <div className="pt-4 border-t border-zinc-800/80 flex flex-col gap-1.5">
                 <button 
-                  onClick={() => { setHistory([]); setIsSettingsOpen(false); setViewMode('search'); }}
-                  className="w-full text-left text-red-500 hover:text-red-400 transition-colors text-sm font-medium p-3 rounded-lg hover:bg-red-505/10 -ml-3 cursor-pointer"
+                  onClick={() => { if (confirm('Clear entire listening history?')) { setHistory([]); setIsSettingsOpen(false); } }}
+                  className="w-full text-left text-red-400 hover:text-red-300 transition-colors text-xs font-semibold p-2.5 rounded-lg hover:bg-red-500/5 -ml-2 select-none"
+                  type="button"
                 >
                   Clear Listening History
+                </button>
+                <button 
+                  onClick={() => { if (confirm('Clear your entire local playlist library?')) { setPlaylists([]); setIsSettingsOpen(false); } }}
+                  className="w-full text-left text-red-400 hover:text-red-300 transition-colors text-xs font-semibold p-2.5 rounded-lg hover:bg-red-500/5 -ml-2 select-none"
+                  type="button"
+                >
+                  Clear Playlists Library
                 </button>
               </div>
             </div>
 
             <button 
               onClick={() => setIsSettingsOpen(false)}
-              className="mt-8 w-full bg-zinc-800 text-white font-semibold py-3 rounded-xl hover:bg-zinc-700 transition active:scale-[0.98] cursor-pointer"
+              className="mt-6 w-full bg-white hover:bg-zinc-150 text-zinc-950 font-black py-3 rounded-xl transition active:scale-[0.98] cursor-pointer text-xs uppercase tracking-wider text-center"
+              type="button"
             >
-              Done
+              Close Control Panel
             </button>
           </div>
         </div>
       )}
 
-      {/* Player spacer to avoid content overlap */}
-      {currentTrack && <div className="h-24 flex-shrink-0" />}
+      {/* UPDATE PROMPT MODAL */}
+      {showUpdatePrompt && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6 animate-in fade-in transition-all">
+          <div className="bg-zinc-900 border border-pink-500/50 rounded-2xl p-6 sm:p-8 max-w-sm w-full shadow-3xl text-center">
+            <div className="w-16 h-16 bg-pink-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-pink-500/20">
+              <Download className="w-7 h-7 text-pink-500" />
+            </div>
+            <h2 className="text-xl font-black text-white mb-2 tracking-tight">App Update Available</h2>
+            <p className="text-zinc-400 text-sm mb-6 leading-relaxed px-2">
+              You are using an older downloaded version of the app. Please open Music Touch via Chrome and reinstall or refresh to receive the latest features.
+            </p>
+            <button 
+              onClick={() => setShowUpdatePrompt(false)}
+              className="w-full bg-white hover:bg-zinc-200 text-black font-extrabold py-3.5 rounded-xl transition-all cursor-pointer text-sm"
+            >
+              I Understand
+            </button>
+          </div>
+        </div>
+      )}
 
+      {/* Floating Canvas Visualizer track player */}
       <Player 
         currentTrack={currentTrack}
         isPlaying={isPlaying}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MoreVertical, Play, Plus, Repeat, Download, Trash2, FolderPlus, FolderHeart, Check, PlusCircle } from 'lucide-react';
+import { MoreVertical, Play, Plus, Repeat, Download, Trash2, FolderPlus, FolderHeart, Check, PlusCircle, Sparkles } from 'lucide-react';
 import { YTSong, YTPlaylist } from '../types';
 
 interface TrackActionsMenuProps {
@@ -7,6 +7,7 @@ interface TrackActionsMenuProps {
   onPlay?: () => void;
   onAddToQueue?: () => void;
   onStartRadio?: () => void;
+  onMoreLikeThis?: () => void;
   onRemove?: () => void;
   downloadedIds?: string[];
   onDownload?: () => void;
@@ -22,6 +23,7 @@ export function TrackActionsMenu({
   onPlay,
   onAddToQueue,
   onStartRadio,
+  onMoreLikeThis,
   onRemove,
   downloadedIds = [],
   onDownload,
@@ -108,6 +110,16 @@ export function TrackActionsMenu({
             >
               <Repeat className="w-4 h-4 text-blue-500 mr-3" />
               <span>Start Song Radio</span>
+            </button>
+          )}
+
+          {onMoreLikeThis && (
+            <button
+              onClick={(e) => handleAction(e, onMoreLikeThis)}
+              className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-purple-400 mr-3" />
+              <span>More like this</span>
             </button>
           )}
 

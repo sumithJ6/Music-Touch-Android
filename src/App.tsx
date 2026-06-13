@@ -557,6 +557,7 @@ export default function App() {
               onPlayTrack={handlePlayFromSearch}
               onAddToQueue={handleAddToQueue}
               onStartRadio={aiEnabled ? handleStartRadio : undefined}
+              onMoreLikeThis={aiEnabled ? fetchRelatedSongs : undefined}
               downloadedSongs={downloadedSongs}
               onDownload={handleDownload}
               onAddToPlaylist={handleAddToPlaylist}
@@ -572,6 +573,7 @@ export default function App() {
               onReorder={handleReorderQueue}
               onRemove={handleRemoveFromQueue}
               onStartRadio={aiEnabled ? handleStartRadio : undefined}
+              onMoreLikeThis={aiEnabled ? fetchRelatedSongs : undefined}
               onShuffle={handleShuffleQueue}
               playlists={playlists}
               onAddToPlaylist={handleAddToPlaylist}
@@ -589,6 +591,7 @@ export default function App() {
                     onAddToQueue={handleAddToQueue}
                     onRemove={handleRemoveFromHistory}
                     onStartRadio={aiEnabled ? handleStartRadio : undefined}
+                    onMoreLikeThis={aiEnabled ? fetchRelatedSongs : undefined}
                     downloadedIds={downloadedSongs.map(s => s.videoId)}
                     onDownload={handleDownload}
                     playlists={playlists}
@@ -615,6 +618,7 @@ export default function App() {
                     onAddToQueue={handleAddToQueue}
                     onRemove={handleRemoveDownload}
                     onStartRadio={aiEnabled ? handleStartRadio : undefined}
+                    onMoreLikeThis={aiEnabled ? fetchRelatedSongs : undefined}
                     downloadedIds={downloadedSongs.map(s => s.videoId)}
                     playlists={playlists}
                     onAddToPlaylist={handleAddToPlaylist}
@@ -682,6 +686,7 @@ export default function App() {
               onPlay={handlePlayFromSearch} 
               onAddToQueue={handleAddToQueue}
               onStartRadio={aiEnabled ? handleStartRadio : undefined}
+              onMoreLikeThis={aiEnabled ? fetchRelatedSongs : undefined}
               downloadedIds={downloadedSongs.map(s => s.videoId)}
               onDownload={handleDownload}
               playlists={playlists}

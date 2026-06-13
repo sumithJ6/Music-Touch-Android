@@ -9,6 +9,7 @@ interface TrackListProps {
   onPlay: (track: YTSong, index: number) => void;
   onAddToQueue: (track: YTSong) => void;
   onStartRadio?: (track: YTSong) => void;
+  onMoreLikeThis?: (track: YTSong) => void;
   onRemove?: (track: YTSong) => void;
   downloadedIds?: string[];
   onDownload?: (track: YTSong) => void;
@@ -30,6 +31,7 @@ export function TrackList({
   onPlay, 
   onAddToQueue, 
   onStartRadio, 
+  onMoreLikeThis,
   onRemove, 
   downloadedIds = [], 
   onDownload,
@@ -135,6 +137,7 @@ export function TrackList({
                   onPlay={() => onPlay(track, idx)}
                   onAddToQueue={() => onAddToQueue(track)}
                   onStartRadio={onStartRadio ? () => onStartRadio(track) : undefined}
+                  onMoreLikeThis={onMoreLikeThis ? () => onMoreLikeThis(track) : undefined}
                   onRemove={onRemove ? () => onRemove(track) : undefined}
                   downloadedIds={downloadedIds}
                   onDownload={onDownload ? () => onDownload(track) : undefined}

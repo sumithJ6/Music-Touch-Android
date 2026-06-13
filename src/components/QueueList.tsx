@@ -11,6 +11,7 @@ interface QueueListProps {
   onReorder: (newQueue: YTSong[]) => void;
   onRemove: (index: number) => void;
   onStartRadio?: (track: YTSong) => void;
+  onMoreLikeThis?: (track: YTSong) => void;
   onShuffle?: () => void;
   playlists?: YTPlaylist[];
   onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
@@ -24,6 +25,7 @@ export function QueueList({
   onReorder, 
   onRemove, 
   onStartRadio, 
+  onMoreLikeThis,
   onShuffle,
   playlists = [],
   onAddToPlaylist = () => {},
@@ -174,6 +176,7 @@ export function QueueList({
                               onPlay={() => onPlay(idx)}
                               onAddToQueue={undefined} // Already in queue, so omit option
                               onStartRadio={onStartRadio ? () => onStartRadio(track) : undefined}
+                              onMoreLikeThis={onMoreLikeThis ? () => onMoreLikeThis(track) : undefined}
                               onRemove={() => onRemove(idx)}
                               playlists={playlists}
                               onAddToPlaylist={onAddToPlaylist}

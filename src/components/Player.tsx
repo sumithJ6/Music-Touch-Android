@@ -233,6 +233,24 @@ export function Player({
     };
   }, [isPlaying]);
 
+  // Prevent background pause on mobile Chrome via silent audio loop
+  useEffect(() => {
+    const silentAudio = new Audio("data:audio/mpeg;base64,SUQzBAAAAAABEVRYWFgAAAATAAADc29mdHdhcmUATGF2ZjU3LjgzLjEwMAAA//OEAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAABIAD+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+AAAAAExhdmYAAAAAAAAAAAAAAAAAAAAAACgDAAAAAAAAASAAAQAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqP/zRMQAAADSAAIAABMwQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj/80TEAAAA0gAAAAATEFNRTMuMTCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqP/zRMQAAADSAAIAABMwQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj");
+    silentAudio.loop = true;
+    silentAudio.volume = 0.01; // tiny volume
+    // We MUST use play() and catch errors
+    if (isPlaying) {
+      silentAudio.play().catch(() => {});
+    } else {
+      silentAudio.pause();
+    }
+    
+    return () => {
+      silentAudio.pause();
+      silentAudio.src = "";
+    };
+  }, [isPlaying]);
+
   const formatTime = (seconds: number) => {
     if (isNaN(seconds)) return '0:00';
     const date = new Date(seconds * 1000);

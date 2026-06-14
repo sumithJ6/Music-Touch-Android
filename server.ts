@@ -185,6 +185,29 @@ async function startServer() {
     }
   });
 
+  // Download Audio Endpoint
+  app.get("/api/download", async (req, res) => {
+    try {
+      const videoId = req.query.videoId as string;
+      const title = req.query.title as string || 'audio';
+      if (!videoId) {
+        res.status(400).json({ error: "Missing videoId parameter" });
+        return;
+      }
+
+      const ytdl = await import("@distube/ytdl-core");
+      const url = `https://www.youtube.com/watch?v=${videoId}`;
+      
+      res.header("Content-Disposition", `attachment; filename="${encodeURIComponent(title)}.mp3"`);
+      res.header("Content-Type", "audio/mpeg");
+      
+      ytdl.default(url, { filter: "audioonly", quality: "highestaudio" }).pipe(res);
+    } catch (error) {
+      console.error("Download error:", error);
+      res.status(500).json({ error: "Failed to download audio" });
+    }
+  });
+
   // App Version endpoint for update checks
   app.get("/api/version", (req, res) => {
     res.json({ version: 2 });

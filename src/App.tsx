@@ -58,6 +58,12 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'search' | 'queue' | 'history' | 'downloads' | 'playlists'>('search');
   const [viewPlaylistsMode, setViewPlaylistsMode] = useState<'list' | 'detail'>('list');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
 
   // Internet connectivity monitor
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
@@ -179,10 +185,25 @@ export default function App() {
   }, [playlists]);
 
   const handleDownload = (track: YTSong) => {
+    // Add to local state/storage
     setDownloadedSongs(prev => {
       if (prev.find(t => t.videoId === track.videoId)) return prev;
       return [track, ...prev];
     });
+
+    showToast(`Downloading "${track.name}"...`);
+
+    // Trigger physical download
+    const cleanTitle = (track.name || 'audio').replace(/[\\/:*?"<>|]/g, '');
+    const downloadUrl = `/api/download?videoId=${encodeURIComponent(track.videoId)}&title=${encodeURIComponent(cleanTitle)}`;
+    
+    // Create an invisible anchor tag to trigger the browser's download
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = `${cleanTitle}.mp3`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   };
 
   const handleRemoveDownload = (track: YTSong) => {
@@ -224,7 +245,11 @@ export default function App() {
     setPlaylists(prev => prev.map(p => {
       if (p.id === playlistId) {
         // Prevent duplicate songs
-        if (p.songs.some(s => s.videoId === track.videoId)) return p;
+        if (p.songs.some(s => s.videoId === track.videoId)) {
+          showToast(`Already in "${p.name}"`);
+          return p;
+        }
+        showToast(`Added to "${p.name}"`);
         return {
           ...p,
           songs: [...p.songs, track]
@@ -246,6 +271,7 @@ export default function App() {
         isLocal: true,
       };
       setPlaylists(prev => [newPlaylist, ...prev]);
+      showToast(`Playlist "${newPlaylist.name}" created`);
     }
   };
 
@@ -319,6 +345,7 @@ export default function App() {
     setCurrentTrackIndex(0);
     setIsPlaying(true);
     fetchRelatedSongs(track);
+    showToast(`Started radio based on "${track.name}"`);
   };
 
   const handlePlayFromQueue = (index: number) => {
@@ -329,7 +356,11 @@ export default function App() {
   const handleAddToQueue = (track: YTSong) => {
     setQueue(prev => {
       // Prevent duplicates in queue
-      if (prev.some(t => t.videoId === track.videoId)) return prev;
+      if (prev.some(t => t.videoId === track.videoId)) {
+        showToast(`"${track.name}" is already in queue!`);
+        return prev;
+      }
+      showToast(`Added "${track.name}" to queue`);
       return [...prev, track];
     });
     if (currentTrackIndex === null) {
@@ -781,7 +812,10 @@ export default function App() {
                   <p className="text-[10px] text-zinc-400 mt-1 leading-relaxed">Automatically appends tailored recommended songs to your play queue.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input type="checkbox" checked={aiEnabled} onChange={(e) => setAiEnabled(e.target.checked)} className="sr-only peer" />
+                  <input type="checkbox" checked={aiEnabled} onChange={(e) => {
+                    setAiEnabled(e.target.checked);
+                    showToast(e.target.checked ? "Continuous Auto-Play enabled" : "Continuous Auto-Play disabled");
+                  }} className="sr-only peer" />
                   <div className="w-8 h-4.5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-400 after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-blue-600"></div>
                 </label>
               </div>
@@ -804,7 +838,11 @@ export default function App() {
                   {[0, 15, 30, 60].map((mins) => (
                     <button
                       key={mins}
-                      onClick={() => handleSetSleepTimer(mins)}
+                      onClick={() => {
+                        handleSetSleepTimer(mins);
+                        if (mins === 0) showToast("Sleep timer turned off");
+                        else showToast(`Sleep timer set for ${mins} minutes`);
+                      }}
                       className={`py-2 text-[10px] rounded-lg font-black border transition-all text-center cursor-pointer ${
                         (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
                           ? 'bg-blue-600 border-blue-400 text-white shadow shadow-blue-600/10'
@@ -884,6 +922,15 @@ export default function App() {
         onPositionChange={(time) => currentTrack && handlePositionChange(currentTrack.videoId, time)}
         sleepSecondsLeft={sleepSecondsLeft}
       />
+
+      {/* Global Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[150] animate-in slide-in-from-top fade-in duration-300">
+          <div className="bg-zinc-800 text-white text-sm font-medium px-6 py-3 rounded-full shadow-2xl border border-zinc-700/50 backdrop-blur-md">
+            {toastMessage}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

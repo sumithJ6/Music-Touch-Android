@@ -5,8 +5,8 @@ interface SearchBarProps {
   onSearch: (query: string) => void;
   isLoading: boolean;
   onOpenSettings: () => void;
-  viewMode: 'search' | 'queue' | 'history' | 'downloads' | 'playlists';
-  setViewMode: (mode: 'search' | 'queue' | 'history' | 'downloads' | 'playlists') => void;
+  viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists';
+  setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists') => void;
 }
 
 export function SearchBar({ onSearch, isLoading, onOpenSettings, viewMode, setViewMode }: SearchBarProps) {

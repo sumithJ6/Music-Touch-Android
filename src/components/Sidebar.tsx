@@ -1,9 +1,9 @@
 import React from 'react';
-import { Search, History, Settings, Clock, Sparkles, Download, Library, Disc, Music } from 'lucide-react';
+import { Search, History, Settings, Clock, Sparkles, Download, Library, Disc, Music, Compass } from 'lucide-react';
 
 interface SidebarProps {
-  viewMode: 'search' | 'queue' | 'history' | 'downloads' | 'playlists';
-  setViewMode: (mode: 'search' | 'queue' | 'history' | 'downloads' | 'playlists') => void;
+  viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists';
+  setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists') => void;
   queueLength: number;
   onOpenSettings: () => void;
   sleepSecondsLeft: number | null;
@@ -27,8 +27,13 @@ export function Sidebar({
   
   const navItems = [
     {
+      id: 'explore' as const,
+      label: 'Explore',
+      icon: Compass,
+    },
+    {
       id: 'search' as const,
-      label: 'Search & Home',
+      label: 'Search',
       icon: Search,
     },
     {

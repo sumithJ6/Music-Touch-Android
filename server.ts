@@ -26,9 +26,7 @@ async function startServer() {
          res.status(400).json({ error: "Missing query parameter 'q'" });
          return;
       }
-      // ytmusic API's searchSongs currently has a bug where it fails to parse videoIds due to YouTube API changes.
-      // However, searchVideos retrieves the exact same catalog with valid videoIds.
-      const results = await ytmusic.searchVideos(query);
+      const results = await ytmusic.searchSongs(query);
       res.json(results);
     } catch (error) {
       console.error("Search error:", error);
@@ -85,67 +83,37 @@ async function startServer() {
   });
 
   // Generate related songs using Gemini API
-  app.post("/api/gemini/related-songs", express.json(), async (req, res) => {
+  app.post("/api/ytmusic/related-songs", express.json(), async (req, res) => {
     try {
       const { currentSong } = req.body;
-      if (!currentSong) {
-        res.status(400).json({ error: "Missing currentSong" });
+      if (!currentSong || !currentSong.videoId) {
+        res.status(400).json({ error: "Missing currentSong videoId" });
         return;
       }
       
-      const { GoogleGenAI, Type } = await import("@google/genai");
+      const cookie = req.headers['x-yt-cookie'] as string || '';
+      const YTMusic = (await import("ytmusic-api")).default;
+      const ytmusicApi = new YTMusic();
+      await ytmusicApi.initialize(cookie ? { cookies: cookie } : undefined);
+
+      // Get up next recommendations directly from YouTube Music API!
+      const upNexts = await ytmusicApi.getUpNexts(currentSong.videoId);
       
-      const ai = new GoogleGenAI({ 
-        apiKey: process.env.GEMINI_API_KEY,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          }
-        }
-      });
+      const formatArtist = (artists: any) => {
+        if (!artists) return { name: "Unknown" };
+        if (typeof artists === "string") return { name: artists };
+        if (Array.isArray(artists)) return artists;
+        return artists;
+      };
+
+      const mappedSongs = upNexts.map(song => ({
+        videoId: song.videoId,
+        name: song.title,
+        artist: formatArtist((song as any).artists || (song as any).artist),
+        thumbnails: (song as any).thumbnails || [(song as any).thumbnail ? { url: (song as any).thumbnail } : { url: '' }]
+      })).slice(0, 10); // Take max 10 recommendations
       
-      const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
-        contents: `Generate a list of 5 related songs that have a similar vibe to "${currentSong.name}" by "${currentSong.artist}". Do not include the original song.`,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                query: {
-                  type: Type.STRING,
-                  description: "The name of the song followed by the artist name, e.g. 'Song Name Artist Name'. Use a very clear and distinct search query."
-                }
-              },
-              required: ["query"]
-            }
-          }
-        }
-      });
-      
-      let relatedQueries: { query: string }[] = [];
-      try {
-         relatedQueries = JSON.parse(response.text?.trim() || "[]");
-      } catch (e) {
-         console.error("Failed to parse gemini response", e);
-      }
-      
-      // Now search YTMusic for each query to get actual playable songs
-      const relatedSongs = [];
-      for (const reqQuery of relatedQueries) {
-         try {
-           const results = await ytmusic.searchVideos(reqQuery.query);
-           if (results && results.length > 0) {
-             relatedSongs.push(results[0]);
-           }
-         } catch (e) {
-           console.error("Failed to search ytmusic for related song:", reqQuery, e);
-         }
-      }
-      
-      res.json({ songs: relatedSongs });
+      res.json({ songs: mappedSongs });
     } catch (error) {
       console.error("Gemini related songs error:", error);
       res.status(500).json({ error: "Failed to generate related songs" });
@@ -205,6 +173,68 @@ async function startServer() {
     } catch (error) {
       console.error("Download error:", error);
       res.status(500).json({ error: "Failed to download audio" });
+    }
+  });
+
+  // New Explore Endpoint using Home feed
+  app.get("/api/explore", async (req, res) => {
+    try {
+      const cookie = req.headers['x-yt-cookie'] as string || '';
+      
+      const YTMusic = (await import("ytmusic-api")).default;
+      const ytmusic = new YTMusic();
+      await ytmusic.initialize(cookie ? { GL: 'US', HL: 'en', cookies: cookie } : undefined);
+      
+      const sections = await ytmusic.getHomeSections();
+      
+      // Flatten all sections to find SONG elements for explore feed
+      const allSongs = [];
+      for (const section of sections) {
+        if (section.contents && Array.isArray(section.contents)) {
+          for (const item of section.contents) {
+            if (item.type === 'SONG') {
+              allSongs.push({
+                ...item,
+                videoId: item.videoId,
+                name: item.name || "Unknown",
+                artist: item.artist || { name: 'Unknown' },
+                thumbnails: item.thumbnails || []
+              });
+            }
+          }
+        }
+      }
+      
+      const results = allSongs.slice(0, 30);
+      res.json({ results });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Failed to fetch explore data" });
+    }
+  });
+
+  // Get lyrics using ytmusic-api
+  app.get("/api/ytlyrics", async (req, res) => {
+    try {
+      const videoId = req.query.videoId as string;
+      if (!videoId) return res.status(400).json({ error: 'videoId required' });
+
+      // Usually ytmusic.getLyrics(videoId) needs the browseId of the lyrics.
+      // But ytmusic api might have a direct method.
+      const YTMusic = (await import("ytmusic-api")).default;
+      const ytmusic = new YTMusic();
+      await ytmusic.initialize();
+
+      // Since search often works best, we might just try fetching song info
+      try {
+        const songInfo = await ytmusic.getSong(videoId);
+        res.json({ songInfo });
+      } catch (err) {
+         res.status(500).json({ error: "Failed to fetch ytlyrics" });
+      }
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Server error" });
     }
   });
 

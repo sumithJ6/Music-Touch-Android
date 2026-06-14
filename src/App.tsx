@@ -5,8 +5,9 @@ import { TrackList } from './components/TrackList';
 import { Player } from './components/Player';
 import { QueueList } from './components/QueueList';
 import { PlaylistsView } from './components/PlaylistsView';
+import { ExploreView } from './components/ExploreView';
 import { YTSong, YTPlaylist } from './types';
-import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat } from 'lucide-react';
+import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass } from 'lucide-react';
 
 const CURRENT_CLIENT_VERSION = 2;
 
@@ -21,8 +22,10 @@ export default function App() {
     return localStorage.getItem('aiEnabled') === 'true';
   });
   const [queue, setQueue] = useState<YTSong[]>(() => {
-    const saved = localStorage.getItem('musicQueue');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('musicQueue');
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
   });
   const [currentTrackIndex, setCurrentTrackIndex] = useState<number | null>(() => {
     const saved = localStorage.getItem('currentTrackIndex');
@@ -33,29 +36,37 @@ export default function App() {
     return saved !== null ? Number(saved) : 0.8;
   });
   const [playbackPositions, setPlaybackPositions] = useState<Record<string, number>>(() => {
-    const saved = localStorage.getItem('playbackPositions');
-    return saved ? JSON.parse(saved) : {};
+    try {
+      const saved = localStorage.getItem('playbackPositions');
+      return saved ? JSON.parse(saved) : {};
+    } catch { return {}; }
   });
   const [history, setHistory] = useState<YTSong[]>(() => {
-    const saved = localStorage.getItem('musicHistory');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('musicHistory');
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
   });
   const [downloadedSongs, setDownloadedSongs] = useState<YTSong[]>(() => {
-    const saved = localStorage.getItem('downloadedSongs');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('downloadedSongs');
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
   });
 
   // Unique playlist local storage sync
   const [playlists, setPlaylists] = useState<YTPlaylist[]>(() => {
-    const saved = localStorage.getItem('userPlaylists');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('userPlaylists');
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
   });
 
   const [searchResults, setSearchResults] = useState<YTSong[]>([]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [viewMode, setViewMode] = useState<'search' | 'queue' | 'history' | 'downloads' | 'playlists'>('search');
+  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists'>('explore');
   const [viewPlaylistsMode, setViewPlaylistsMode] = useState<'list' | 'detail'>('list');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -159,10 +170,13 @@ export default function App() {
   useEffect(() => {
     if (currentTrackIndex !== null) {
       localStorage.setItem('currentTrackIndex', String(currentTrackIndex));
+      if (aiEnabled && queue.length > 0 && currentTrackIndex >= queue.length - 2) {
+         fetchRelatedSongs(queue[currentTrackIndex], true);
+      }
     } else {
       localStorage.removeItem('currentTrackIndex');
     }
-  }, [currentTrackIndex]);
+  }, [currentTrackIndex, aiEnabled, queue.length]);
 
   useEffect(() => {
     localStorage.setItem('playerVolume', String(volume));
@@ -193,17 +207,31 @@ export default function App() {
 
     showToast(`Downloading "${track.name}"...`);
 
-    // Trigger physical download
+    // Trigger physical download via fetch to bypass some simple restrictions
     const cleanTitle = (track.name || 'audio').replace(/[\\/:*?"<>|]/g, '');
     const downloadUrl = `/api/download?videoId=${encodeURIComponent(track.videoId)}&title=${encodeURIComponent(cleanTitle)}`;
     
-    // Create an invisible anchor tag to trigger the browser's download
-    const a = document.createElement('a');
-    a.href = downloadUrl;
-    a.download = `${cleanTitle}.mp3`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    fetch(downloadUrl)
+      .then(res => {
+        if (!res.ok) throw new Error("Download failed");
+        return res.blob();
+      })
+      .then(blob => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = `${cleanTitle}.mp3`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        showToast(`Saved "${track.name}"!`);
+      })
+      .catch(err => {
+        console.error("Download error:", err);
+        showToast(`Failed to download "${track.name}" (Server error or unsupported)`);
+      });
   };
 
   const handleRemoveDownload = (track: YTSong) => {
@@ -295,14 +323,26 @@ export default function App() {
   };
 
   // Recommendations trigger
-  const fetchRelatedSongs = async (song: YTSong) => {
-    if (!aiEnabled || lastFetchedRelatedFor.current === song.videoId) return;
-    lastFetchedRelatedFor.current = song.videoId;
+  const fetchRelatedSongs = async (song: YTSong, silent: boolean = false) => {
+    if (!aiEnabled) {
+      if (!silent) showToast("Please enable Continuous Auto-Play in settings first.");
+      return; 
+    }
+    // We remove the strict lastFetchedRelatedFor cache so 'More like this' can be spam-clicked if wanted
+    // But if silent (auto-play), we should protect against duplicated firing on the same song
+    if (silent && lastFetchedRelatedFor.current === song.videoId) return;
+    if (silent) lastFetchedRelatedFor.current = song.videoId;
+
+    if (!silent) showToast(`Finding tracks like "${song.name}"...`);
 
     try {
-      const res = await fetch('/api/gemini/related-songs', {
+      const cookie = localStorage.getItem('ytm_cookie') || '';
+      const res = await fetch('/api/ytmusic/related-songs', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-yt-cookie': cookie
+        },
         body: JSON.stringify({ currentSong: song }),
       });
       const data = await res.json();
@@ -310,11 +350,19 @@ export default function App() {
         setQueue(prev => {
           const existingIds = new Set(prev.map(t => t.videoId));
           const newSongs = data.songs.filter((t: YTSong) => !existingIds.has(t.videoId));
+          if (newSongs.length > 0) {
+            if (!silent) setTimeout(() => showToast(`Added ${newSongs.length} recommended tracks to queue`), 500);
+          } else {
+            if (!silent) setTimeout(() => showToast(`No new recommendations found`), 500);
+          }
           return [...prev, ...newSongs];
         });
+      } else {
+        if (!silent) showToast("No recommendations could be found.");
       }
     } catch (err) {
       console.error('Failed to fetch AI related songs', err);
+      if (!silent) showToast("Failed to fetch recommendations.");
     }
   };
 
@@ -334,7 +382,7 @@ export default function App() {
     }
   };
 
-  const handlePlayFromSearch = (track: YTSong, index: number) => {
+  const handlePlayFromSearch = (track: YTSong, index?: number) => {
     setQueue([track]);
     setCurrentTrackIndex(0);
     setIsPlaying(true);
@@ -578,7 +626,12 @@ export default function App() {
         <div className="flex-1 overflow-hidden flex flex-col min-h-0">
           
           {/* Current view mode routing */}
-          {viewMode === 'playlists' ? (
+          {viewMode === 'explore' ? (
+            <ExploreView
+              onPlayTrack={handlePlayFromSearch}
+              onAddToQueue={handleAddToQueue}
+            />
+          ) : viewMode === 'playlists' ? (
             <PlaylistsView
               playlists={playlists}
               onPlayPlaylist={handlePlayPlaylist}
@@ -743,6 +796,15 @@ export default function App() {
         <div className="md:hidden fixed bottom-[94px] sm:bottom-28 left-4 right-4 bg-zinc-900/95 backdrop-blur-2xl border border-zinc-800/80 rounded-[20px] flex justify-around items-center py-2.5 px-2 z-40 shadow-2xl shadow-black/80">
           <button 
             type="button"
+            onClick={() => setViewMode('explore')}
+            className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'explore' ? 'text-blue-500 font-bold bg-blue-500/10' : 'text-zinc-400 hover:text-white'}`}
+          >
+            <Compass className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-bold tracking-tight">Explore</span>
+          </button>
+
+          <button 
+            type="button"
             onClick={() => setViewMode('search')}
             className={`flex flex-col items-center gap-1 cursor-pointer transition-all px-2 py-1 rounded-lg ${viewMode === 'search' ? 'text-blue-500 font-bold bg-blue-500/10' : 'text-zinc-400 hover:text-white'}`}
           >
@@ -852,6 +914,41 @@ export default function App() {
                       {mins === 0 ? 'Off' : `${mins}M`}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* YouTube Sign In / Cookie sync */}
+              <div className="pt-5 border-t border-zinc-800/80">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-white font-bold text-xs flex items-center gap-1.5 select-none">
+                    <Sparkles className="w-3.5 h-3.5 text-blue-500" /> Sync YouTube Music
+                  </h3>
+                </div>
+                <p className="text-[10px] text-zinc-400 mb-3.5 leading-relaxed">
+                  Authenticate your personal account to unlock exclusive personalized playlists and sync your real YouTube data. Paste your generated OAuth cookie string below:
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    placeholder="x-yt-cookie string..."
+                    className="flex-1 bg-zinc-950 border border-zinc-700/50 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        const val = (e.target as HTMLInputElement).value;
+                        if (val) {
+                          localStorage.setItem('ytm_cookie', val);
+                          (e.target as HTMLInputElement).value = '';
+                          showToast("YouTube Music Authenticated ✓");
+                        }
+                      }
+                    }}
+                  />
+                  <button 
+                    onClick={() => showToast("Please paste cookie into the input and press Enter.")}
+                    className="bg-zinc-800 hover:bg-zinc-700 text-white text-[10px] px-3 font-bold rounded-lg border border-zinc-700 transition"
+                  >
+                    Save
+                  </button>
                 </div>
               </div>
 

@@ -62,9 +62,12 @@ export function Player({
     return cleaned || title;
   };
 
+  const [lyricOffset, setLyricOffset] = useState(0);
+
   useEffect(() => {
     if (!currentTrack) return;
     let isMounted = true;
+    setLyricOffset(0); // Reset offset on track change
     const fetchLyrics = async () => {
       setIsLyricsLoading(true);
       setSyncedLyrics(null);
@@ -82,11 +85,11 @@ export function Player({
         if (data.syncedLyrics) {
           const lines = data.syncedLyrics.split('\n');
           const parsed = lines.map((line: string) => {
-            const match = line.match(/\[(\d+):(\d+\.\d+)\](.*)/);
+            const match = line.match(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/);
             if (match) {
               return {
                 time: parseInt(match[1]) * 60 + parseFloat(match[2]),
-                text: match[3].trim() || '...'
+                text: match[3].trim() || '♪' // Fallback for interlude
               };
             }
             return null;
@@ -106,14 +109,14 @@ export function Player({
 
   const activeLyricIndex = useMemo(() => {
     if (!syncedLyrics) return -1;
+    const adjustedPlayed = played + lyricOffset;
     for (let i = syncedLyrics.length - 1; i >= 0; i--) {
-      // Small 0.5s offset to highlight lyrics slightly ahead or right on time
-      if (played >= syncedLyrics[i].time - 0.3) {
+      if (adjustedPlayed >= syncedLyrics[i].time - 0.3) {
         return i;
       }
     }
     return 0;
-  }, [played, syncedLyrics]);
+  }, [played, syncedLyrics, lyricOffset]);
 
   const lyricsContainerRef = useRef<HTMLDivElement>(null);
   const fullScreenLyricsContainerRef = useRef<HTMLDivElement>(null);
@@ -291,6 +294,14 @@ export function Player({
         playsinline={true}
         width="0"
         height="0"
+        progressInterval={200}
+        onReady={() => {
+          if (initialPosition && playerRef.current && hasSeekedRef.current !== currentTrack.videoId) {
+            playerRef.current.seekTo(initialPosition, 'seconds');
+            setPlayed(initialPosition);
+            hasSeekedRef.current = currentTrack.videoId;
+          }
+        }}
         onProgress={(e: any) => {
           if (!seeking) {
             setPlayed(e.playedSeconds);
@@ -517,15 +528,23 @@ export function Player({
       <div className="w-full mt-2 group px-1 flex items-center gap-2.5 min-w-0">
         <span className="font-mono text-[10px] text-zinc-500 shrink-0 w-8 text-left select-none">{formatTime(played)}</span>
         
-        <div className="flex-1 relative pb-0.5">
+        <div className="flex-1 relative pb-0.5" 
+          onWheel={(e) => {
+            const delta = e.deltaY > 0 ? -5 : 5; // scroll up = +5s, scroll down = -5s
+            const newTime = Math.max(0, Math.min((duration || 100), played + delta));
+            playerRef.current?.seekTo(newTime, 'seconds');
+            setPlayed(newTime);
+            onPositionChange(newTime);
+          }}
+        >
           <input
             type="range"
             min={0}
             max={duration || 100}
             value={played}
-            onMouseDown={() => setSeeking(true)}
+            onPointerDown={() => setSeeking(true)}
             onChange={(e) => setPlayed(parseFloat(e.target.value))}
-            onMouseUp={(e) => {
+            onPointerUp={(e) => {
               setSeeking(false);
               const val = parseFloat(e.currentTarget.value);
               playerRef.current?.seekTo(val, 'seconds');
@@ -563,10 +582,20 @@ export function Player({
           </div>
 
           <div className="flex-1 bg-zinc-950 flex flex-col relative">
-            <div className="p-6 border-b border-zinc-900 select-none">
+            <div className="p-6 border-b border-zinc-900 select-none flex flex-row items-center justify-between">
               <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
-                <Music className="w-4 h-4 text-blue-500" /> Live Lyrics Sync
+                <Music className="w-4 h-4 text-blue-500" /> Live Lyrics
               </h3>
+              {syncedLyrics && (
+                <div className="flex items-center gap-3">
+                  <span className="text-[10px] uppercase font-bold text-zinc-500">Sync: {lyricOffset > 0 ? '+' : ''}{lyricOffset.toFixed(1)}s</span>
+                  <div className="flex bg-zinc-900 rounded-lg overflow-hidden border border-zinc-800">
+                    <button onClick={() => setLyricOffset(p => p - 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition">-0.5s</button>
+                    <div className="w-[1px] bg-zinc-800"></div>
+                    <button onClick={() => setLyricOffset(p => p + 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition">+0.5s</button>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 scrollbar-hide text-left" ref={fullScreenLyricsContainerRef}>
               {isLyricsLoading ? (

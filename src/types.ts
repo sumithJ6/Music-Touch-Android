@@ -30,3 +30,11 @@ export interface YTPlaylist {
   artistName?: string;
 }
 
+export interface ActivityLogItem {
+  song: YTSong;
+  playedDuration: number;
+  totalDuration: number;
+  skipped: boolean;
+  timestamp: number;
+}
+

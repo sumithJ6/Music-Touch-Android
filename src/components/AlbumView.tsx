@@ -1,0 +1,81 @@
+import React, { useState, useEffect } from 'react';
+import { Play, ArrowLeft, Heart, Loader2, Music } from 'lucide-react';
+import { TrackList } from './TrackList';
+import { YTSong } from '../types';
+
+export function AlbumView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: any) {
+  const [album, setAlbum] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [isSaved, setIsSaved] = useState(() => {
+    const saved = localStorage.getItem('savedAlbums');
+    return saved ? JSON.parse(saved).some((a: any) => a.id === id) : false;
+  });
+
+  useEffect(() => {
+    fetch('/api/album/' + id)
+      .then(res => res.json())
+      .then(data => {
+        setAlbum(data);
+        setLoading(false);
+      });
+  }, [id]);
+
+  const toggleSave = () => {
+    const savedAlbums = JSON.parse(localStorage.getItem('savedAlbums') || '[]');
+    let newSaved;
+    if (isSaved) {
+        newSaved = savedAlbums.filter((a: any) => a.id !== id);
+    } else {
+        newSaved = [...savedAlbums, { id, title: album.title || album.name, thumbnails: album.thumbnails }];
+    }
+    localStorage.setItem('savedAlbums', JSON.stringify(newSaved));
+    setIsSaved(!isSaved);
+    // Dispatch an event so PlaylistsView can update if needed
+    window.dispatchEvent(new Event('savedAlbumsUpdated'));
+  };
+
+  if (loading) {
+    return <div className="flex-1 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>;
+  }
+
+  if (!album) return null;
+
+  return (
+    <div className="flex-1 overflow-y-auto pb-32">
+       <button onClick={onBack} className="m-4 mt-6 ml-6 text-[var(--accent)] text-sm font-bold flex items-center gap-2 hover:opacity-80 transition cursor-pointer"><ArrowLeft className="w-4 h-4" /> Back to Search</button>
+       <div className="max-w-5xl mx-auto px-4 sm:px-6 mt-4">
+          <div className="flex flex-col sm:flex-row gap-6 sm:gap-10 items-center sm:items-end mb-10">
+             <img src={album.thumbnails?.[1]?.url || album.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} className="w-48 h-48 sm:w-64 sm:h-64 rounded-2xl shadow-xl-tone object-cover" />
+             <div className="text-center sm:text-left flex-1 min-w-0">
+                <span className="uppercase text-[10px] font-bold tracking-widest text-[var(--text-secondary)]">Album</span>
+                <h1 className="text-3xl sm:text-5xl font-black text-[var(--text-primary)] mt-1 mb-2 tracking-tight">{album.title || album.name}</h1>
+                <p className="text-[var(--text-secondary)] text-sm sm:text-base font-bold flex items-center gap-2 justify-center sm:justify-start">
+                   {album.artist?.name} • {album.year} • {album.songs?.length} songs
+                </p>
+                <div className="mt-8 flex flex-wrap gap-4 items-center justify-center sm:justify-start">
+                   <button onClick={() => onPlay(album.songs?.[0], 0, album.songs)} className="bg-[var(--accent)] hover:bg-[#2563eb] text-white flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
+                      <Play className="w-4 h-4 fill-current" /> Play Album
+                   </button>
+                   <button onClick={toggleSave} className={`flex items-center gap-2 font-bold text-sm px-6 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-sm-tone border cursor-pointer ${isSaved ? 'bg-[var(--accent)]/10 text-[var(--accent)] border-[var(--accent)]/30' : 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'}`}>
+                      <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} /> {isSaved ? 'Saved' : 'Save Album'}
+                   </button>
+                </div>
+             </div>
+          </div>
+          
+          <TrackList 
+            tracks={album.songs || []}
+            onPlay={(track, idx) => onPlay(track, idx, album.songs)}
+            onAddToQueue={onAddToQueue}
+            onStartRadio={onStartRadio}
+            onMoreLikeThis={onMoreLikeThis}
+            downloadedIds={downloadedIds}
+            onDownload={onDownload}
+            playlists={playlists}
+            onAddToPlaylist={onAddToPlaylist}
+            onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
+          />
+       </div>
+    </div>
+  );
+}

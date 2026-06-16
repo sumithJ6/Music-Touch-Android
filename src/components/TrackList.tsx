@@ -2,6 +2,7 @@ import React from 'react';
 import { Play } from 'lucide-react';
 import { YTSong, YTPlaylist } from '../types';
 import { TrackActionsMenu } from './TrackActionsMenu';
+import { getArtistName, cleanSongTitle } from '../utils';
 
 interface TrackListProps {
   tracks: YTSong[];
@@ -19,11 +20,7 @@ interface TrackListProps {
   onCreatePlaylistWithTrack?: (track: YTSong) => void;
 }
 
-const cleanSongTitle = (title: string) => {
-  if (!title) return '';
-  const cleaned = title.replace(/\s*[\(\[][^\)\]]*(official|music|lyric|video|audio|visualizer|live|remaster|hd|hq)[\)\]]\s*/gi, '').trim();
-  return cleaned || title;
-};
+// cleanSongTitle helper is now imported from ../utils
 
 export function TrackList({ 
   tracks, 
@@ -50,7 +47,7 @@ export function TrackList({
 
   if (tracks.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-zinc-500">
+      <div className="flex flex-col items-center justify-center p-12 text-[var(--text-muted)]">
         <p>No tracks found. Try searching for something else.</p>
       </div>
     );
@@ -62,27 +59,25 @@ export function TrackList({
         {tracks.map((track, idx) => {
           const isCurrent = track.videoId === currentTrackId;
           const thumbnail = track.thumbnails?.[0]?.url;
-          const artistName = Array.isArray(track.artist) 
-            ? track.artist.map(a => a.name).join(', ') 
-            : track.artist?.name;
+          const artistName = getArtistName(track.artist);
 
           return (
             <div 
               key={`${track.videoId}-${idx}`}
-              className={`group flex items-center p-2 rounded-xl border border-transparent transition-all duration-300 select-none cursor-pointer hover:bg-zinc-800/40 hover:border-zinc-700/50 ${
-                isCurrent ? 'bg-zinc-800/60 border-zinc-700/50 shadow-sm shadow-blue-500/5' : ''
+              className={`group flex items-center p-2 rounded-xl border border-transparent transition duration-300 select-none cursor-pointer hover:bg-[var(--surface-elevated)] hover:border-[var(--border-subtle)] ${
+                isCurrent ? 'bg-[var(--surface-raised)] border-[var(--border-subtle)] shadow-sm' : ''
               }`}
               onDoubleClick={() => onPlay(track, idx)}
             >
               {/* Index Number / Playing Equalizer Column */}
               <div 
-                className="w-10 text-center text-zinc-500 text-sm font-mono shrink-0 hidden sm:block"
+                className="w-10 text-center text-[var(--text-muted)] text-sm font-mono shrink-0 hidden sm:block"
               >
                 {isCurrent ? (
                   <div className="flex items-end justify-center space-x-0.5 h-4 w-full">
-                    <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
-                    <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
-                    <div className="w-1 bg-blue-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                    <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                    <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                    <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
                   </div>
                 ) : (
                   <span className="opacity-60">{idx + 1}</span>
@@ -98,8 +93,8 @@ export function TrackList({
                   {thumbnail ? (
                     <img src={thumbnail} alt={track.name} className="w-10 h-10 sm:w-11 sm:h-11 object-cover transition-transform duration-300 group-hover:scale-105" />
                   ) : (
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-800 flex items-center justify-center">
-                       <Play className="w-4 h-4 text-zinc-600" />
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 bg-[var(--surface-elevated)] flex items-center justify-center">
+                       <Play className="w-4 h-4 text-[var(--text-muted)]" />
                     </div>
                   )}
                   {/* Subtle overlay on hover with play icon */}
@@ -110,23 +105,23 @@ export function TrackList({
                   {isCurrent && (
                      <div className="absolute inset-0 bg-black/50 sm:hidden flex items-center justify-center">
                         <div className="flex items-end space-x-0.5 h-3">
-                          <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
-                          <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
-                          <div className="w-1 bg-blue-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                          <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                          <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                          <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
                         </div>
                      </div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0 pr-2">
-                  <h4 className={`text-sm sm:text-base font-semibold line-clamp-1 leading-tight tracking-tight ${isCurrent ? 'text-blue-400 font-bold' : 'text-zinc-100 group-hover:text-white transition-colors'}`} title={track.name}>
+                  <h4 className={`text-sm sm:text-base font-bold truncate tracking-tight ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)] transition'}`} title={track.name}>
                     {cleanSongTitle(track.name)}
                   </h4>
-                  <p className="text-zinc-400 text-xs sm:text-sm truncate mt-0.5 group-hover:text-zinc-300 transition-colors font-medium">{artistName || 'Unknown Artist'}</p>
+                  <p className="text-[var(--text-secondary)] text-xs sm:text-sm truncate mt-0.5 group-hover:text-[var(--text-primary)] transition font-medium">{artistName || 'Unknown Artist'}</p>
                 </div>
               </div>
 
               {/* Album (hidden on mobile) */}
-              <div className="hidden md:block w-1/3 text-zinc-400 text-xs sm:text-sm truncate pr-4 selection:bg-blue-500/20 font-medium group-hover:text-zinc-300 transition-colors">
+              <div className="hidden md:block w-1/3 text-[var(--text-secondary)] text-xs sm:text-sm truncate pr-4 font-medium group-hover:text-[var(--text-primary)] transition">
                 {track.album?.name || ''}
               </div>
 
@@ -147,7 +142,7 @@ export function TrackList({
                   onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
                 />
                 
-                <div className="w-9 sm:w-12 text-right text-zinc-500 group-hover:text-zinc-400 transition-colors text-[10px] sm:text-xs shrink-0 select-none font-mono font-medium">
+                <div className="w-9 sm:w-12 text-right text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition text-[10px] sm:text-xs shrink-0 select-none font-mono font-medium">
                   {formatTime(track.duration)}
                 </div>
               </div>

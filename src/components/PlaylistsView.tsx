@@ -19,6 +19,8 @@ interface PlaylistsViewProps {
   viewPlaylistsMode: 'list' | 'detail';
   setViewPlaylistsMode: (mode: 'list' | 'detail') => void;
   onImportPlaylist?: (playlist: YTPlaylist) => void;
+  onAlbumClick?: (id: string) => void;
+  onArtistClick?: (id: string) => void;
 }
 
 export function PlaylistsView({
@@ -37,6 +39,8 @@ export function PlaylistsView({
   viewPlaylistsMode,
   setViewPlaylistsMode,
   onImportPlaylist,
+  onAlbumClick,
+  onArtistClick,
 }: PlaylistsViewProps) {
   const [selectedPlaylist, setSelectedPlaylist] = useState<YTPlaylist | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -53,6 +57,23 @@ export function PlaylistsView({
   const [publicPlaylists, setPublicPlaylists] = useState<any[]>([]);
   const [isSearchingPublic, setIsSearchingPublic] = useState(false);
   const [isLoadingSongs, setIsLoadingSongs] = useState(false);
+  
+  const [savedAlbums, setSavedAlbums] = useState<any[]>([]);
+  const [followedArtists, setFollowedArtists] = useState<any[]>([]);
+
+  useEffect(() => {
+    const refreshData = () => {
+      setSavedAlbums(JSON.parse(localStorage.getItem('savedAlbums') || '[]'));
+      setFollowedArtists(JSON.parse(localStorage.getItem('followedArtists') || '[]'));
+    };
+    refreshData();
+    window.addEventListener('savedAlbumsUpdated', refreshData);
+    window.addEventListener('followedArtistsUpdated', refreshData);
+    return () => {
+      window.removeEventListener('savedAlbumsUpdated', refreshData);
+      window.removeEventListener('followedArtistsUpdated', refreshData);
+    };
+  }, []);
 
   // Search public playlists from YTMusic API
   const handlePublicSearch = async (e: React.FormEvent) => {
@@ -171,7 +192,7 @@ export function PlaylistsView({
               
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs tracking-tight rounded-xl py-2.5 px-4 cursor-pointer shadow-lg shadow-blue-600/10 active:scale-[0.98] transition-all"
+                className="flex items-center gap-2 bg-[var(--accent)] hover:bg-[var(--accent)] hover:-translate-y-px text-white font-bold text-xs tracking-wide rounded-xl py-2.5 px-4 cursor-pointer shadow-sm-tone active:-translate-y-0 transition"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create Local Playlist</span>
@@ -180,43 +201,43 @@ export function PlaylistsView({
 
             {/* Create Playlist Modal Popover */}
             {showCreateModal && (
-              <div className="fixed inset-x-0 top-0 bottom-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6 animate-in fade-in duration-150">
+              <div className="fixed inset-x-0 top-0 bottom-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-6" style={{ animation: 'fadeUp 0.15s ease-out backwards' }}>
                 <form
                   onSubmit={handleCreateSubmit}
-                  className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+                  className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-6 max-w-sm w-full shadow-lg-tone space-y-4 transform scale-100 opacity-100" style={{ animation: 'modalSpring 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}
                 >
-                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                    <FolderOpen className="w-5 h-5 text-blue-500" />
+                  <h3 className="text-lg font-black text-[var(--text-primary)] flex items-center gap-2">
+                    <FolderOpen className="w-5 h-5 text-[var(--accent)]" />
                     New Playlist
                   </h3>
-                  <div className="space-y-3">
+                  <div className="space-y-4 mt-2">
                     <input
                       type="text"
                       required
                       placeholder="Playlist Name"
                       value={newPlaylistName}
                       onChange={(e) => setNewPlaylistName(e.target.value)}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-ring shadow-sm"
                     />
                     <textarea
                       placeholder="Description (Optional)"
                       value={newPlaylistDesc}
                       onChange={(e) => setNewPlaylistDesc(e.target.value)}
                       rows={3}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+                      className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-ring resize-none shadow-sm"
                     />
                   </div>
-                  <div className="flex gap-2.5 pt-2">
+                  <div className="flex gap-3 pt-3">
                     <button
                       type="button"
                       onClick={() => setShowCreateModal(false)}
-                      className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-white font-semibold py-2.5 rounded-xl transition text-xs cursor-pointer"
+                      className="flex-1 bg-[var(--surface-elevated)] hover:bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] font-bold py-3 rounded-xl transition text-xs cursor-pointer shadow-sm hover:border-[var(--border-str)]"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition text-xs cursor-pointer"
+                      className="flex-1 bg-[var(--accent)] hover:bg-[var(--accent)] text-white font-bold py-3 rounded-xl transition text-xs cursor-pointer shadow-sm-tone hover:-translate-y-px"
                     >
                       Create
                     </button>
@@ -277,6 +298,53 @@ export function PlaylistsView({
                 </div>
               )}
             </div>
+
+            {/* Saved Albums */}
+            {savedAlbums && savedAlbums.length > 0 && (
+               <div className="pt-8 border-t border-zinc-900 space-y-4">
+                 <h3 className="text-sm font-semibold tracking-wide text-zinc-500 uppercase">Saved Albums</h3>
+                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                   {savedAlbums.map((album) => (
+                     <div
+                        key={album.id}
+                        onClick={() => onAlbumClick && onAlbumClick(album.id)}
+                        className="cursor-pointer group flex flex-col gap-2"
+                     >
+                        <div className="aspect-square bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 shadow-md group-hover:border-blue-500/50 transition-colors">
+                           <img src={album.thumbnails?.[1]?.url || album.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'} alt={album.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        </div>
+                        <div className="px-1">
+                           <h4 className="text-white text-xs sm:text-sm font-bold truncate group-hover:text-blue-400 transition-colors">{album.title}</h4>
+                           <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-semibold mt-0.5 block">Album</span>
+                        </div>
+                     </div>
+                   ))}
+                 </div>
+               </div>
+            )}
+
+            {/* Followed Artists */}
+            {followedArtists && followedArtists.length > 0 && (
+               <div className="pt-8 border-t border-zinc-900 space-y-4">
+                 <h3 className="text-sm font-semibold tracking-wide text-zinc-500 uppercase">Followed Artists</h3>
+                 <div className="flex overflow-x-auto gap-4 pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
+                   {followedArtists.map((art) => (
+                     <div
+                        key={art.id}
+                        onClick={() => onArtistClick && onArtistClick(art.id)}
+                        className="cursor-pointer group flex flex-col items-center gap-3 w-28 sm:w-32 shrink-0 text-center"
+                     >
+                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border border-[var(--border-subtle)] shadow-sm-tone group-hover:border-[var(--accent)] transition-colors">
+                           <img src={art.thumbnails?.[1]?.url || art.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'} alt={art.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        </div>
+                        <div className="px-1">
+                           <h4 className="text-[var(--text-primary)] text-xs sm:text-sm font-bold truncate group-hover:text-[var(--accent)] transition-colors">{art.name}</h4>
+                        </div>
+                     </div>
+                   ))}
+                 </div>
+               </div>
+            )}
 
             {/* Discover Public Playlists from YouTube/Catalog section */}
             <div className="pt-8 border-t border-zinc-900 space-y-4">

@@ -2,8 +2,8 @@ import React from 'react';
 import { Search, History, Settings, Clock, Sparkles, Download, Library, Disc, Music, Compass } from 'lucide-react';
 
 interface SidebarProps {
-  viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists';
-  setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists') => void;
+  viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings';
+  setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings') => void;
   queueLength: number;
   onOpenSettings: () => void;
   sleepSecondsLeft: number | null;
@@ -60,24 +60,23 @@ export function Sidebar({
   ];
 
   return (
-    <aside className="w-64 bg-zinc-900 border-r border-zinc-800/80 flex flex-col h-full shrink-0 max-h-screen text-zinc-100 hidden md:flex select-none">
+    <aside className="w-64 bg-[var(--surface-base)] border-r border-[var(--border-subtle)] flex flex-col h-full shrink-0 max-h-screen text-[var(--text-primary)] hidden md:flex select-none">
       
-      {/* Brand Header: Decreased Logo Size (from w-10 to w-7) for an extremely compact, elegant layout */}
-      <div className="p-4 border-b border-zinc-800/50 flex flex-col gap-1">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-full shadow-lg shadow-blue-500/20 shrink-0 bg-gradient-to-tr from-blue-600 to-blue-400 flex items-center justify-center">
-            <Music className="w-4 h-4 text-white" />
+      {/* Brand Header */}
+      <div className="p-4 border-b border-[var(--border-subtle)] flex flex-col gap-1">
+        <label className="flex items-center gap-2.5 cursor-pointer group" onClick={() => setViewMode('explore')}>
+          <div className="w-8 h-8 rounded-full shadow-sm-tone shrink-0 bg-[var(--surface-raised)] flex items-center justify-center transition border border-[var(--border-subtle)]">
+            <Music className="w-4 h-4 text-[var(--accent)]" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-base font-black text-white tracking-tight truncate leading-tight">Music Touch</h1>
-            <p className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider leading-none">Vibe Portal</p>
+            <h1 className="text-base font-black text-white tracking-tight truncate leading-tight transition">Music Touch</h1>
           </div>
-        </div>
+        </label>
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
-        <div className="text-zinc-500 text-[10px] font-bold uppercase tracking-wider px-2.5 mb-2">
+      <nav className="flex-1 px-3 py-6 space-y-4 overflow-y-auto">
+        <div className="text-[var(--text-muted)] text-[10px] font-bold uppercase tracking-widest px-2.5 mb-2">
           Discover
         </div>
         
@@ -88,19 +87,20 @@ export function Sidebar({
             <button
               key={item.id}
               onClick={() => setViewMode(item.id)}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all group cursor-pointer ${
+              className={`nav-link w-full flex items-center justify-between px-3 py-1 rounded-none text-xs font-bold group cursor-pointer focus-ring outline-none border-none shadow-none ${
                 isActive
-                  ? 'bg-blue-600/10 text-blue-400 border border-blue-500/15'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40 border border-transparent'
+                  ? 'active text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
+              style={{ paddingBottom: '8px' }}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Icon className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-105 ${isActive ? 'text-blue-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+              <div className="flex items-center gap-3 min-w-0">
+                <Icon className={`w-4 h-4 shrink-0 transition ${isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] group-hover:text-[var(--text-secondary)]'}`} />
                 <span className="truncate">{item.label}</span>
               </div>
               {item.badge !== undefined && (
-                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
-                  isActive ? 'bg-blue-500 text-white' : 'bg-zinc-800 text-zinc-400 border border-zinc-800/80'
+                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-sm shrink-0 border transition ${
+                  isActive ? 'bg-[var(--accent)]/10 text-[var(--accent)] border-[var(--accent)]/20' : 'bg-transparent text-[var(--text-secondary)] border-[var(--border-subtle)]'
                 }`}>
                   {item.badge}
                 </span>
@@ -110,18 +110,18 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Footer Settings Link - Modern Hover Bar Structure */}
-      <div className="p-3 border-t border-zinc-800/50 mt-auto flex flex-col gap-2.5 bg-zinc-900/40 relative">
+      {/* Footer Settings Link */}
+      <div className="p-4 border-t border-[var(--border-subtle)] mt-auto flex flex-col bg-transparent relative">
         <button
-          onClick={onOpenSettings}
-          className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-zinc-300 hover:text-white hover:bg-zinc-800/60 transition-all group cursor-pointer shadow-sm shadow-black/20 border border-zinc-800/40"
+          onClick={() => setViewMode('settings')}
+          className={`w-full flex items-center justify-between px-3 py-3 rounded-lg text-xs font-bold transition group cursor-pointer focus-ring border border-transparent shadow-none ${viewMode === 'settings' ? 'text-[var(--text-primary)] bg-[var(--surface-elevated)] border-[var(--border-subtle)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]'}`}
         >
           <div className="flex items-center gap-2.5">
-            <Settings className="w-4 h-4 group-hover:rotate-45 transition-transform text-zinc-400 group-hover:text-blue-400" />
-            <span>Control Center</span>
+            <Settings className={`w-4 h-4 transition ${viewMode === 'settings' ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] group-hover:text-[var(--accent)]'}`} />
+            <span>Settings</span>
           </div>
           {sleepSecondsLeft !== null && (
-            <span className="text-[9px] font-mono text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded-full select-none">
+            <span className="text-[9px] font-mono text-[var(--accent)] bg-[var(--accent)]/10 px-1.5 py-0.5 rounded-sm select-none border border-[var(--accent)]/20">
               {Math.floor(sleepSecondsLeft / 60)}:{String(sleepSecondsLeft % 60).padStart(2, '0')}
             </span>
           )}

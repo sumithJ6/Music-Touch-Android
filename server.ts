@@ -22,11 +22,25 @@ async function startServer() {
   app.get("/api/search", async (req, res) => {
     try {
       const query = req.query.q as string;
+      const type = req.query.type as string; // 'songs', 'albums', 'artists', 'playlists', or 'all'
       if (!query) {
          res.status(400).json({ error: "Missing query parameter 'q'" });
          return;
       }
-      const results = await ytmusic.searchSongs(query);
+      
+      let results: any = [];
+      if (type === 'songs') {
+        results = await ytmusic.searchSongs(query);
+      } else if (type === 'albums') {
+        results = await ytmusic.searchAlbums(query);
+      } else if (type === 'artists') {
+        results = await ytmusic.searchArtists(query);
+      } else if (type === 'playlists') {
+        results = await ytmusic.searchPlaylists(query);
+      } else {
+        results = await ytmusic.search(query);
+      }
+      
       res.json(results);
     } catch (error) {
       console.error("Search error:", error);
@@ -79,6 +93,94 @@ async function startServer() {
     } catch (error) {
       console.error("Suggestions error:", error);
       res.status(500).json({ error: "Failed to get suggestions" });
+    }
+  });
+
+  app.post("/api/ai/recommendations", express.json(), async (req, res) => {
+    try {
+      const { activityLog, searchHistory, savedAlbums, followedArtists, localPlaylists } = req.body;
+      if (!activityLog || !Array.isArray(activityLog) || activityLog.length === 0) {
+        res.status(400).json({ error: "Missing or empty activity log" });
+        return;
+      }
+
+      const apiKey = process.env.NVIDIA_API_KEY || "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";
+      
+      const historyStr = activityLog.slice(0, 50).map((log: any) => 
+        `- ${log.song.name} by ${log.song.artist?.name || 'Unknown'} (Listened ${Math.round(log.playedDuration)}s of ${Math.round(log.totalDuration)}s) - ${log.skipped ? 'SKIPPED' : 'COMPLETED'}`
+      ).join('\n');
+
+      const searchesStr = searchHistory && searchHistory.length > 0 ? `Recent searches:\n${searchHistory.slice(0, 10).join(', ')}\n` : '';
+      const albumsStr = savedAlbums && savedAlbums.length > 0 ? `Saved albums:\n${savedAlbums.map((a:any) => a.title).join(', ')}\n` : '';
+      const artistsStr = followedArtists && followedArtists.length > 0 ? `Followed artists:\n${followedArtists.map((a:any) => a.name).join(', ')}\n` : '';
+      const playlistsStr = localPlaylists && localPlaylists.length > 0 ? `Custom Playlists:\n${localPlaylists.map((p:any) => p.name).join(', ')}\n` : '';
+
+      const prompt = `You are a music recommendation AI. Based on the following user data:
+
+Listening History (Notice skips vs completed):
+${historyStr}
+
+${searchesStr}
+${albumsStr}
+${artistsStr}
+${playlistsStr}
+
+Based on all this information, recommend 5 new, distinct songs the user is highly likely to enjoy. Return ONLY a valid JSON array of objects, where each object has exactly two string keys: "name" and "artist". Do not use markdown blocks, output raw JSON.`;
+
+      const invoke_url = "https://integrate.api.nvidia.com/v1/chat/completions";
+      const payload = {
+        model: "meta/llama-4-maverick-17b-128e-instruct",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 512,
+        temperature: 0.7,
+        top_p: 1.0,
+        stream: false
+      };
+
+      const response = await fetch(invoke_url, {
+        method: 'POST',
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+      
+      if (!response.ok) {
+        throw new Error(`NVIDIA API Error: ${response.status} ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      let aiText = data.choices?.[0]?.message?.content || '[]';
+      if (aiText.includes('```json')) {
+        aiText = aiText.split('```json')[1].split('```')[0].trim();
+      } else if (aiText.includes('```')) {
+        aiText = aiText.split('```')[1].split('```')[0].trim();
+      }
+      
+      const suggestions = JSON.parse(aiText);
+      const ytmusicApi = new (await import("ytmusic-api")).default();
+      await ytmusicApi.initialize();
+      
+      const resolvedSongs = [];
+      for (const rec of suggestions) {
+        const results = await ytmusicApi.searchSongs(`${rec.name} ${rec.artist}`);
+        if (results && results.length > 0) {
+           const song = results[0];
+           resolvedSongs.push({
+              videoId: song.videoId,
+              name: song.name,
+              artist: song.artist,
+              thumbnails: (song as any).thumbnails || [(song as any).thumbnail ? { url: (song as any).thumbnail } : { url: '' }]
+           });
+        }
+      }
+      
+      res.json({ songs: resolvedSongs });
+    } catch (error) {
+      console.error("AI recommendations error:", error);
+      res.status(500).json({ error: "Failed to generate AI recommendations" });
     }
   });
 
@@ -177,6 +279,32 @@ async function startServer() {
   });
 
   // New Explore Endpoint using Home feed
+  app.get("/api/album/:id", async (req, res) => {
+    try {
+      if (!ytmusic) { await initYT(); }
+      const albumId = req.params.id;
+      if (!albumId) throw new Error("No album ID provided");
+      const album = await ytmusic.getAlbum(albumId);
+      res.json(album);
+    } catch (error) {
+      console.error('Album Error:', error);
+      res.status(500).json({ error: "Failed to fetch album" });
+    }
+  });
+
+  app.get("/api/artist/:id", async (req, res) => {
+    try {
+      if (!ytmusic) { await initYT(); }
+      const artistId = req.params.id;
+      if (!artistId) throw new Error("No artist ID provided");
+      const artist = await ytmusic.getArtist(artistId);
+      res.json(artist);
+    } catch (error) {
+      console.error('Artist Error:', error);
+      res.status(500).json({ error: "Failed to fetch artist" });
+    }
+  });
+
   app.get("/api/explore", async (req, res) => {
     try {
       const cookie = req.headers['x-yt-cookie'] as string || '';
@@ -192,20 +320,27 @@ async function startServer() {
       for (const section of sections) {
         if (section.contents && Array.isArray(section.contents)) {
           for (const item of section.contents) {
-            if (item.type === 'SONG') {
+            if (item.type === 'SONG' || (item.type as string) === 'VIDEO') {
+              const anyItem = item as any;
               allSongs.push({
-                ...item,
-                videoId: item.videoId,
-                name: item.name || "Unknown",
-                artist: item.artist || { name: 'Unknown' },
-                thumbnails: item.thumbnails || []
+                ...anyItem,
+                videoId: anyItem.videoId,
+                name: anyItem.name || "Unknown",
+                artist: anyItem.artist || { name: 'Unknown' },
+                thumbnails: anyItem.thumbnails || []
               });
             }
           }
         }
       }
       
-      const results = allSongs.slice(0, 30);
+      let results = allSongs.slice(0, 30);
+      if (results.length === 0) {
+        // Fallback to top songs search
+        const searchResults = await ytmusic.searchSongs("top hits music");
+        results = searchResults.slice(0, 30);
+      }
+      
       res.json({ results });
     } catch (error) {
       console.error(error);

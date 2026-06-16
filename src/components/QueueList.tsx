@@ -3,6 +3,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 import { Play, GripVertical, Shuffle } from 'lucide-react';
 import { YTSong, YTPlaylist } from '../types';
 import { TrackActionsMenu } from './TrackActionsMenu';
+import { getArtistName, cleanSongTitle } from '../utils';
 
 interface QueueListProps {
   queue: YTSong[];
@@ -32,11 +33,7 @@ export function QueueList({
   onCreatePlaylistWithTrack,
 }: QueueListProps) {
   
-  const cleanSongTitle = (title: string) => {
-    if (!title) return '';
-    const cleaned = title.replace(/\s*[\(\[][^\)\]]*(official|music|lyric|video|audio|visualizer|live|remaster|hd|hq)[\)\]]\s*/gi, '').trim();
-    return cleaned || title;
-  };
+  // cleanSongTitle helper is now imported from ../utils
 
   const handleDragEnd = (result: DropResult) => {
     if (!result.destination) return;
@@ -95,9 +92,7 @@ export function QueueList({
                 {queue.map((track, idx) => {
                   const isCurrent = idx === currentTrackIndex;
                   const thumbnail = track.thumbnails?.[0]?.url;
-                  const artistName = Array.isArray(track.artist) 
-                    ? track.artist.map(a => a.name).join(', ') 
-                    : track.artist?.name;
+                  const artistName = getArtistName(track.artist);
 
                   return (
                     <Draggable key={`${track.videoId}-${idx}`} draggableId={`${track.videoId}-${idx}`} index={idx}>
@@ -162,10 +157,10 @@ export function QueueList({
                               )}
                             </div>
                             <div className="flex-1 min-w-0 pr-2">
-                              <h4 className={`text-sm sm:text-base font-semibold line-clamp-1 leading-tight tracking-tight ${isCurrent ? 'text-blue-400 font-bold' : 'text-zinc-100 group-hover:text-white transition-colors'}`} title={track.name}>
+                              <h4 className={`text-sm sm:text-base font-bold truncate tracking-tight ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)] transition'}`} title={track.name}>
                                 {cleanSongTitle(track.name)}
                               </h4>
-                              <p className="text-zinc-400 text-xs sm:text-sm truncate mt-0.5 group-hover:text-zinc-300 transition-colors font-medium">{artistName || 'Unknown Artist'}</p>
+                              <p className="text-[var(--text-secondary)] text-xs sm:text-sm truncate mt-0.5 group-hover:text-[var(--text-primary)] transition font-medium">{artistName || 'Unknown Artist'}</p>
                             </div>
                           </div>
 
@@ -184,7 +179,7 @@ export function QueueList({
                               isQueueRow={true}
                             />
                             
-                            <div className="w-9 sm:w-12 text-right text-zinc-400 text-[10px] sm:text-xs flex-shrink-0 font-mono">
+                            <div className="w-9 sm:w-12 text-right text-[var(--text-secondary)] text-[10px] sm:text-xs flex-shrink-0 font-mono">
                               {formatTime(track.duration)}
                             </div>
                           </div>

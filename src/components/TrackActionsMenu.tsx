@@ -135,6 +135,26 @@ export function TrackActionsMenu({
             </button>
           )}
 
+          {/* Share track link */}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              navigator.clipboard.writeText(`https://music.youtube.com/watch?v=${track.videoId}`);
+              setIsOpen(false);
+            }}
+            className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            <svg className="w-4 h-4 text-zinc-400 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+            <span>Share</span>
+          </button>
+
           {/* ADD TO PLAYLIST SUBMENU */}
           <div className="border-t border-zinc-800/80 my-1"></div>
           

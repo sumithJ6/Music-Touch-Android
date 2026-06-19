@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
+import { GoogleGenAI } from "@google/genai";
 import YTMusic from "ytmusic-api";
 
 async function startServer() {
@@ -208,17 +209,71 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
         return artists;
       };
 
-      const mappedSongs = upNexts.map(song => ({
-        videoId: song.videoId,
-        name: song.title,
-        artist: formatArtist((song as any).artists || (song as any).artist),
-        thumbnails: (song as any).thumbnails || [(song as any).thumbnail ? { url: (song as any).thumbnail } : { url: '' }]
-      })).slice(0, 10); // Take max 10 recommendations
+      const mappedSongs = upNexts.map(song => {
+        const d = (song as any).duration;
+        let durationNum = 0;
+        if (typeof d === 'number') durationNum = d;
+        else if (typeof d === 'string') {
+          const p = d.split(':').map(Number);
+          if (p.length === 3) durationNum = p[0]*3600 + p[1]*60 + p[2];
+          else if (p.length === 2) durationNum = p[0]*60 + p[1];
+        }
+        return {
+          videoId: song.videoId,
+          name: song.title,
+          artist: formatArtist((song as any).artists || (song as any).artist),
+          duration: durationNum,
+          thumbnails: (song as any).thumbnails || [(song as any).thumbnail ? { url: (song as any).thumbnail } : { url: '' }]
+        };
+      }).slice(0, 10); // Take max 10 recommendations
       
       res.json({ songs: mappedSongs });
     } catch (error) {
       console.error("Gemini related songs error:", error);
       res.status(500).json({ error: "Failed to generate related songs" });
+    }
+  });
+
+  // Generate AI Playlist
+  app.post("/api/ytmusic/ai-playlist", express.json(), async (req, res) => {
+    try {
+      const { prompt } = req.body;
+      if (!prompt) return res.status(400).json({ error: "Missing prompt" });
+      
+      const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const systemInstruction = "You are a music expert. The user will provide a mood, vibe, or description. Generate exactly 10 distinct track suggestions that fit perfectly. Output MUST be ONLY valid JSON matching this schema: [{\"name\": \"Song Name\", \"artist\": \"Artist Name\"}]. No markdown code blocks, no other text.";
+      
+      const response = await genAI.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: prompt,
+        config: { systemInstruction }
+      });
+      
+      let aiText = response.text || "";
+      aiText = aiText.replace(/```json/gi, '').replace(/```/g, '').trim();
+      const suggestions = JSON.parse(aiText);
+      const ytmusicApi = new (await import("ytmusic-api")).default();
+      await ytmusicApi.initialize();
+      
+      const resolvedSongs = [];
+      for (const rec of suggestions) {
+        const results = await ytmusicApi.searchSongs(`${rec.name} ${rec.artist}`);
+        if (results && results.length > 0) {
+           const song = results[0];
+           resolvedSongs.push({
+              videoId: song.videoId,
+              name: song.name,
+              artist: song.artist,
+              duration: song.duration || null,
+              thumbnails: song.thumbnails || [],
+           });
+        }
+      }
+      
+      res.json({ songs: resolvedSongs });
+    } catch (e) {
+      console.error("AI Playlist generation error:", e);
+      res.status(500).json({ error: "Failed to generate AI playlist" });
     }
   });
 
@@ -240,7 +295,20 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
           'User-Agent': 'Music Touch Player (shadowfighter6480@gmail.com)'
         }
       });
-      const data = await response.json();
+      
+      if (!response.ok) {
+        res.status(response.status).json({ error: "Failed to fetch from lyrics service" });
+        return;
+      }
+      
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        res.status(500).json({ error: "Invalid response from lyrics service" });
+        return;
+      }
       
       if (Array.isArray(data) && data.length > 0) {
         // Find best match with synced lyrics if possible
@@ -281,7 +349,6 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
   // New Explore Endpoint using Home feed
   app.get("/api/album/:id", async (req, res) => {
     try {
-      if (!ytmusic) { await initYT(); }
       const albumId = req.params.id;
       if (!albumId) throw new Error("No album ID provided");
       const album = await ytmusic.getAlbum(albumId);
@@ -294,7 +361,6 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
 
   app.get("/api/artist/:id", async (req, res) => {
     try {
-      if (!ytmusic) { await initYT(); }
       const artistId = req.params.id;
       if (!artistId) throw new Error("No artist ID provided");
       const artist = await ytmusic.getArtist(artistId);

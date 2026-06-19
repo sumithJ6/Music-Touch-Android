@@ -3,195 +3,189 @@ import { Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircl
 import { PlayActivityInfo } from '../types';
 
 interface SettingsViewProps {
-  aiEnabled: boolean;
-  setAiEnabled: (enabled: boolean) => void;
-  sleepSecondsLeft: number | null;
-  sleepTimerOption: number;
-  handleSetSleepTimer: (mins: number) => void;
-  onClearHistory: () => void;
-  onClearPlaylists: () => void;
-  showToast: (msg: string) => void;
-  activityLog: PlayActivityInfo[];
+ aiEnabled: boolean;
+ setAiEnabled: (enabled: boolean) => void;
+ sleepSecondsLeft: number | null;
+ sleepTimerOption: number;
+ handleSetSleepTimer: (mins: number) => void;
+ onClearHistory: () => void;
+ onClearPlaylists: () => void;
+ showToast: (msg: string) => void;
+ activityLog: PlayActivityInfo[];
 }
 
 export function SettingsView({
-  aiEnabled,
-  setAiEnabled,
-  sleepSecondsLeft,
-  sleepTimerOption,
-  handleSetSleepTimer,
-  onClearHistory,
-  onClearPlaylists,
-  showToast,
-  activityLog
+ aiEnabled,
+ setAiEnabled,
+ sleepSecondsLeft,
+ sleepTimerOption,
+ handleSetSleepTimer,
+ onClearHistory,
+ onClearPlaylists,
+ showToast,
+ activityLog
 }: SettingsViewProps) {
-  return (
-    <div className="flex-1 overflow-y-auto px-4 py-8 pb-32">
-      <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in duration-300">
-        <h2 className="text-2xl font-black text-[var(--text-primary)] flex items-center gap-3 select-none border-b border-[var(--border-subtle)] pb-4">
-          <Settings className="w-6 h-6 text-[var(--accent)]" />
-          Settings
-        </h2>
-        
-        <div className="space-y-8">
-          {/* Auto play state checkable */}
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 pr-4">
-              <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><Repeat className="w-5 h-5 text-[var(--accent)]" /> Auto-Play</h3>
-              <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">Automatically appends tailored recommended songs to your play queue after finishing.</p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-              <input type="checkbox" checked={aiEnabled} onChange={(e) => {
-                setAiEnabled(e.target.checked);
-                showToast(e.target.checked ? "Auto-Play enabled" : "Auto-Play disabled");
-              }} className="sr-only peer" />
-              <div className="w-12 h-7 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-full peer peer-checked:border-[var(--accent)] peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:shadow-sm-tone peer-checked:bg-[var(--accent)] transition duration-200"></div>
-            </label>
-          </div>
+ return (
+ <div className="flex-1 overflow-y-auto px-4 py-8 pb-32">
+ <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in duration-300">
+ <h2 className="text-2xl font-black text-[var(--text-primary)] flex items-center gap-3 select-none border-b border-[var(--border-subtle)] pb-4">
+ <Settings className="w-6 h-6 text-[var(--accent)]" />
+ Settings
+ </h2>
+ 
+ <div className="space-y-8">
+ {/* Auto play state checkable */}
+ <div className="flex items-start justify-between gap-4">
+ <div className="min-w-0 pr-4">
+ <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><Repeat className="w-5 h-5 text-[var(--accent)]" /> Auto-Play</h3>
+ <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">Automatically appends tailored recommended songs to your play queue after finishing.</p>
+ </div>
+ <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+ <input type="checkbox" checked={aiEnabled} onChange={(e) => {
+ setAiEnabled(e.target.checked);
+ showToast(e.target.checked ?"Auto-Play enabled" :"Auto-Play disabled");
+ }} className="sr-only peer" />
+ <div className="w-12 h-7 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-full peer peer-checked:border-[var(--accent)] peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:shadow-sm-tone peer-checked:bg-[var(--accent)] transition duration-200"></div>
+ </label>
+ </div>
 
-          {/* Bedtime Sleep countdown trigger */}
-          <div className="pt-6 border-t border-[var(--border-subtle)]">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
-                <Clock className="w-5 h-5 text-[var(--accent)]" /> Sleep Timer
-              </h3>
-              {sleepSecondsLeft !== null && (
-                <span className="text-sm bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20 font-medium font-mono py-1 px-3 rounded-md select-none">
-                  {Math.floor(sleepSecondsLeft / 60)}m left
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-[var(--text-muted)] mb-5">Set a countdown timer to shut off audio stream automatically for bedtime listening.</p>
-            
-            <div className="grid grid-cols-4 gap-3">
-              {[0, 15, 30, 60].map((mins) => (
-                <button
-                  key={mins}
-                  onClick={() => {
-                    handleSetSleepTimer(mins);
-                    if (mins === 0) showToast("Sleep timer turned off");
-                    else showToast(`Sleep timer set for ${mins} minutes`);
-                  }}
-                  className={`py-3 text-sm rounded-xl font-bold border transition text-center cursor-pointer ${
-                    (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
-                      ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-md-tone'
-                      : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] focus-ring'
-                  }`}
-                >
-                  {mins === 0 ? 'Off' : `${mins}m`}
-                </button>
-              ))}
-            </div>
-          </div>
+ {/* Bedtime Sleep countdown trigger */}
+ <div className="pt-6 border-t border-[var(--border-subtle)]">
+ <div className="flex items-center justify-between mb-3">
+ <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
+ <Clock className="w-5 h-5 text-[var(--accent)]" /> Sleep Timer
+ </h3>
+ {sleepSecondsLeft !== null && (
+ <span className="text-sm bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20 font-medium font-mono py-1 px-3 rounded-md select-none">
+ {Math.floor(sleepSecondsLeft / 60)}m left
+ </span>
+ )}
+ </div>
+ <p className="text-sm text-[var(--text-muted)] mb-5">Set a countdown timer to shut off audio stream automatically for bedtime listening.</p>
+ 
+ <div className="grid grid-cols-4 gap-3">
+ {[0, 15, 30, 60].map((mins) => (
+ <button
+ key={mins}
+ onClick={() => {
+ handleSetSleepTimer(mins);
+ if (mins === 0) showToast("Sleep timer turned off");
+ else showToast(`Sleep timer set for ${mins} minutes`);
+ }}
+ className={`py-3 text-sm rounded-xl font-bold border transition text-center cursor-pointer ${
+ (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
+ ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-md-tone'
+ : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] focus-ring'
+ }`}
+ >
+ {mins === 0 ? 'Off' :`${mins}m`}
+ </button>
+ ))}
+ </div>
+ </div>
 
-          {/* YouTube Sign In / Cookie sync */}
-          <div className="pt-6 border-t border-[var(--border-subtle)]">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
-                <Sparkles className="w-5 h-5 text-[var(--accent)]" /> Sync YouTube Music
-              </h3>
-            </div>
-            <p className="text-sm text-[var(--text-muted)] mb-4 leading-relaxed">
-              Authenticate your personal account to unlock exclusive personalized playlists and sync your real YouTube data. Paste your generated OAuth cookie string below:
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="password"
-                placeholder="x-yt-cookie string..."
-                className="flex-1 bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-ring transition shadow-sm"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const val = (e.currentTarget as HTMLInputElement).value;
-                    if (val) {
-                      localStorage.setItem('ytm_cookie', val);
-                      (e.currentTarget as HTMLInputElement).value = '';
-                      showToast("YouTube Music Authenticated ✓");
-                    }
-                  }
-                }}
-              />
-              <button 
-                onClick={() => showToast("Please paste cookie into the input and press Enter.")}
-                className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] text-[var(--text-primary)] text-sm px-6 font-bold rounded-xl border border-[var(--border-subtle)] transition shadow-sm-tone focus-ring"
-              >
-                Save
-              </button>
-            </div>
-          </div>
+ {/* YouTube Sign In / Cookie sync */}
+ <div className="pt-6 border-t border-[var(--border-subtle)]">
+ <div className="flex items-center justify-between mb-2">
+ <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
+ <Sparkles className="w-5 h-5 text-[var(--accent)]" /> Sync YouTube Music
+ </h3>
+ </div>
+ <p className="text-sm text-[var(--text-muted)] mb-4 leading-relaxed">
+ Authenticate your personal account to unlock exclusive personalized playlists and sync your real YouTube data. Paste your generated OAuth cookie string below:
+ </p>
+ <div className="flex gap-2">
+ <input
+ type="password"
+ placeholder="x-yt-cookie string..."
+ className="flex-1 bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-ring transition shadow-sm"
+ onKeyDown={(e) => {
+ if (e.key === 'Enter') {
+ const val = (e.currentTarget as HTMLInputElement).value;
+ if (val) {
+ localStorage.setItem('ytm_cookie', val);
+ (e.currentTarget as HTMLInputElement).value = '';
+ showToast("YouTube Music Authenticated ✓");
+ }
+ }
+ }}
+ />
+ <button 
+ onClick={() => showToast("Please paste cookie into the input and press Enter.")}
+ className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] text-[var(--text-primary)] text-sm px-6 font-bold rounded-xl border border-[var(--border-subtle)] transition shadow-sm-tone focus-ring"
+ >
+ Save
+ </button>
+ </div>
+ </div>
 
-           {/* Utility deletion shortcut */}
-          <div className="pt-6 border-t border-[var(--border-subtle)] flex flex-col gap-2">
-            <button 
-              onClick={onClearHistory}
-              className="w-full text-left text-[var(--color-red-400)] hover:text-[var(--color-red-500)] transition text-sm font-bold p-4 rounded-xl bg-[var(--surface-elevated)] border border-transparent hover:border-[var(--color-red-500)]/30 hover:bg-[var(--color-red-500)]/5 focus-ring"
-              type="button"
-            >
-              Clear Listening History
-            </button>
-            <button 
-              onClick={onClearPlaylists}
-              className="w-full text-left text-[var(--color-red-400)] hover:text-[var(--color-red-500)] transition text-sm font-bold p-4 rounded-xl bg-[var(--surface-elevated)] border border-transparent hover:border-[var(--color-red-500)]/30 hover:bg-[var(--color-red-500)]/5 focus-ring"
-              type="button"
-            >
-              Clear Playlists Library
-            </button>
-          </div>
+ {/* Utility deletion shortcut */}
+ <div className="pt-6 border-t border-[var(--border-subtle)] flex flex-col gap-2">
+ <button 
+ onClick={onClearHistory}
+ className="w-full text-left text-[var(--color-red-400)] hover:text-[var(--color-red-500)] transition text-sm font-bold p-4 rounded-xl bg-[var(--surface-elevated)] border border-transparent hover:border-[var(--color-red-500)]/30 hover:bg-[var(--color-red-500)]/5 focus-ring"
+ type="button"
+ >
+ Clear Listening History
+ </button>
+ <button 
+ onClick={onClearPlaylists}
+ className="w-full text-left text-[var(--color-red-400)] hover:text-[var(--color-red-500)] transition text-sm font-bold p-4 rounded-xl bg-[var(--surface-elevated)] border border-transparent hover:border-[var(--color-red-500)]/30 hover:bg-[var(--color-red-500)]/5 focus-ring"
+ type="button"
+ >
+ Clear Playlists Library
+ </button>
+ </div>
 
-          {/* MY ACTIVITY SECTION */}
-          <div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">
-            <h3 className="text-[var(--text-primary)] font-bold text-xl flex items-center gap-2 select-none mb-2 tracking-tight">
-              <BrainCircuit className="w-6 h-6 text-[var(--accent)]" /> My Activity
-            </h3>
-            <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
-              Every detail used to power your AI recommendations. We track sessions to understand your exact engagement level with tracks.
-            </p>
-            
-            <div className="bg-[var(--surface-elevated)]/50 rounded-2xl border border-[var(--border-subtle)] p-1 overflow-hidden">
-              {activityLog && activityLog.length > 0 ? (
-                <div className="max-h-[500px] overflow-y-auto">
-                    {activityLog.map((log, i) => (
-                        <div key={i} className="flex gap-4 p-4 border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--surface-raised)] transition">
-                            <div className="shrink-0 mt-1">
-                                {log.skipped ? (
-                                    <div className="w-8 h-8 rounded-full bg-[var(--color-red-500)]/10 text-[var(--color-red-400)] flex items-center justify-center border border-[var(--color-red-500)]/20" title="Skipped">
-                                       <span className="text-[10px] font-black">SKIP</span>
-                                    </div>
-                                ) : (
-                                    <div className="w-8 h-8 rounded-full bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/20" title="Completed">
-                                       <CheckCircle2 className="w-4 h-4" />
-                                    </div>
-                                )}
-                            </div>
-                            <div className="min-w-0 flex-1 flex flex-col gap-1">
-                               <div className="flex items-start justify-between gap-4">
-                                   <div className="font-bold text-[var(--text-primary)] text-sm line-clamp-1">{log.song.name}</div>
-                                   <div className="text-[10px] text-[var(--text-muted)] font-mono shrink-0 whitespace-nowrap">
-                                     {new Date(log.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                                   </div>
-                               </div>
-                               <div className="text-xs text-[var(--text-secondary)] font-medium truncate">{log.song.artist?.name || 'Unknown Artist'}</div>
-                               <div className="text-[10px] flex items-center gap-2 mt-1">
-                                 <span className="bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-0.5 rounded text-[var(--text-secondary)] font-mono">
-                                   Duration: {Math.round(log.playedDuration)}s / {Math.round(log.totalDuration)}s
-                                 </span>
-                                 <span className="bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-0.5 rounded text-[var(--text-secondary)] font-mono">
-                                   {Math.round((log.playedDuration / Math.max(log.totalDuration, 1)) * 100)}% Match
-                                 </span>
-                               </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-              ) : (
-                <div className="p-8 text-center text-sm text-[var(--text-muted)] font-medium">
-                  No activity tracked yet. Play some songs to generate your profile!
-                </div>
-              )}
-            </div>
-          </div>
+ {/* MY ACTIVITY SECTION */}
+ <div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">
+ <h3 className="text-[var(--text-primary)] font-bold text-xl flex items-center gap-2 select-none mb-2 tracking-tight">
+ <BrainCircuit className="w-6 h-6 text-[var(--accent)]" /> My Activity
+ </h3>
+ <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
+ Every detail used to power your AI recommendations. We track sessions to understand your exact engagement level with tracks.
+ </p>
+ 
+ <div className="bg-[var(--surface-elevated)]/50 rounded-2xl border border-[var(--border-subtle)] p-1 overflow-hidden">
+ {activityLog && activityLog.length > 0 ? (
+ <div className="max-h-[500px] overflow-y-auto">
+ {activityLog.map((log, i) => (
+ <div key={i} className="flex items-center gap-4 py-1.5 px-3 rounded-xl transition-all duration-200 border bg-[var(--surface-base)] border-transparent hover:bg-[var(--surface-raised)] mb-1">
+ <div className="shrink-0 mt-1">
+ {log.skipped ? (
+ <div className="w-8 h-8 rounded-full bg-[var(--color-red-500)]/10 text-[var(--color-red-400)] flex items-center justify-center border border-[var(--color-red-500)]/20" title="Skipped">
+ <span className="text-[10px] font-black">SKIP</span>
+ </div>
+ ) : (
+ <div className="w-8 h-8 rounded-full bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/20" title="Completed">
+ <CheckCircle2 className="w-4 h-4" />
+ </div>
+ )}
+ </div>
+ <div className="min-w-0 flex-1 flex flex-col gap-1">
+ <div className="flex items-start justify-between gap-4"><div className="font-bold text-[var(--text-primary)] text-sm truncate flex-1">{log.song.name}</div><div className="text-[10px] text-[var(--text-muted)] font-mono shrink-0 whitespace-nowrap">{new Date(log.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div></div><div className="text-xs text-[var(--text-secondary)] font-medium truncate">{log.song.artist?.name || 'Unknown Artist'}</div>
+ <div className="text-[10px] flex items-center gap-2 mt-1">
+ <span className="bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-0.5 rounded text-[var(--text-secondary)] font-mono">
+ Duration: {Math.round(log.playedDuration)}s / {Math.round(log.totalDuration)}s
+ </span>
+ <span className="bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-0.5 rounded text-[var(--text-secondary)] font-mono">
+ {Math.round((log.playedDuration / Math.max(log.totalDuration, 1)) * 100)}% Match
+ </span>
+ </div>
+ </div>
+ </div>
+ ))}
+ </div>
+ ) : (
+ <div className="p-8 text-center text-sm text-[var(--text-muted)] font-medium">
+ No activity tracked yet. Play some songs to generate your profile!
+ </div>
+ )}
+ </div>
+ </div>
 
-        </div>
-      </div>
-    </div>
-  );
+ </div>
+ </div>
+ </div>
+ );
 }

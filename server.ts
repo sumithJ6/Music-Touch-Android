@@ -1,7 +1,6 @@
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
-import { GoogleGenAI } from "@google/genai";
 import YTMusic from "ytmusic-api";
 
 async function startServer() {
@@ -240,17 +239,42 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       const { prompt } = req.body;
       if (!prompt) return res.status(400).json({ error: "Missing prompt" });
       
-      const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const systemInstruction = "You are a music expert. The user will provide a mood, vibe, or description. Generate exactly 10 distinct track suggestions that fit perfectly. Output MUST be ONLY valid JSON matching this schema: [{\"name\": \"Song Name\", \"artist\": \"Artist Name\"}]. No markdown code blocks, no other text.";
-      
-      const response = await genAI.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: { systemInstruction }
+      const apiKey = process.env.NVIDIA_API_KEY || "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";
+      const systemInstruction = `You are a music expert. The user provided this mood, vibe, or description: "${prompt}". Generate exactly 10 distinct track suggestions that fit perfectly. Output MUST be ONLY valid JSON matching this schema: [{"name": "Song Name", "artist": "Artist Name"}]. No markdown code blocks, no other text. Only raw JSON.`;
+
+      const invoke_url = "https://integrate.api.nvidia.com/v1/chat/completions";
+      const payload = {
+        model: "meta/llama-4-maverick-17b-128e-instruct",
+        messages: [{ role: "user", content: systemInstruction }],
+        max_tokens: 512,
+        temperature: 0.7,
+        top_p: 1.0,
+        stream: false
+      };
+
+      const response = await fetch(invoke_url, {
+        method: 'POST',
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
       });
       
-      let aiText = response.text || "";
-      aiText = aiText.replace(/```json/gi, '').replace(/```/g, '').trim();
+      if (!response.ok) {
+        throw new Error(`NVIDIA API Error: ${response.status} ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      let aiText = data.choices?.[0]?.message?.content || '[]';
+      
+      if (aiText.includes('```json')) {
+        aiText = aiText.split('```json')[1].split('```')[0].trim();
+      } else if (aiText.includes('```')) {
+        aiText = aiText.split('```')[1].split('```')[0].trim();
+      }
+      
       const suggestions = JSON.parse(aiText);
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();

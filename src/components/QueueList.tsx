@@ -36,7 +36,7 @@ interface QueueListProps {
   onCreatePlaylistWithTrack?: (track: YTSong) => void;
 }
 
-interface SortableItemProps {
+interface SortableItemProps { key?: React.Key;
   id: string;
   track: YTSong;
   idx: number;

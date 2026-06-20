@@ -157,6 +157,11 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
         aiText = aiText.split('```json')[1].split('```')[0].trim();
       } else if (aiText.includes('```')) {
         aiText = aiText.split('```')[1].split('```')[0].trim();
+      } else {
+        const match = aiText.match(/\[.*\]/s) || aiText.match(/\{.*\}/s);
+        if (match) {
+            aiText = match[0];
+        }
       }
       
       const suggestions = JSON.parse(aiText);
@@ -273,6 +278,11 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
         aiText = aiText.split('```json')[1].split('```')[0].trim();
       } else if (aiText.includes('```')) {
         aiText = aiText.split('```')[1].split('```')[0].trim();
+      } else {
+        const match = aiText.match(/\[.*\]/s) || aiText.match(/\{.*\}/s);
+        if (match) {
+            aiText = match[0];
+        }
       }
       
       const suggestions = JSON.parse(aiText);
@@ -347,7 +357,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     }
   });
 
-  // Download Audio Endpoint
+  // Robust Audio Download via Piped API & fallback to ytdl-core
   app.get("/api/download", async (req, res) => {
     try {
       const videoId = req.query.videoId as string;
@@ -357,13 +367,30 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
         return;
       }
 
-      const ytdl = await import("@distube/ytdl-core");
-      const url = `https://www.youtube.com/watch?v=${videoId}`;
-      
       res.header("Content-Disposition", `attachment; filename="${encodeURIComponent(title)}.mp3"`);
       res.header("Content-Type", "audio/mpeg");
-      
-      ytdl.default(url, { filter: "audioonly", quality: "highestaudio" }).pipe(res);
+
+      try {
+         const pipedRes = await fetch(`https://pipedapi.kavin.rocks/streams/${videoId}`);
+         if (pipedRes.ok) {
+             const pipedData = await pipedRes.json();
+             if (pipedData && pipedData.audioStreams && pipedData.audioStreams.length > 0) {
+                 const bestAudio = pipedData.audioStreams.sort((a, b) => b.bitrate - a.bitrate)[0];
+                 const audioRes = await fetch(bestAudio.url);
+                 if (audioRes.ok) {
+                     res.send(Buffer.from(await audioRes.arrayBuffer()));
+                     return;
+                 }
+             }
+         }
+      } catch(e) {
+         console.warn("Piped fallback failed", e);
+      }
+
+      // Fallback to ytdl-core if Piped API fails
+      const ytUrl = `https://www.youtube.com/watch?v=${videoId}`;
+      const ytdl = await import("@distube/ytdl-core");
+      ytdl.default(ytUrl, { filter: "audioonly", quality: "highestaudio" }).pipe(res);
     } catch (error) {
       console.error("Download error:", error);
       res.status(500).json({ error: "Failed to download audio" });

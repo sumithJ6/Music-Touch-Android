@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music, Sliders, Heart } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music, Sliders, Heart, MoreVertical, Download } from 'lucide-react';
 import ReactPlayer from 'react-player';
 import { YTSong } from '../types';
 import { getArtistName, cleanSongTitle } from '../utils';
@@ -27,6 +27,7 @@ interface PlayerProps {
  onToggleLike?: (track: YTSong) => void;
  isLiked?: boolean;
   onDurationUpdate?: (duration: number) => void;
+  onDownloadOffline?: (track: YTSong) => void;
 }
 
 export function Player({ 
@@ -45,13 +46,16 @@ export function Player({
  sleepSecondsLeft,
  onToggleLike,
  isLiked,
-  onDurationUpdate
+  onDurationUpdate,
+  onDownloadOffline
 }: PlayerProps) {
  const [duration, setDuration] = useState(0);
  const [played, setPlayed] = useState(0);
  const [isMuted, setIsMuted] = useState(false);
  const [isBuffering, setIsBuffering] = useState(false);
  const [seeking, setSeeking] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [showDownloadToast, setShowDownloadToast] = useState(false);
  const [playbackRate, setPlaybackRate] = useState(1);
  const [loop, setLoop] = useState(false);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -555,7 +559,7 @@ export function Player({
  {onToggleLike && (
  <button
  onClick={(e) => { e.stopPropagation(); onToggleLike(currentTrack); }}
- className="ml-2 hover:bg-[var(--surface-elevated)] w-10 h-10 flex items-center justify-center rounded-full transition-colors flex-shrink-0 focus-ring"
+ className="ml-2 hover:bg-[var(--surface-elevated)] w-10 h-10 hidden md:flex items-center justify-center rounded-full transition-colors flex-shrink-0 focus-ring"
  title={isLiked ?"Remove from Liked Songs" :"Save to Liked Songs"}
  >
  <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-white'}`} />
@@ -565,7 +569,7 @@ export function Player({
  </div>
 
  {/* Center column: Primary Playback buttons */}
- <div className="flex items-center justify-center gap-3 md:gap-4 shrink-0 w-full md:w-auto py-1 md:py-0 border-t border-zinc-900/40 md:border-t-0 pt-2.5 md:pt-0">
+ <div className="flex items-center justify-center gap-1 sm:gap-3 md:gap-4 shrink-0 py-1 md:py-0 pt-2.5 md:pt-0">
  {/* Precision Playback Rate Slider deck */}
  <div className="items-center gap-2 bg-[var(--surface-elevated)] border border-[var(--border-subtle)] py-1.5 px-3 rounded-xl hidden lg:flex">
  <span className="text-[10px] font-mono text-[var(--text-muted)] uppercase tracking-widest">Rate</span>
@@ -625,7 +629,7 @@ export function Player({
 
  {/* Right column: Action shortcuts / volumes */}
  <div 
- className="flex items-center justify-center md:justify-end shrink-0 w-full md:w-[25%] lg:min-w-[20%] gap-1"
+ className="flex items-center justify-end shrink-0 md:w-[25%] lg:min-w-[20%] gap-1"
  onWheel={(e) => {
  // Scroll to Adjust Volume
  const delta = e.deltaY < 0 ? 0.05 : -0.05;
@@ -650,6 +654,43 @@ export function Player({
  <ListMusic className="w-5 h-5" />
  </button>
  )}
+
+ <div className="relative flex items-center shrink-0">
+ <button 
+ onClick={() => setShowMobileMenu(!showMobileMenu)}
+ className="w-10 h-10 flex md:hidden items-center justify-center text-zinc-400 hover:text-white transition rounded-xl focus-ring"
+ >
+ <MoreVertical className="w-5 h-5" />
+ </button>
+ 
+ {showMobileMenu && (
+ <div className="absolute bottom-full right-0 mb-2 w-48 bg-zinc-950/98 backdrop-blur-xl border border-zinc-800 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[999] rounded-xl py-2 flex flex-col md:hidden animate-in fade-in slide-in-from-bottom-2 duration-100">
+ {onToggleLike && (
+ <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { onToggleLike(currentTrack); setShowMobileMenu(false); }}>
+ <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : ''}`} />
+ <span>{isLiked ? 'Unlike Track' : 'Like Track'}</span>
+ </button>
+ )}
+ <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { setLoop(!loop); setShowMobileMenu(false); }}>
+ <Repeat className={`w-4 h-4 ${loop ? 'text-[var(--accent)]' : ''}`} />
+ <span>{loop ? 'Repeat: On' : 'Repeat: Off'}</span>
+ </button>
+ <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { setShowPremiumDesk(!showPremiumDesk); setShowMobileMenu(false); }}>
+ <Sliders className="w-4 h-4" />
+ <span>Premium Desk</span>
+ </button>
+ <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { 
+ setShowMobileMenu(false);
+ if (currentTrack && onDownloadOffline) {
+ onDownloadOffline(currentTrack);
+ }
+ }}>
+ <Download className="w-4 h-4" />
+ <span>Download Track</span>
+ </button>
+ </div>
+ )}
+ </div>
 
  {/* Collapsible Lyrics & Sound Profiler Preset Slider */}
  <button 

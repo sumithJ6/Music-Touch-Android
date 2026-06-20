@@ -663,16 +663,12 @@ export default function App() {
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[oklch(0.6_0.15_40)]/3 blur-[140px] rounded-full pointer-events-none" />
 
         <div className="flex flex-col items-center space-y-7 z-10 animate-in fade-in duration-1000">
-          <AppLogo size="xl" animate={true} />
-          <div className="text-center space-y-2">
-            <h1 className="text-3xl font-black text-white tracking-tight leading-tight font-display">Music Touch</h1>
-            <p className="text-zinc-500 text-[10px] tracking-widest font-mono uppercase">Initializing High-Fidelity Audio Engine</p>
+          <div className="text-center mt-8">
+            <h1 className="text-5xl font-black text-white tracking-tighter leading-tight font-display mb-1">Music Touch</h1>
+            <p className="text-zinc-500 text-[10px] tracking-widest font-mono uppercase">Starting...</p>
           </div>
           
-          {/* Pristine high-end progress loader bar following standard terracotta gradients */}
-          <div className="w-56 h-[3px] bg-zinc-900 rounded-full overflow-hidden relative border border-zinc-900/40">
-            <div className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-[#ca5a42] via-[#f43f5e] to-[#ea580c] rounded-full animate-[premium-loading_2s_infinite_cubic-bezier(0.4,0,0.2,1)]" />
-          </div>
+          
         </div>
 
         <style>{`

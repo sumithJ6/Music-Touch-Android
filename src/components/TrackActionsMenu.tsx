@@ -71,22 +71,22 @@ export function TrackActionsMenu({
  };
 
  return (
- <div className="relative shrink-0" ref={menuRef}>
+ <div className={`relative shrink-0 ${isOpen ? 'z-[999]' : 'z-10'}`} ref={menuRef}>
  <button
  onClick={toggleMenu}
- className="opacity-90 sm:opacity-60 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition-all cursor-pointer"
+ className="opacity-90 sm:opacity-60 sm:group-hover:opacity-100 p-2 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-full transition-all cursor-pointer"
  title="More actions"
  >
  <MoreVertical className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
  </button>
 
  {isOpen && (
- <div className="absolute right-0 mt-2 w-56 rounded-xl bg-zinc-900 border border-zinc-800 shadow-2xl z-50 py-1.5 text-left animate-in fade-in slide-in-from-top-2 duration-100">
+ <div className="absolute right-0 mt-2 w-56 rounded-xl bg-zinc-950 !bg-opacity-100 border border-zinc-800 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[999] py-1.5 text-left animate-in fade-in slide-in-from-top-2 duration-100">
  
  {onPlay && (
  <button
  onClick={(e) => handleAction(e, onPlay)}
- className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+ className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
  >
  <Play className="w-4 h-4 text-zinc-400 mr-3" />
  <span>Play Now</span>
@@ -96,7 +96,7 @@ export function TrackActionsMenu({
  {onAddToQueue && (
  <button
  onClick={(e) => handleAction(e, onAddToQueue)}
- className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+ className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
  >
  <Plus className="w-4 h-4 text-zinc-400 mr-3" />
  <span>Add to Queue</span>
@@ -106,7 +106,7 @@ export function TrackActionsMenu({
  {onStartRadio && (
  <button
  onClick={(e) => handleAction(e, onStartRadio)}
- className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+ className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
  >
  <Repeat className="w-4 h-4 text-blue-500 mr-3" />
  <span>Start Song Radio</span>
@@ -116,7 +116,7 @@ export function TrackActionsMenu({
  {onMoreLikeThis && (
  <button
  onClick={(e) => handleAction(e, onMoreLikeThis)}
- className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+ className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
  >
  <Sparkles className="w-4 h-4 text-purple-400 mr-3" />
  <span>More like this</span>
@@ -128,7 +128,7 @@ export function TrackActionsMenu({
  onClick={(e) => handleAction(e, onDownload)}
  className={`w-full flex items-center px-4 py-2.5 text-sm transition-colors cursor-pointer ${
  isDownloaded ? 'text-blue-400 font-semibold' : 'text-zinc-200'
- } hover:bg-zinc-800`}
+ } hover:bg-zinc-800/80`}
  >
  <Download className={`w-4 h-4 mr-3 ${isDownloaded ? 'text-blue-500' : 'text-zinc-400'}`} />
  <span>{isDownloaded ? 'Cached Offline' : 'Download Offline'}</span>
@@ -143,7 +143,7 @@ export function TrackActionsMenu({
  navigator.clipboard.writeText(`https://music.youtube.com/watch?v=${track.videoId}`);
  setIsOpen(false);
  }}
- className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+ className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
  >
  <svg className="w-4 h-4 text-zinc-400 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
  <circle cx="18" cy="5" r="3"></circle>
@@ -165,7 +165,7 @@ export function TrackActionsMenu({
  e.preventDefault();
  setShowPlaylistSubmenu(!showPlaylistSubmenu);
  }}
- className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+ className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
  >
  <span className="flex items-center">
  <FolderPlus className="w-4 h-4 text-zinc-400 mr-3" />
@@ -191,7 +191,7 @@ export function TrackActionsMenu({
  setIsOpen(false);
  setShowPlaylistSubmenu(false);
  }}
- className="w-full flex items-center px-6 py-2 text-xs text-zinc-300 hover:bg-zinc-800 transition-colors text-left cursor-pointer font-medium"
+ className="w-full flex items-center px-6 py-2 text-xs text-zinc-300 hover:bg-zinc-800/80 transition-colors text-left cursor-pointer font-medium"
  >
  <FolderHeart className="w-3.5 h-3.5 text-blue-500 mr-2 shrink-0" />
  <span className="">{playlist.name}</span>
@@ -209,7 +209,7 @@ export function TrackActionsMenu({
  setIsOpen(false);
  setShowPlaylistSubmenu(false);
  }}
- className="w-full flex items-center px-6 py-2 text-xs text-blue-400 hover:bg-zinc-800 transition-colors font-semibold cursor-pointer"
+ className="w-full flex items-center px-6 py-2 text-xs text-blue-400 hover:bg-zinc-800/80 transition-colors font-semibold cursor-pointer"
  >
  <PlusCircle className="w-3.5 h-3.5 mr-2 shrink-0" />
  <span>New Playlist...</span>
@@ -226,7 +226,7 @@ export function TrackActionsMenu({
  onRemoveFromPlaylist(track, ''); // active ID will be parsed parent-side
  setIsOpen(false);
  }}
- className="w-full flex items-center px-4 py-2.5 text-sm text-red-400 hover:bg-zinc-800 transition-colors cursor-pointer"
+ className="w-full flex items-center px-4 py-2.5 text-sm text-red-400 hover:bg-zinc-800/80 transition-colors cursor-pointer"
  >
  <Trash2 className="w-4 h-4 text-red-500 mr-3" />
  <span>Remove from Playlist</span>
@@ -236,7 +236,7 @@ export function TrackActionsMenu({
  {onRemove && (
  <button
  onClick={(e) => handleAction(e, onRemove)}
- className="w-full flex items-center px-4 py-2.5 text-sm text-red-400 hover:bg-zinc-800 transition-colors cursor-pointer border-t border-zinc-800/80 mt-1"
+ className="w-full flex items-center px-4 py-2.5 text-sm text-red-400 hover:bg-zinc-800/80 transition-colors cursor-pointer border-t border-zinc-800/80 mt-1"
  >
  <Trash2 className="w-4 h-4 text-red-500 mr-3" />
  <span>{isQueueRow ? 'Remove from Queue' : 'Remove History'}</span>

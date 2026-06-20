@@ -229,7 +229,14 @@ export function PlaylistsView({
  className="flex items-center gap-2 bg-[var(--accent)] hover:bg-[var(--accent)] hover:-translate-y-px text-white font-bold text-xs tracking-wide rounded-xl py-2.5 px-4 cursor-pointer shadow-sm-tone active:-translate-y-0 transition"
  >
  <Plus className="w-4 h-4" />
- <span>Create Local Playlist</span>
+ <span className="hidden sm:inline">Create Local Playlist</span><span className="sm:hidden">Create</span>
+ </button>
+ <button
+ onClick={() => setShowAIModal(true)}
+ className="flex items-center gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:opacity-90 text-white font-bold text-xs tracking-wide rounded-xl py-2.5 px-4 cursor-pointer shadow-sm-tone transition"
+>
+ <Sparkles className="w-4 h-4" />
+ <span className="hidden sm:inline">AI Playlist</span><span className="sm:hidden">AI</span>
  </button>
  </div>
 
@@ -275,6 +282,47 @@ export function PlaylistsView({
  >
  Create
  </button>
+ </div>
+ </form>
+ </div>
+ )}
+
+ {/* AI Playlist Modal Popover */}
+ {showAIModal && (
+ <div className="fixed inset-x-0 top-0 bottom-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-6" style={{ animation: 'fadeUp 0.15s ease-out backwards' }}>
+ <form
+ onSubmit={handleCreateAIPlaylist}
+ className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-6 max-w-sm w-full shadow-lg-tone space-y-4 transform scale-100 opacity-100" style={{ animation: 'modalSpring 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}
+ >
+ <h3 className="text-lg font-black text-white flex items-center gap-2">
+ <Sparkles className="w-5 h-5 text-purple-400" />
+ AI Generated Playlist
+ </h3>
+ <p className="text-xs text-zinc-400">Describe the mood, vibe, or genre and Gemini AI will curate 10 tracks.</p>
+ <div className="space-y-4 mt-2">
+ <textarea
+ required
+ value={aiPrompt}
+ onChange={(e) => setAiPrompt(e.target.value)}
+ placeholder="e.g. Late night driving vibes, mostly dark synthwave..."
+ className="w-full bg-[var(--surface)] text-[var(--text-primary)] px-4 py-3 rounded-xl border border-[var(--border-subtle)] focus-ring outline-none transition text-sm min-h-[100px] resize-none"
+ />
+ <div className="flex gap-3 pt-2">
+ <button
+ type="button"
+ onClick={() => setShowAIModal(false)}
+ className="flex-1 bg-[var(--surface-elevated)] hover:bg-[var(--surface-highlight)] text-[var(--text-primary)] font-bold text-xs py-3 rounded-xl transition cursor-pointer"
+ >
+ Cancel
+ </button>
+ <button
+ type="submit"
+ disabled={isGeneratingAI}
+ className="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold text-xs py-3 rounded-xl hover:opacity-90 transition disabled:opacity-50 flex justify-center items-center cursor-pointer shadow-md-tone"
+ >
+ {isGeneratingAI ? <Loader2 className="w-4 h-4 animate-spin" /> : "Generate"}
+ </button>
+ </div>
  </div>
  </form>
  </div>

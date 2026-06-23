@@ -399,8 +399,8 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     try {
       const videoId = req.query.videoId as string;
       const title = req.query.title as string || 'audio';
-      if (!videoId) {
-        res.status(400).json({ error: "Missing videoId parameter" });
+      if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+        res.status(400).json({ error: "Invalid videoId format" });
         return;
       }
 
@@ -506,7 +506,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
   app.get("/api/ytlyrics", async (req, res) => {
     try {
       const videoId = req.query.videoId as string;
-      if (!videoId) return res.status(400).json({ error: 'videoId required' });
+      if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return res.status(400).json({ error: 'Invalid videoId format' });
 
       // Usually ytmusic.getLyrics(videoId) needs the browseId of the lyrics.
       // But ytmusic api might have a direct method.

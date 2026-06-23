@@ -1,3 +1,5 @@
+import type { SearchResult as YtApiSearchResult } from 'ytmusic-api';
+
 export interface YTThumbnail {
  url: string;
  width: number;
@@ -38,6 +40,6 @@ export interface ActivityLogItem {
  timestamp: number;
 }
 
-export type YTSearchResult = any;
+export type YTSearchResult = YtApiSearchResult;
+export type SearchResult = YtApiSearchResult;
 export type PlayActivityInfo = any;
-

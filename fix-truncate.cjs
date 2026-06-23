@@ -1,34 +1,10 @@
 const fs = require('fs');
-const path = require('path');
+let content = fs.readFileSync('src/components/TrackList.tsx', 'utf-8');
 
-function walk(dir) {
-  let results = [];
-  const list = fs.readdirSync(dir);
-  list.forEach(file => {
-    file = path.join(dir, file);
-    const stat = fs.statSync(file);
-    if (stat && stat.isDirectory()) { 
-      results = results.concat(walk(file));
-    } else { 
-      if (file.endsWith('.tsx') || file.endsWith('.ts')) {
-        results.push(file);
-      }
-    }
-  });
-  return results;
-}
+// Ensure text truncation inside TrackList
+content = content.replace(/className="text-sm font-bold text-\[var\(--text-primary\)\] mb-0\.5"/g, 'className="text-sm font-bold text-[var(--text-primary)] mb-0.5 truncate"');
+content = content.replace(/className="text-xs text-\[var\(--text-secondary\)\]"/g, 'className="text-xs text-[var(--text-secondary)] truncate"');
+// Make flex container min-w-0 for truncating
+content = content.replace(/<div className="flex-1">/g, '<div className="flex-1 min-w-0">');
 
-const files = walk(path.join(__dirname, 'src'));
-
-files.forEach(file => {
-  let content = fs.readFileSync(file, 'utf8');
-  let initial = content;
-
-  // Replace line-clamp-2 leading-tight with truncate
-  content = content.replace(/line-clamp-2 leading-tight/g, 'truncate');
-  
-  if (content !== initial) {
-    fs.writeFileSync(file, content);
-    console.log('Fixed', file);
-  }
-});
+fs.writeFileSync('src/components/TrackList.tsx', content, 'utf-8');

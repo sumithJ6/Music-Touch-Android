@@ -189,7 +189,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     }
   });
 
-  // Generate related songs using Gemini API
+  // Generate related songs using NVIDIA AI API
   app.post("/api/ytmusic/related-songs", express.json(), async (req, res) => {
     try {
       const { currentSong } = req.body;
@@ -233,7 +233,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       
       res.json({ songs: mappedSongs });
     } catch (error) {
-      console.error("Gemini related songs error:", error);
+      console.error("NVIDIA related songs error:", error);
       res.status(500).json({ error: "Failed to generate related songs" });
     }
   });

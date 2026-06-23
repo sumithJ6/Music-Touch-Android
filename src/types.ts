@@ -41,3 +41,10 @@ export interface ActivityLogItem {
 export type YTSearchResult = any;
 export type PlayActivityInfo = any;
 
+
+export interface YTArtistExtended extends YTArtist {
+    id?: string;
+    subscribers?: string;
+    thumbnails?: YTThumbnail[];
+    topSongs?: YTSong[];
+}

@@ -1,14 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { Play, ArrowLeft, Loader2, Music, Check, Plus } from 'lucide-react';
 import { TrackList } from './TrackList';
-import { YTSearchResult } from '../types';
+import { YTSearchResult, YTSong, YTPlaylist, YTArtistExtended } from '../types';
 
-export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: any) {
- const [artist, setArtist] = useState<any>(null);
+export interface ArtistViewProps {
+  id: string;
+  onBack: () => void;
+  onPlay: (track: YTSong, index?: number, tracksContext?: YTSong[]) => void;
+  onAddToQueue: (track: YTSong) => void;
+  onStartRadio?: (track: YTSong) => void;
+  onMoreLikeThis?: (track: YTSong) => void;
+  onDownload?: (track: YTSong) => void;
+  downloadedIds: string[];
+  playlists: YTPlaylist[];
+  onAddToPlaylist: (track: YTSong, playlistId: string) => void;
+  onCreatePlaylistWithTrack: (track: YTSong) => void;
+}
+
+export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: ArtistViewProps) {
+ const [artist, setArtist] = useState<YTArtistExtended | null>(null);
  const [loading, setLoading] = useState(true);
  const [isFollowed, setIsFollowed] = useState(() => {
  const followed = localStorage.getItem('followedArtists');
- return followed ? JSON.parse(followed).some((a: any) => a.id === id) : false;
+ return followed ? JSON.parse(followed).some((a: { id: string }) => a.id === id) : false;
  });
 
  useEffect(() => {
@@ -24,7 +38,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
  const followedList = JSON.parse(localStorage.getItem('followedArtists') || '[]');
  let newFollowed;
  if (isFollowed) {
- newFollowed = followedList.filter((a: any) => a.id !== id);
+ newFollowed = followedList.filter((a: { id: string }) => a.id !== id);
  } else {
  newFollowed = [...followedList, { id, name: artist.name, thumbnails: artist.thumbnails }];
  }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music, Sliders, Heart, MoreVertical, Download } from 'lucide-react';
 import ReactPlayer from 'react-player';
-import { YTSong } from '../types';
+import { YTSong, VisualizerThemeType } from '../types';
 import { getArtistName, cleanSongTitle } from '../utils';
 
 const PLAYER_CONFIG = {
@@ -100,8 +100,8 @@ export function Player({
  const [eqTreble, setEqTreble] = useState(50);
 
  // Sound Visualizer Theme Customizer
- const [visualizerTheme, setVisualizerTheme] = useState<'Classic' | 'Cyber' | 'Sunset' | 'Emerald' | 'Ocean'>(() => {
- return (localStorage.getItem('visualizerTheme') as any) || 'Classic';
+ const [visualizerTheme, setVisualizerTheme] = useState<VisualizerThemeType>(() => {
+ return (localStorage.getItem('visualizerTheme') as VisualizerThemeType) || 'Classic';
  });
 
  useEffect(() => {
@@ -908,7 +908,7 @@ export function Player({
  <span>Equalizer & Visual Settings</span>
  <select 
  value={visualizerTheme} 
- onChange={(e: any) => setVisualizerTheme(e.target.value)}
+ onChange={(e) => setVisualizerTheme(e.target.value as VisualizerThemeType)}
  className="bg-zinc-900 border border-zinc-800 rounded text-[8px] text-zinc-300 font-bold p-0.5 outline-none cursor-pointer"
  >
  <option value="Classic">Classic Wave</option>

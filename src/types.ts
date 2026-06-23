@@ -41,3 +41,5 @@ export interface ActivityLogItem {
 export type YTSearchResult = any;
 export type PlayActivityInfo = any;
 
+
+export type VisualizerThemeType = 'Classic' | 'Cyber' | 'Sunset' | 'Emerald' | 'Ocean';

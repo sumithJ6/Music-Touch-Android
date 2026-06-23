@@ -16,6 +16,16 @@ import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListM
 
 const CURRENT_CLIENT_VERSION = 2;
 
+
+export const getInitialQueue = (): YTSong[] => {
+  try {
+    const saved = localStorage.getItem('musicQueue');
+    return saved ? JSON.parse(saved) : [];
+  } catch {
+    return [];
+  }
+};
+
 export default function App() {
   const [appInitLoading, setAppInitLoading] = useState(true);
   useEffect(() => {
@@ -34,12 +44,7 @@ export default function App() {
  const saved = localStorage.getItem('aiEnabled');
  return saved !== null ? saved === 'true' : true;
  });
- const [queue, setQueue] = useState<YTSong[]>(() => {
- try {
- const saved = localStorage.getItem('musicQueue');
- return saved ? JSON.parse(saved) : [];
- } catch { return []; }
- });
+ const [queue, setQueue] = useState<YTSong[]>(getInitialQueue);
  const [currentTrackIndex, setCurrentTrackIndex] = useState<number | null>(() => {
  const saved = localStorage.getItem('currentTrackIndex');
  return saved !== null ? Number(saved) : null;

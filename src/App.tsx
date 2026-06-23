@@ -55,11 +55,11 @@ export default function App() {
  } catch { return {}; }
  });
  const [history, setHistory] = useState<YTSong[]>(() => {
- try {
- const saved = localStorage.getItem('musicHistory');
- return saved ? JSON.parse(saved) : [];
- } catch { return []; }
- });
+    try {
+      const saved = localStorage.getItem('musicHistory');
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
  
  const [activityLog, setActivityLog] = useState<ActivityLogItem[]>(() => {
  try {

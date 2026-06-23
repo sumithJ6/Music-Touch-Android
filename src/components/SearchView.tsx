@@ -113,13 +113,13 @@ export function SearchView({
  // Append only items not already in results
  setResults(prev => {
  const existingIds = new Set(prev.map(p => p.videoId).filter(Boolean));
- const newItems = data.songs.filter((d: any) => !existingIds.has(d.videoId));
+ const newItems = data.songs.filter((d: YTSong) => !existingIds.has(d.videoId));
  return [...prev, ...newItems];
  });
  } else if (Array.isArray(data)) {
  setResults(prev => {
  const existingIds = new Set(prev.map(p => p.videoId).filter(Boolean));
- const newItems = data.filter((d: any) => !existingIds.has(d.videoId));
+ const newItems = data.filter((d: YTSong) => !existingIds.has(d.videoId));
  return [...prev, ...newItems];
  });
  }

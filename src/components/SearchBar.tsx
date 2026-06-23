@@ -128,7 +128,7 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
  return (
  <>
  {/* 1. Header Bar containing the search triggers, settings, and micro-logo */}
- <div className="sticky top-0 z-40 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-900 px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2.5 sm:gap-4">
+ <div className="sticky top-0 z-40 bg-[var(--surface-base)]/80 backdrop-blur-md border-b border-zinc-900 px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2.5 sm:gap-4">
 
  {/* Unified Search trigger mock bar - clicked to open the hovering search modal panel */}
  <div 
@@ -203,7 +203,7 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
  handleSearchSubmit(query, tab.id);
  }
  }}
- className={`px-4 py-2 text-sm font-bold rounded-xl transition shadow-sm snap-center shrink-0 ${localTab === tab.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] border border-[var(--border-subtle)] focus-ring'}`}
+ className={`px-4 py-2 text-sm font-bold rounded-xl transition shadow-sm snap-center shrink-0 ${localTab === tab.id ? 'bg-[var(--accent)] text-[var(--text-primary)]' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] border border-[var(--border-subtle)] focus-ring'}`}
  >
  {tab.label}
  </button>

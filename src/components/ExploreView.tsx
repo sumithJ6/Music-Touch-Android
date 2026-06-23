@@ -79,17 +79,17 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  return (
  <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
  <div className="flex items-center gap-3 mb-8 px-2 md:px-0 mt-8 md:mt-0">
- <div className="w-10 h-10 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] flex items-center justify-center shadow-sm-tone">
+ <div className="w-10 h-10 rounded-md shadow-sm border border-[var(--border-subtle)] bg-[var(--surface-raised)] border border-[var(--border-subtle)] flex items-center justify-center shadow-sm-tone">
  <Compass className="w-5 h-5 text-[var(--accent)]" />
  </div>
  <div>
- <h2 className="text-2xl font-black tracking-tight text-white m-0 leading-none">Discover</h2>
+ <h2 className="text-2xl font-black tracking-tight text-[var(--text-primary)] m-0 leading-none">Discover</h2>
  </div>
  </div>
 
  {history && history.length > 0 && (
  <div className="mb-10 px-2 md:px-0">
- <h3 className="text-lg font-bold text-white mb-4">Jump Back In</h3>
+ <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4">Jump Back In</h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
  {history.slice(0, 5).map((track, i) => (
  <div 
@@ -97,7 +97,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  className="cursor-pointer group"
  onClick={() => onPlayTrack(track)}
  >
- <div className="relative aspect-square mb-3 overflow-hidden rounded-xl bg-[var(--surface-raised)] border border-transparent group-hover:border-[var(--accent)] transition shadow-sm-tone">
+ <div className="relative aspect-square mb-3 overflow-hidden rounded-md shadow-sm border border-[var(--border-subtle)] bg-[var(--surface-raised)] border border-transparent group-hover:border-[var(--accent)] transition shadow-sm-tone">
  <img 
  src={track.thumbnails?.[1]?.url || track.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} 
  className="w-full h-full object-cover group-hover:scale-105 transition"
@@ -109,8 +109,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  </div>
  </div>
- <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight">{getArtistName(track.artist)}</p>
+ <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight">{track.name}</h4>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight">{getArtistName(track.artist)}</p>
  </div>
  ))}
  </div>
@@ -126,7 +126,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
  {[...Array(5)].map((_, i) => (
  <div key={`ai-skel-${i}`}>
- <div className="relative aspect-square mb-3 rounded-xl skeleton border border-[var(--border-subtle)]"></div>
+ <div className="relative aspect-square mb-3 rounded-md shadow-sm border border-[var(--border-subtle)] skeleton border border-[var(--border-subtle)]"></div>
  <div className="h-3 skeleton rounded w-2/3 mb-1"></div>
  <div className="h-2 skeleton rounded w-1/2"></div>
  </div>
@@ -137,7 +137,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
 
  {activityLog.length >= 3 && !isAiLoading && aiRecommendations.length > 0 && (
  <div className="mb-10 px-2 md:px-0 animate-in fade-in slide-in-from-bottom duration-500">
- <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+ <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
  <BrainCircuit className="w-5 h-5 text-[var(--accent)]" />
  Recommended For You
  </h3>
@@ -148,7 +148,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  className="cursor-pointer group"
  onClick={() => onPlayTrack(track)}
  >
- <div className="relative aspect-square mb-3 overflow-hidden rounded-xl bg-[var(--surface-raised)] border border-transparent shadow-sm-tone transition group-hover:border-[var(--accent)]">
+ <div className="relative aspect-square mb-3 overflow-hidden rounded-md shadow-sm border border-[var(--border-subtle)] bg-[var(--surface-raised)] border border-transparent shadow-sm-tone transition group-hover:border-[var(--accent)]">
  <img 
  src={track.thumbnails?.[1]?.url || track.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} 
  className="w-full h-full object-cover group-hover:scale-105 transition"
@@ -160,8 +160,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  </div>
  </div>
- <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight">{getArtistName(track.artist)}</p>
+ <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight">{track.name}</h4>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight">{getArtistName(track.artist)}</p>
  </div>
  ))}
  </div>
@@ -169,14 +169,14 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  )}
 
  <div className="mb-4 mt-2 px-2 md:px-0">
- <h3 className="text-lg font-bold text-white">Trending Picks</h3>
+ <h3 className="text-lg font-bold text-[var(--text-primary)]">Trending Picks</h3>
  </div>
  
  {isLoading ? (
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 px-2 md:px-0">
  {[...Array(10)].map((_, i) => (
  <div key={i}>
- <div className="relative aspect-square mb-3 rounded-xl skeleton shadow-sm-tone"></div>
+ <div className="relative aspect-square mb-3 rounded-md shadow-sm border border-[var(--border-subtle)] skeleton shadow-sm-tone"></div>
  <div className="h-3 skeleton rounded w-2/3 mb-1"></div>
  <div className="h-2 skeleton rounded w-1/2"></div>
  </div>
@@ -190,7 +190,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  className="group bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-3 md:p-4 transition cursor-pointer relative"
  onClick={() => onPlayTrack(track)}
  >
- <div className="aspect-square w-full rounded-xl overflow-hidden relative mb-4 shadow-sm-tone bg-zinc-900 border border-[var(--border-subtle)]">
+ <div className="aspect-square w-full rounded-md shadow-sm border border-[var(--border-subtle)] overflow-hidden relative mb-4 shadow-sm-tone bg-zinc-900 border border-[var(--border-subtle)]">
  <img 
  src={track.thumbnails?.[1]?.url || track.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'} 
  alt={track.name}
@@ -203,8 +203,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  </div>
  
- <h3 className="text-sm font-bold text-white leading-tight mb-1 pr-8">{track.name}</h3>
- <p className="text-xs text-zinc-400 leading-tight pr-8">
+ <h3 className="text-sm font-bold text-[var(--text-primary)] leading-tight mb-1 pr-8">{track.name}</h3>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight pr-8">
  {getArtistName(track.artist)}
  </p>
 
@@ -223,9 +223,9 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  ) : (
  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl shadow-sm-tone">
- <TrendingUp className="w-12 h-12 text-zinc-500 mb-4" />
+ <TrendingUp className="w-12 h-12 text-[var(--text-muted)] mb-4" />
  <h3 className="text-zinc-300 font-bold mb-2">No recommendations available</h3>
- <p className="text-zinc-500 text-sm max-w-sm">Search for some music first or enable continuous play.</p>
+ <p className="text-[var(--text-muted)] text-sm max-w-sm">Search for some music first or enable continuous play.</p>
  </div>
  )}
  </div>

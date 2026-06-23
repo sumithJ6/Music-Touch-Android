@@ -1,45 +1,20 @@
-import fs from 'fs';
-let content = fs.readFileSync('src/components/Player.tsx', 'utf8');
+import * as fs from 'fs';
 
-const regexDiv = /<div className="fixed bottom-2 md:bottom-4 left-1\/2 -translate-x-1\/2 w-\[98%\] sm:w-\[94%\] max-w-5xl bg-\[var\(--surface-raised\)\]\/95 backdrop-blur-2xl border border-\[var\(--border-subtle\)\] rounded-2xl shadow-lg-tone z-\[60\] flex flex-col p-2 sm:p-3 transition duration-300 hover:border-\[var\(--border-str\)\] hover:shadow-xl-tone">/;
+let content = fs.readFileSync('src/components/Player.tsx', 'utf-8');
 
-content = content.replace(regexDiv, `<div className="fixed bottom-2 md:bottom-4 left-1/2 -translate-x-1/2 w-[98%] sm:w-[94%] max-w-5xl bg-[var(--surface-raised)]/95 backdrop-blur-2xl border border-[var(--border-subtle)] rounded-2xl shadow-lg-tone z-[60] flex flex-col p-2 sm:p-3 transition duration-300 hover:border-[var(--border-str)] hover:shadow-xl-tone overflow-hidden">`);
+// Fix the volume slider color and track style
+content = content.replace(/accent-blue-500/g, 'accent-[var(--accent)]');
 
-const hookInjection = `  const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const [isLoadingCached, setIsLoadingCached] = useState(false);
+// Update standard full screen layout with an Apple Music blurred artwork background
+content = content.replace(
+  /className="flex-1 border-b md:border-b-0 md:border-r border-\[var\(--border-subtle\)\] bg-\[var\(--surface-raised\)\]\/50 flex flex-col items-center justify-center p-8 relative overflow-hidden"/g,
+  'className="flex-1 border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--surface-base)] flex flex-col items-center justify-center p-8 relative overflow-hidden"'
+);
 
-  useEffect(() => {
-    let isMounted = true;
-    let urlToRevoke: string | null = null;
-    
-    if (!currentTrack) return;
-    const loadCached = async () => {
-      try {
-        const { getCachedAudio } = await import('../lib/cache');
-        const blob = await getCachedAudio(currentTrack.videoId);
-        if (blob && isMounted) {
-          urlToRevoke = URL.createObjectURL(blob);
-          setBlobUrl(urlToRevoke);
-        } else if (isMounted) {
-          setBlobUrl(null);
-        }
-      } catch(e) { }
-    };
-    loadCached();
-    
-    return () => {
-      isMounted = false;
-      if (urlToRevoke) URL.revokeObjectURL(urlToRevoke);
-    }
-  }, [currentTrack?.videoId]);`;
+// Add Apple Music style blurred background to the full screen player container
+content = content.replace(
+  /<div className="absolute inset-0 bg-\[var\(--accent\)\]\/5 blur-\[100px\] -z-10"><\/div>/g,
+  '<div className="absolute inset-0 -z-10"><img src={currentThumbnail} className="w-full h-full object-cover opacity-30 dark:opacity-20 blur-[100px] scale-150 transform" alt="" /></div>'
+);
 
-content = content.replace(/  const \[visualizerTheme, setVisualizerTheme\] = useState/, hookInjection + '\n\n  const [visualizerTheme, setVisualizerTheme] = useState');
-
-content = content.replace(/url=\{\`https:\/\/www\.youtube\.com\/watch\?v=\$\{currentTrack\.videoId\}\`\}/, `url={blobUrl || \`https://www.youtube.com/watch?v=\${currentTrack.videoId}\`}`);
-
-content = content.replace(/config=\{PLAYER_CONFIG\}/, `config={blobUrl ? { file: { forceAudio: true } } : PLAYER_CONFIG}`);
-
-const regexCanvas = /className="absolute inset-x-0 bottom-0 w-full h-\[120%\] pointer-events-none opacity-80 -z-10 translate-y-1\/4 "/;
-content = content.replace(regexCanvas, `className="absolute inset-x-0 bottom-0 w-full h-[60%] pointer-events-none opacity-40 -z-10 blur-[4px]"`);
-
-fs.writeFileSync('src/components/Player.tsx', content);
+fs.writeFileSync('src/components/Player.tsx', content, 'utf-8');

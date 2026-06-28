@@ -74,7 +74,7 @@ export function SettingsView({
  }}
  className={`py-3 text-sm rounded-xl font-bold border transition text-center cursor-pointer ${
  (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
- ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-primary)] shadow-md-tone'
+ ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-md-tone'
  : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] focus-ring'
  }`}
  >

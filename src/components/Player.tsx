@@ -562,7 +562,7 @@ export function Player({
  className="ml-2 hover:bg-[var(--surface-elevated)] w-10 h-10 hidden md:flex items-center justify-center rounded-full transition-colors flex-shrink-0 focus-ring"
  title={isLiked ?"Remove from Liked Songs" :"Save to Liked Songs"}
  >
- <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`} />
+ <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-white'}`} />
  </button>
  )}
  </div>
@@ -583,7 +583,7 @@ export function Player({
  className="w-12 h-1 bg-[var(--border-str)] rounded-full appearance-none cursor-pointer focus-ring"
  title={`Playback Rate: ${playbackRate}x`}
  />
- <span className="text-[10px] font-bold text-[var(--text-primary)] font-mono shrink-0 w-6 text-center">{playbackRate}x</span>
+ <span className="text-[10px] font-bold text-white font-mono shrink-0 w-6 text-center">{playbackRate}x</span>
  </div>
 
  <button 
@@ -597,7 +597,7 @@ export function Player({
  
  <button 
  onClick={onPlayPause}
- className="w-12 h-12 flex items-center justify-center rounded-full bg-[var(--accent)] text-[var(--text-primary)] transition active:-translate-y-0 hover:-translate-y-1 hover:shadow-lg-tone cursor-pointer shadow-sm-tone focus-ring"
+ className="w-12 h-12 flex items-center justify-center rounded-full bg-[var(--accent)] text-white transition active:-translate-y-0 hover:-translate-y-1 hover:shadow-lg-tone cursor-pointer shadow-sm-tone focus-ring"
  title={isPlaying ?"Pause" :"Play"}
  >
  {isBuffering ? (
@@ -658,7 +658,7 @@ export function Player({
  <div className="relative flex items-center shrink-0">
  <button 
  onClick={() => setShowMobileMenu(!showMobileMenu)}
- className="w-10 h-10 flex md:hidden items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition rounded-xl focus-ring"
+ className="w-10 h-10 flex md:hidden items-center justify-center text-zinc-400 hover:text-white transition rounded-xl focus-ring"
  >
  <MoreVertical className="w-5 h-5" />
  </button>
@@ -666,20 +666,20 @@ export function Player({
  {showMobileMenu && (
  <div className="absolute bottom-full right-0 mb-2 w-48 bg-zinc-950/98 backdrop-blur-xl border border-zinc-800 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[999] rounded-xl py-2 flex flex-col md:hidden animate-in fade-in slide-in-from-bottom-2 duration-100">
  {onToggleLike && (
- <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-[var(--text-primary)] hover:bg-[var(--border-subtle)]/80 transition" onClick={() => { onToggleLike(currentTrack); setShowMobileMenu(false); }}>
+ <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { onToggleLike(currentTrack); setShowMobileMenu(false); }}>
  <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : ''}`} />
  <span>{isLiked ? 'Unlike Track' : 'Like Track'}</span>
  </button>
  )}
- <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-[var(--text-primary)] hover:bg-[var(--border-subtle)]/80 transition" onClick={() => { setLoop(!loop); setShowMobileMenu(false); }}>
+ <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { setLoop(!loop); setShowMobileMenu(false); }}>
  <Repeat className={`w-4 h-4 ${loop ? 'text-[var(--accent)]' : ''}`} />
  <span>{loop ? 'Repeat: On' : 'Repeat: Off'}</span>
  </button>
- <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-[var(--text-primary)] hover:bg-[var(--border-subtle)]/80 transition" onClick={() => { setShowPremiumDesk(!showPremiumDesk); setShowMobileMenu(false); }}>
+ <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { setShowPremiumDesk(!showPremiumDesk); setShowMobileMenu(false); }}>
  <Sliders className="w-4 h-4" />
  <span>Premium Desk</span>
  </button>
- <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-[var(--text-primary)] hover:bg-[var(--border-subtle)]/80 transition" onClick={() => {
+ <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { 
  setShowMobileMenu(false);
  if (currentTrack && onDownloadOffline) {
  onDownloadOffline(currentTrack);
@@ -734,12 +734,12 @@ export function Player({
  <div className="border-t border-zinc-900 mt-2 pt-3 grid grid-cols-1 md:grid-cols-3 gap-3.5 px-1 pb-1 select-none animate-in slide-in-from-bottom duration-200">
  
  {/* Scrolling Lyrics */}
- <div className="bg-[var(--surface-raised)] border border-zinc-900 rounded-xl p-3 flex flex-col h-36 justify-between">
- <span className="text-[9px] text-[var(--text-muted)] font-bold uppercase tracking-wider block mb-1 flex items-center justify-between">
- <span className="flex items-center gap-1"><Music className="w-2.5 h-2.5 text-[var(--accent)]" /> Synced Lyrics (Click Line to Seek)</span>
+ <div className="bg-zinc-950/60 border border-zinc-900 rounded-xl p-3 flex flex-col h-36 justify-between">
+ <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-1 flex items-center justify-between">
+ <span className="flex items-center gap-1"><Music className="w-2.5 h-2.5 text-blue-500" /> Synced Lyrics (Click Line to Seek)</span>
  <div className="flex gap-1.5">
- <button onClick={() => setShowManualLyricsForm(!showManualLyricsForm)} className="px-1.5 py-0.5 bg-[var(--border-subtle)] hover:bg-zinc-700 text-zinc-300 rounded text-[8px] cursor-pointer" title="Search or paste lyrics manually">Relink</button>
- <button onClick={() => setIsNowPlayingOpen(true)} className="px-2 py-0.5 bg-[var(--accent)]/10 hover:bg-[var(--accent)]/20 text-blue-400 rounded text-[8px] cursor-pointer">Expand</button>
+ <button onClick={() => setShowManualLyricsForm(!showManualLyricsForm)} className="px-1.5 py-0.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded text-[8px] cursor-pointer" title="Search or paste lyrics manually">Relink</button>
+ <button onClick={() => setIsNowPlayingOpen(true)} className="px-2 py-0.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded text-[8px] cursor-pointer">Expand</button>
  </div>
  </span>
 
@@ -751,14 +751,14 @@ export function Player({
  placeholder="Track" 
  value={manualTitle} 
  onChange={(e) => setManualTitle(e.target.value)}
- className="w-1/2 bg-[var(--surface-raised)] border border-zinc-800 rounded px-1.5 py-0.5 text-[9px] text-[var(--text-primary)] outline-none"
+ className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-1.5 py-0.5 text-[9px] text-white outline-none"
  />
  <input 
  type="text" 
  placeholder="Artist" 
  value={manualArtist} 
  onChange={(e) => setManualArtist(e.target.value)}
- className="w-1/2 bg-[var(--surface-raised)] border border-zinc-800 rounded px-1.5 py-0.5 text-[9px] text-[var(--text-primary)] outline-none"
+ className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-1.5 py-0.5 text-[9px] text-white outline-none"
  />
  </div>
  <textarea
@@ -766,7 +766,7 @@ export function Player({
  value={manualLyricsText}
  onChange={(e) => setManualLyricsText(e.target.value)}
  rows={2}
- className="w-full bg-[var(--surface-raised)] border border-zinc-800 rounded px-1.5 py-1 text-[8px] text-[var(--text-primary)] outline-none resize-none"
+ className="w-full bg-zinc-900 border border-zinc-800 rounded px-1.5 py-1 text-[8px] text-white outline-none resize-none"
  />
  <div className="flex justify-between items-center pr-1">
  <button 
@@ -775,7 +775,7 @@ export function Player({
  setShowManualLyricsForm(false);
  setLocalLyricsError(null);
  }} 
- className="text-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+ className="text-[8px] text-zinc-500 hover:text-white"
  >
  Cancel
  </button>
@@ -801,7 +801,7 @@ export function Player({
  setManualIsLoading(false);
  }
  }}
- className="bg-blue-600 hover:bg-blue-700 text-[var(--text-primary)] rounded px-1.5 py-0.5 text-[8px] font-bold"
+ className="bg-blue-600 hover:bg-blue-700 text-white rounded px-1.5 py-0.5 text-[8px] font-bold"
  disabled={manualIsLoading}
  >
  {manualIsLoading ? '...' : 'Search'}
@@ -819,7 +819,7 @@ export function Player({
  setShowManualLyricsForm(false);
  }
  }}
- className="bg-emerald-600 hover:bg-emerald-700 text-[var(--text-primary)] rounded px-1.5 py-0.5 text-[8px] font-bold"
+ className="bg-emerald-600 hover:bg-emerald-700 text-white rounded px-1.5 py-0.5 text-[8px] font-bold"
  >
  Apply Paste
  </button>
@@ -830,7 +830,7 @@ export function Player({
  ) : (
  <div className="flex-1 overflow-y-auto space-y-2 p-0.5 text-left scrollbar-thin relative" ref={lyricsContainerRef}>
  {isLyricsLoading ? (
- <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]"><Loader2 className="w-4 h-4 animate-spin" /></div>
+ <div className="h-full flex items-center justify-center text-xs text-zinc-500"><Loader2 className="w-4 h-4 animate-spin" /></div>
  ) : syncedLyrics ? (
  syncedLyrics.map((lyric, idx) => {
  const isActive = idx === activeLyricIndex;
@@ -840,8 +840,8 @@ export function Player({
  onClick={() => handleLyricClick(lyric.time)}
  className={`text-[12px] cursor-pointer transition-all duration-300 select-none ${
  isActive 
- ? 'text-[var(--text-primary)] font-bold scale-[1.02] origin-left border-l-2 border-blue-500 pl-1.5'
- : 'text-zinc-600 hover:text-[var(--text-secondary)] font-medium pl-1.5 border-l-2 border-transparent'
+ ? 'text-white font-bold scale-[1.02] origin-left border-l-2 border-blue-500 pl-1.5' 
+ : 'text-zinc-600 hover:text-zinc-400 font-medium pl-1.5 border-l-2 border-transparent'
  }`}
  >
  {lyric.text}
@@ -849,16 +849,16 @@ export function Player({
  );
  })
  ) : plainLyrics ? (
- <div className="text-[11px] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">{plainLyrics}</div>
+ <div className="text-[11px] text-zinc-400 whitespace-pre-wrap leading-relaxed">{plainLyrics}</div>
  ) : (
- <div className="text-[10px] text-[var(--text-muted)] italic h-full flex flex-col items-center justify-center">
+ <div className="text-[10px] text-zinc-500 italic h-full flex flex-col items-center justify-center">
  <span>No lyrics mapped automatically yet.</span>
  <button onClick={() => {
  setManualTitle(cleanSongTitle(currentTrack.name));
  const art = Array.isArray(currentTrack.artist) ? currentTrack.artist[0].name : currentTrack.artist?.name || '';
  setManualArtist(art);
  setShowManualLyricsForm(true);
- }} className="text-[var(--accent)] underline mt-1 font-bold text-[9px] hover:text-blue-400 cursor-pointer">Click to Link Manually</button>
+ }} className="text-blue-500 underline mt-1 font-bold text-[9px] hover:text-blue-400 cursor-pointer">Click to Link Manually</button>
  </div>
  )}
  </div>
@@ -866,10 +866,10 @@ export function Player({
  </div>
 
  {/* Acoustical Preset Selection */}
- <div className="bg-[var(--surface-raised)] border border-zinc-900 rounded-xl p-3 flex flex-col h-36 justify-between text-left">
+ <div className="bg-zinc-950/60 border border-zinc-900 rounded-xl p-3 flex flex-col h-36 justify-between text-left">
  <div>
- <span className="text-[9px] text-[var(--text-muted)] font-bold uppercase tracking-wider block mb-2 flex items-center gap-1">
- <Sliders className="w-2.5 h-2.5 text-[var(--accent)]" /> Premium Acoustical Presets
+ <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block mb-2 flex items-center gap-1">
+ <Sliders className="w-2.5 h-2.5 text-blue-500" /> Premium Acoustical Presets
  </span>
  <div className="grid grid-cols-2 gap-1.5">
  {[
@@ -890,11 +890,11 @@ export function Player({
  className={`p-1 text-[9px] text-left border rounded-lg transition-all cursor-pointer ${
  acousticPreset === preset.name
  ? 'bg-blue-600/10 border-blue-500/30 text-blue-400 font-extrabold'
- : 'bg-zinc-950 border-zinc-800 hover:border-zinc-800 text-[var(--text-secondary)]'
+ : 'bg-zinc-950 border-zinc-800 hover:border-zinc-800 text-zinc-400'
  }`}
  >
  <div className="font-bold">{preset.name}</div>
- <div className="text-[7.5px] text-[var(--text-muted)] leading-tight mt-0.5">{preset.desc}</div>
+ <div className="text-[7.5px] text-zinc-500 leading-tight mt-0.5">{preset.desc}</div>
  </button>
  ))}
  </div>
@@ -902,14 +902,14 @@ export function Player({
  </div>
 
  {/* Interactive Parametric Slider deck / Interactive Spectrum Theme */}
- <div className="bg-[var(--surface-raised)] border border-zinc-900 rounded-xl p-3 flex flex-col h-36 justify-between text-left">
+ <div className="bg-zinc-950/60 border border-zinc-900 rounded-xl p-3 flex flex-col h-36 justify-between text-left">
  <div className="space-y-1.5">
- <span className="text-[9px] text-[var(--text-muted)] font-bold uppercase tracking-wider block flex items-center justify-between">
+ <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block flex items-center justify-between">
  <span>Equalizer & Visual Settings</span>
  <select 
  value={visualizerTheme} 
  onChange={(e: any) => setVisualizerTheme(e.target.value)}
- className="bg-[var(--surface-raised)] border border-zinc-800 rounded text-[8px] text-zinc-300 font-bold p-0.5 outline-none cursor-pointer"
+ className="bg-zinc-900 border border-zinc-800 rounded text-[8px] text-zinc-300 font-bold p-0.5 outline-none cursor-pointer"
  >
  <option value="Classic">Classic Wave</option>
  <option value="Cyber">Cyber Neon</option>
@@ -921,7 +921,7 @@ export function Player({
 
  <div className="space-y-1">
  <div className="flex items-center justify-between">
- <span className="text-[8px] text-[var(--text-secondary)] uppercase font-mono">Bass Booster</span>
+ <span className="text-[8px] text-zinc-400 uppercase font-mono">Bass Booster</span>
  <span className="text-[8px] text-blue-400 font-bold font-mono">{eqBass}%</span>
  </div>
  <input 
@@ -933,11 +933,11 @@ export function Player({
  setEqBass(parseInt(e.target.value));
  setAcousticPreset('Custom');
  }}
- className="w-full h-1 bg-[var(--surface-raised)] rounded appearance-none cursor-pointer accent-[var(--accent)]"
+ className="w-full h-1 bg-zinc-900 rounded appearance-none cursor-pointer accent-blue-500"
  />
 
  <div className="flex items-center justify-between">
- <span className="text-[8px] text-[var(--text-secondary)] uppercase font-mono">Vocal Mids</span>
+ <span className="text-[8px] text-zinc-400 uppercase font-mono">Vocal Mids</span>
  <span className="text-[8px] text-blue-400 font-bold font-mono">{eqMid}%</span>
  </div>
  <input 
@@ -949,11 +949,11 @@ export function Player({
  setEqMid(parseInt(e.target.value));
  setAcousticPreset('Custom');
  }}
- className="w-full h-1 bg-[var(--surface-raised)] rounded appearance-none cursor-pointer accent-[var(--accent)]"
+ className="w-full h-1 bg-zinc-900 rounded appearance-none cursor-pointer accent-blue-500"
  />
 
  <div className="flex items-center justify-between">
- <span className="text-[8px] text-[var(--text-secondary)] uppercase font-mono">Bright Treble</span>
+ <span className="text-[8px] text-zinc-400 uppercase font-mono">Bright Treble</span>
  <span className="text-[8px] text-blue-400 font-bold font-mono">{eqTreble}%</span>
  </div>
  <input 
@@ -965,7 +965,7 @@ export function Player({
  setEqTreble(parseInt(e.target.value));
  setAcousticPreset('Custom');
  }}
- className="w-full h-1 bg-[var(--surface-raised)] rounded appearance-none cursor-pointer accent-[var(--accent)]"
+ className="w-full h-1 bg-zinc-900 rounded appearance-none cursor-pointer accent-blue-500"
  />
  </div>
  </div>
@@ -976,7 +976,7 @@ export function Player({
 
  {/* Embedded Seek/Progress Slider bar on the bottom boundary with clear timing blocks */}
  <div className="w-full mt-2 group px-1 flex items-center gap-2.5 min-w-0">
- <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0 w-8 text-left select-none">{formatTime(played)}</span>
+ <span className="font-mono text-[10px] text-zinc-500 shrink-0 w-8 text-left select-none">{formatTime(played)}</span>
  
  <div className="flex-1 relative pb-0.5" 
  onWheel={(e) => {
@@ -1000,57 +1000,57 @@ export function Player({
  playerRef.current?.seekTo(val, 'seconds');
  onPositionChange(val);
  }}
- className="w-full h-1 bg-[var(--border-subtle)] group-hover:h-1.5 rounded-full appearance-none cursor-pointer accent-[var(--accent)] hover:accent-blue-400 transition-all block outline-none"
+ className="w-full h-1 bg-zinc-800 group-hover:h-1.5 rounded-full appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all block outline-none"
  style={{ WebkitAppearance: 'none' }}
  />
  </div>
 
- <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0 w-8 text-right select-none">{formatTime(duration)}</span>
+ <span className="font-mono text-[10px] text-zinc-500 shrink-0 w-8 text-right select-none">{formatTime(duration)}</span>
  </div>
  </div>
 
  {/* FULL SCREEN NOW PLAYING OVERLAY */}
  {isNowPlayingOpen && (
- <div className="fixed inset-0 z-[100] bg-[var(--surface-base)] flex flex-col md:flex-row shadow-2xl animate-in slide-in-from-bottom duration-300">
+ <div className="fixed inset-0 z-[100] bg-zinc-950 flex flex-col md:flex-row shadow-2xl animate-in slide-in-from-bottom duration-300">
  <div className="absolute top-4 right-4 z-[110]">
  <button 
  onClick={() => setIsNowPlayingOpen(false)}
- className="w-10 h-10 bg-[var(--surface-raised)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] rounded-full flex items-center justify-center transition"
+ className="w-10 h-10 bg-zinc-900 hover:bg-zinc-800 text-white rounded-full flex items-center justify-center transition"
  >
  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
  </button>
  </div>
  
  <div className="flex-1 border-b md:border-b-0 md:border-r border-zinc-900 bg-zinc-950/50 flex flex-col items-center justify-center p-8 relative overflow-hidden">
- <div className="absolute inset-0 -z-10"><img src={currentThumbnail} className="w-full h-full object-cover opacity-30 dark:opacity-20 blur-[100px] scale-150 transform" alt="" /></div>
+ <div className="absolute inset-0 bg-blue-500/5 blur-[100px] -z-10"></div>
  <img 
  src={currentThumbnail} 
  alt="artwork" 
  className="w-64 h-64 md:w-96 md:h-96 object-cover rounded-3xl shadow-2xl mb-8 border border-zinc-800/50 mt-12 md:mt-0" 
  />
- <h2 className="text-2xl md:text-4xl font-extrabold text-[var(--text-primary)] text-center max-w-lg mb-2">{cleanSongTitle(currentTrack.name)}</h2>
- <p className="text-[var(--text-secondary)] text-sm md:text-lg text-center">{artistName}</p>
+ <h2 className="text-2xl md:text-4xl font-extrabold text-white text-center max-w-lg mb-2">{cleanSongTitle(currentTrack.name)}</h2>
+ <p className="text-zinc-400 text-sm md:text-lg text-center">{artistName}</p>
  </div>
 
  <div className="flex-1 bg-zinc-950 flex flex-col relative">
  <div className="p-6 border-b border-zinc-900 select-none flex flex-row items-center justify-between">
- <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-widest flex items-center gap-2">
- <Music className="w-4 h-4 text-[var(--accent)]" /> Live Lyrics
+ <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
+ <Music className="w-4 h-4 text-blue-500" /> Live Lyrics
  </h3>
  {syncedLyrics && (
  <div className="flex items-center gap-3">
- <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Sync: {lyricOffset > 0 ? '+' : ''}{lyricOffset.toFixed(1)}s</span>
- <div className="flex bg-[var(--surface-raised)] rounded-lg overflow-hidden border border-zinc-800">
- <button onClick={() => setLyricOffset(p => p - 0.5)} className="px-3 py-1 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--border-subtle)] transition">-0.5s</button>
- <div className="w-[1px] bg-[var(--border-subtle)]"></div>
- <button onClick={() => setLyricOffset(p => p + 0.5)} className="px-3 py-1 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--border-subtle)] transition">+0.5s</button>
+ <span className="text-[10px] uppercase font-bold text-zinc-500">Sync: {lyricOffset > 0 ? '+' : ''}{lyricOffset.toFixed(1)}s</span>
+ <div className="flex bg-zinc-900 rounded-lg overflow-hidden border border-zinc-800">
+ <button onClick={() => setLyricOffset(p => p - 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition">-0.5s</button>
+ <div className="w-[1px] bg-zinc-800"></div>
+ <button onClick={() => setLyricOffset(p => p + 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition">+0.5s</button>
  </div>
  </div>
  )}
  </div>
  <div className="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 scrollbar-hide text-left" ref={fullScreenLyricsContainerRef}>
  {isLyricsLoading ? (
- <div className="h-full flex items-center justify-center text-[var(--text-muted)]"><Loader2 className="w-6 h-6 animate-spin" /></div>
+ <div className="h-full flex items-center justify-center text-zinc-500"><Loader2 className="w-6 h-6 animate-spin" /></div>
  ) : syncedLyrics ? (
  syncedLyrics.map((lyric, idx) => {
  const isActive = idx === activeLyricIndex;
@@ -1060,8 +1060,8 @@ export function Player({
  onClick={() => handleLyricClick(lyric.time)}
  className={`text-2xl md:text-4xl font-bold transition-all duration-300 origin-left cursor-pointer select-none ${
  isActive 
- ? 'text-[var(--text-primary)] scale-[1.02]'
- : 'text-zinc-700 hover:text-[var(--text-muted)] blur-[0.5px] scale-100'
+ ? 'text-white scale-[1.02]' 
+ : 'text-zinc-700 hover:text-zinc-500 blur-[0.5px] scale-100'
  }`}
  >
  {lyric.text}
@@ -1069,7 +1069,7 @@ export function Player({
  );
  })
  ) : plainLyrics ? (
- <div className="text-xl md:text-2xl text-[var(--text-secondary)] font-semibold leading-relaxed whitespace-pre-wrap max-w-3xl">{plainLyrics}</div>
+ <div className="text-xl md:text-2xl text-zinc-400 font-semibold leading-relaxed whitespace-pre-wrap max-w-3xl">{plainLyrics}</div>
  ) : (
  <div className="text-xl text-zinc-600 italic h-full flex flex-col items-center justify-center">
  <Music className="w-12 h-12 text-zinc-800 mb-4" />

@@ -1,28 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Play, ArrowLeft, Loader2, Music, Check, Plus } from 'lucide-react';
 import { TrackList } from './TrackList';
-import { YTSearchResult, YTSong, YTPlaylist, YTArtistExtended } from '../types';
+import { YTSearchResult } from '../types';
 
-export interface ArtistViewProps {
-  id: string;
-  onBack: () => void;
-  onPlay: (track: YTSong, index?: number, tracksContext?: YTSong[]) => void;
-  onAddToQueue: (track: YTSong) => void;
-  onStartRadio?: (track: YTSong) => void;
-  onMoreLikeThis?: (track: YTSong) => void;
-  onDownload?: (track: YTSong) => void;
-  downloadedIds: string[];
-  playlists: YTPlaylist[];
-  onAddToPlaylist: (track: YTSong, playlistId: string) => void;
-  onCreatePlaylistWithTrack: (track: YTSong) => void;
-}
-
-export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: ArtistViewProps) {
- const [artist, setArtist] = useState<YTArtistExtended | null>(null);
+export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: any) {
+ const [artist, setArtist] = useState<any>(null);
  const [loading, setLoading] = useState(true);
  const [isFollowed, setIsFollowed] = useState(() => {
  const followed = localStorage.getItem('followedArtists');
- return followed ? JSON.parse(followed).some((a: { id: string }) => a.id === id) : false;
+ return followed ? JSON.parse(followed).some((a: any) => a.id === id) : false;
  });
 
  useEffect(() => {
@@ -38,7 +24,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
  const followedList = JSON.parse(localStorage.getItem('followedArtists') || '[]');
  let newFollowed;
  if (isFollowed) {
- newFollowed = followedList.filter((a: { id: string }) => a.id !== id);
+ newFollowed = followedList.filter((a: any) => a.id !== id);
  } else {
  newFollowed = [...followedList, { id, name: artist.name, thumbnails: artist.thumbnails }];
  }
@@ -66,7 +52,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
  {artist.subscribers}
  </p>
  <div className="mt-8 flex flex-wrap gap-4 items-center justify-center sm:justify-start">
- <button onClick={() => onPlay(artist.topSongs?.[0], 0, artist.topSongs)} className="bg-[var(--accent)] hover:bg-[#2563eb] text-[var(--text-primary)] flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
+ <button onClick={() => onPlay(artist.topSongs?.[0], 0, artist.topSongs)} className="bg-[var(--accent)] hover:bg-[#2563eb] text-white flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
  <Play className="w-4 h-4 fill-current" /> Play Top Songs
  </button>
  <button onClick={toggleFollow} className={`flex items-center gap-2 font-bold text-sm px-6 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-sm-tone border cursor-pointer ${isFollowed ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]' : 'bg-transparent text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'}`}>

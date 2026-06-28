@@ -1,4 +1,3 @@
-import pLimit from "p-limit";
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
@@ -169,37 +168,19 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();
       
-      const limit = pLimit(5);
-      const promises = suggestions.map((rec: any, index: number) =>
-        limit(async () => {
-          try {
-            const results = await ytmusicApi.searchSongs(`${rec.name} ${rec.artist}`);
-            if (results && results.length > 0) {
-              const song = results[0];
-              return {
-                index,
-                data: {
-                  videoId: song.videoId,
-                  name: song.name,
-                  artist: song.artist,
-                  thumbnails: (song as any).thumbnails || [(song as any).thumbnail ? { url: (song as any).thumbnail } : { url: '' }]
-                }
-              };
-            }
-            return null;
-          } catch (error) {
-            console.error(`Error searching for ${rec.name} ${rec.artist}:`, error);
-            return null;
-          }
-        })
-      );
-
-      const settledResults = await Promise.allSettled(promises);
-      const resolvedSongs = settledResults
-        .filter((r): r is PromiseFulfilledResult<any> => r.status === "fulfilled" && r.value !== null)
-        .map(r => r.value)
-        .sort((a, b) => a.index - b.index)
-        .map(item => item.data);
+      const resolvedSongs = [];
+      for (const rec of suggestions) {
+        const results = await ytmusicApi.searchSongs(`${rec.name} ${rec.artist}`);
+        if (results && results.length > 0) {
+           const song = results[0];
+           resolvedSongs.push({
+              videoId: song.videoId,
+              name: song.name,
+              artist: song.artist,
+              thumbnails: (song as any).thumbnails || [(song as any).thumbnail ? { url: (song as any).thumbnail } : { url: '' }]
+           });
+        }
+      }
       
       res.json({ songs: resolvedSongs });
     } catch (error) {
@@ -208,7 +189,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     }
   });
 
-  // Generate related songs using NVIDIA AI API
+  // Generate related songs using Gemini API
   app.post("/api/ytmusic/related-songs", express.json(), async (req, res) => {
     try {
       const { currentSong } = req.body;
@@ -252,7 +233,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       
       res.json({ songs: mappedSongs });
     } catch (error) {
-      console.error("NVIDIA related songs error:", error);
+      console.error("Gemini related songs error:", error);
       res.status(500).json({ error: "Failed to generate related songs" });
     }
   });
@@ -308,38 +289,20 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();
       
-      const limit = pLimit(5);
-      const promises = suggestions.map((rec: any, index: number) =>
-        limit(async () => {
-          try {
-            const results = await ytmusicApi.searchSongs(`${rec.name} ${rec.artist}`);
-            if (results && results.length > 0) {
-              const song = results[0];
-              return {
-                index,
-                data: {
-                  videoId: song.videoId,
-                  name: song.name,
-                  artist: song.artist,
-                  duration: song.duration || null,
-                  thumbnails: song.thumbnails || [],
-                }
-              };
-            }
-            return null;
-          } catch (error) {
-            console.error(`Error searching for ${rec.name} ${rec.artist}:`, error);
-            return null;
-          }
-        })
-      );
-
-      const settledResults = await Promise.allSettled(promises);
-      const resolvedSongs = settledResults
-        .filter((r): r is PromiseFulfilledResult<any> => r.status === "fulfilled" && r.value !== null)
-        .map(r => r.value)
-        .sort((a, b) => a.index - b.index)
-        .map(item => item.data);
+      const resolvedSongs = [];
+      for (const rec of suggestions) {
+        const results = await ytmusicApi.searchSongs(`${rec.name} ${rec.artist}`);
+        if (results && results.length > 0) {
+           const song = results[0];
+           resolvedSongs.push({
+              videoId: song.videoId,
+              name: song.name,
+              artist: song.artist,
+              duration: song.duration || null,
+              thumbnails: song.thumbnails || [],
+           });
+        }
+      }
       
       res.json({ songs: resolvedSongs });
     } catch (e) {

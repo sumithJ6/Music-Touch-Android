@@ -233,10 +233,10 @@ export function PlaylistsView({
  </button>
  <button
  onClick={() => setShowAIModal(true)}
- className="flex items-center gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:opacity-90 text-white font-bold text-xs tracking-wide rounded-xl py-2.5 px-4 cursor-pointer shadow-sm-tone transition"
+ className="flex items-center gap-2 bg-[var(--surface-elevated)] hover:bg-[var(--surface-highlight)] text-[var(--accent)] font-medium text-[13px] rounded-lg py-1.5 px-3 cursor-pointer transition"
 >
  <Sparkles className="w-4 h-4" />
- <span className="hidden sm:inline">AI Playlist</span><span className="sm:hidden">AI</span>
+ <span className="hidden sm:inline">Smart Playlist</span><span className="sm:hidden">Smart</span>
  </button>
  </div>
 
@@ -295,8 +295,8 @@ export function PlaylistsView({
  className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-6 max-w-sm w-full shadow-lg-tone space-y-4 transform scale-100 opacity-100" style={{ animation: 'modalSpring 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}
  >
  <h3 className="text-lg font-black text-white flex items-center gap-2">
- <Sparkles className="w-5 h-5 text-purple-400" />
- AI Generated Playlist
+ <Sparkles className="w-5 h-5 text-[var(--accent)]" />
+ Smart Playlist
  </h3>
  <p className="text-xs text-zinc-400">Describe the mood, vibe, or genre and Gemini AI will curate 10 tracks.</p>
  <div className="space-y-4 mt-2">
@@ -318,7 +318,7 @@ export function PlaylistsView({
  <button
  type="submit"
  disabled={isGeneratingAI}
- className="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold text-xs py-3 rounded-xl hover:opacity-90 transition disabled:opacity-50 flex justify-center items-center cursor-pointer shadow-md-tone"
+ className="flex-1 bg-[var(--accent)] text-white font-bold text-xs py-3 rounded-xl hover:opacity-90 transition disabled:opacity-50 flex justify-center items-center cursor-pointer shadow-md-tone"
  >
  {isGeneratingAI ? <Loader2 className="w-4 h-4 animate-spin" /> : "Generate"}
  </button>

@@ -78,18 +78,13 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
 
  return (
  <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
- <div className="flex items-center gap-3 mb-8 px-2 md:px-0 mt-8 md:mt-0">
- <div className="w-10 h-10 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] flex items-center justify-center shadow-sm-tone">
- <Compass className="w-5 h-5 text-[var(--accent)]" />
- </div>
- <div>
- <h2 className="text-2xl font-black tracking-tight text-white m-0 leading-none">Discover</h2>
- </div>
- </div>
+ <div className="mb-6 mt-8 md:mt-2 px-2 md:px-0 border-b border-[var(--border-subtle)] pb-4">
+  <h2 className="text-[34px] font-bold tracking-tight text-white m-0 leading-none">Browse</h2>
+  </div>
 
  {history && history.length > 0 && (
  <div className="mb-10 px-2 md:px-0">
- <h3 className="text-lg font-bold text-white mb-4">Jump Back In</h3>
+ <h3 className="text-xl font-bold tracking-tight text-white mb-4">Recently Played</h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
  {history.slice(0, 5).map((track, i) => (
  <div 
@@ -119,9 +114,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
 
  {isAiLoading && activityLog.length >= 3 && (
  <div className="mb-10 px-2 md:px-0">
- <h3 className="text-lg font-bold text-[var(--accent)] mb-4 flex items-center gap-2">
- <BrainCircuit className="w-5 h-5 text-[var(--accent)]" />
- Analyzing your taste...
+ <h3 className="text-xl font-bold tracking-tight text-white mb-4">
+ Listen Now
  </h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
  {[...Array(5)].map((_, i) => (
@@ -137,8 +131,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
 
  {activityLog.length >= 3 && !isAiLoading && aiRecommendations.length > 0 && (
  <div className="mb-10 px-2 md:px-0 animate-in fade-in slide-in-from-bottom duration-500">
- <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
- <BrainCircuit className="w-5 h-5 text-[var(--accent)]" />
+ <h3 className="text-xl font-bold tracking-tight text-white mb-4">
  Recommended For You
  </h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
@@ -169,7 +162,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  )}
 
  <div className="mb-4 mt-2 px-2 md:px-0">
- <h3 className="text-lg font-bold text-white">Trending Picks</h3>
+ <h3 className="text-xl font-bold tracking-tight text-white">Top Songs</h3>
  </div>
  
  {isLoading ? (

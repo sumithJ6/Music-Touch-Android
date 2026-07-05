@@ -2,8 +2,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Satoshi", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Clash Display", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
 
   /* Use Custom Palette mapping to existing Tailwind classes */
@@ -136,30 +136,13 @@
     transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s !important;
   }
 
-  /* Slide underline nav */
+  /* Nav link - Apple Music style */
   .nav-link {
-    position: relative;
-    padding-bottom: var(--space-1);
-    background-color: transparent !important;
-  }
-  .nav-link::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: 2px;
-    background-color: var(--accent);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.2s ease-out;
-  }
-  .nav-link.active::after, .nav-link:hover::after {
-    transform: scaleX(1);
+    border-radius: 6px;
+    background-color: transparent;
   }
   .nav-link.active {
-    color: var(--text-primary) !important;
-    background-color: transparent !important;
+    background-color: var(--surface-elevated) !important;
   }
 
   /* Shimmer */
@@ -179,28 +162,26 @@
 @layer components {
   /* Strictly enforce button interactions */
   button {
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s !important;
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s !important;
   }
   button:hover {
-    transform: translateY(-1px);
     box-shadow: 0 4px 12px var(--shadow-color-strong);
   }
   button:active {
-    transform: translateY(0);
+    transform: scale(0.96);
     box-shadow: 0 1px 2px var(--shadow-color);
   }
 
   /* Cards interactions */
   .cursor-pointer, .hover\:bg-zinc-800\/60:hover {
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, opacity 0.2s !important;
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s, background-color 0.2s, opacity 0.2s !important;
   }
   /* we don't want every cursor-pointer to jump if it's not a card, but the rules dictate: Cards (if clickable)... we target elements with group class specifically below if needed */
   .group.cursor-pointer:hover {
-    transform: translateY(-2px);
     box-shadow: 0 8px 24px var(--shadow-color-strong);
   }
   .group.cursor-pointer:active {
-    transform: translateY(0);
+    transform: scale(0.98);
     box-shadow: 0 1px 2px var(--shadow-color);
   }
 

@@ -485,7 +485,7 @@ export function Player({
 
  return (
  <>
- <div className="fixed bottom-0 md:bottom-4 left-0 md:left-1/2 md:-translate-x-1/2 w-full md:w-[96%] max-w-5xl bg-zinc-950/98 backdrop-blur-3xl border-t border-zinc-900 md:border md:border-zinc-800/80 rounded-t-3xl md:rounded-2xl shadow-[0_-10px_50px_rgba(0,0,0,0.7)] z-[60] flex flex-col p-3 pt-4 md:p-3 transition duration-300 overflow-hidden">
+ <div className="fixed bottom-0 md:bottom-4 left-0 md:left-1/2 md:-translate-x-1/2 w-full md:w-[96%] max-w-5xl bg-[var(--surface-base)]/75 backdrop-blur-2xl border-t border-[var(--border-subtle)] md:border md:rounded-2xl shadow-xl-tone z-[60] flex flex-col p-3 pt-4 md:p-3 transition duration-300 overflow-hidden">
  
  {/* Dynamic Animated Canvas Spectrum Visualizer (Rendered in background of track container) */}
  <canvas 

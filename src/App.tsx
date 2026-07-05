@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SearchBar } from './components/SearchBar';
-import { AppLogo } from './components/AppLogo';
 import { Sidebar } from './components/Sidebar';
 import { TrackList } from './components/TrackList';
 import { Player } from './components/Player';
@@ -664,7 +663,7 @@ export default function App() {
 
         <div className="flex flex-col items-center space-y-7 z-10 animate-in fade-in duration-1000">
           <div className="text-center mt-8">
-            <h1 className="text-5xl font-black text-white tracking-tighter leading-tight font-display mb-1">Music Touch</h1>
+            <h1 className="text-5xl font-black text-white tracking-tighter leading-tight font-display mb-1">Music</h1>
             <p className="text-zinc-500 text-[10px] tracking-widest font-mono uppercase">Starting...</p>
           </div>
           
@@ -689,13 +688,8 @@ export default function App() {
  
  {/* Logo & Header */}
  <div className="flex flex-col items-center text-center select-none">
- <div className="relative mb-6">
- <div className="w-24 h-24 bg-[var(--surface-elevated)] rounded-3xl overflow-hidden shadow-lg-tone flex items-center justify-center border border-[var(--border-str)]">
- <img src="/logo.png" alt="Music Touch Logo" onError={(e) => { e.currentTarget.style.display='none'; e.currentTarget.nextElementSibling?.classList.remove('hidden') }} className="w-full h-full object-cover" />
- <Music className="w-10 h-10 text-[var(--accent)] hidden" />
- </div>
- </div>
- <h1 className="text-2xl font-black text-white tracking-tight leading-none mb-2">Music Touch</h1>
+ 
+ <h1 className="text-3xl font-bold text-white tracking-tight leading-none mb-2">Music</h1>
  <p className="text-[var(--text-muted)] text-sm">Offline Browser-Cached Music Arena.</p>
  </div>
 
@@ -1015,7 +1009,7 @@ export default function App() {
  <div className="w-16 h-16 bg-zinc-900 rounded-3xl flex items-center justify-center mb-4 shadow-inner">
  <Music className="w-6 h-6 text-blue-500 animate-[bounce_2s_infinite]" />
  </div>
- <h2 className="text-base font-bold text-white mb-1 tracking-tight select-none">Welcome to Music Touch</h2>
+ <h2 className="text-base font-bold text-white mb-1 tracking-tight select-none">Welcome to Music</h2>
  <p className="text-zinc-400 max-w-xs text-center text-xs leading-normal">
  {hasSearched && !isLoading 
  ?"We couldn't locate any songs matching that search query." 
@@ -1162,7 +1156,7 @@ export default function App() {
  </div>
  <h2 className="text-xl font-black text-white mb-2 tracking-tight">App Update Available</h2>
  <p className="text-zinc-400 text-sm mb-6 leading-relaxed px-2">
- You are using an older downloaded version of the app. Please open Music Touch via Chrome and reinstall or refresh to receive the latest features.
+ You are using an older downloaded version of the app. Please open Music via Chrome and reinstall or refresh to receive the latest features.
  </p>
  <button 
  onClick={() => setShowUpdatePrompt(false)}

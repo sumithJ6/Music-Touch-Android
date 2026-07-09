@@ -161,11 +161,10 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
 
  {/* Panel Heading */}
  <div className="text-left select-none mr-12">
- <h3 className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2 tracking-wide">
- <Search className="w-4 h-4 text-[var(--accent)]" />
- Stream Search Portal
+ <h3 className="text-xl font-bold text-[var(--text-primary)] flex items-center gap-2 tracking-wide">
+ Search
  </h3>
- <p className="text-xs text-[var(--text-muted)] mt-1">Instant search indexing YouTube Music streams</p>
+ <p className="text-sm text-[var(--text-muted)] mt-1">Find your favorite songs, artists, albums, and videos.</p>
  </div>
 
  {/* Dynamic searching Input field */}
@@ -193,7 +192,7 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
  </div>
  
  <div className="flex gap-2.5 px-1 overflow-x-auto scrollbar-hide snap-x">
- {[{id: 'all', label: 'All'}, {id: 'songs', label: 'Songs'}, {id: 'artists', label: 'Artists'}, {id: 'albums', label: 'Albums'}].map(tab => (
+ {[{id: 'all', label: 'All'}, {id: 'songs', label: 'Songs'}, {id: 'videos', label: 'Videos'}, {id: 'albums', label: 'Albums'}, {id: 'artists', label: 'Artists'}, {id: 'playlists', label: 'Playlists'}].map(tab => (
  <button
  key={tab.id}
  type="button"
@@ -286,7 +285,7 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
  {true && (
  <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
  <div className="text-[var(--text-secondary)] text-xs uppercase font-bold tracking-wider px-1 mb-2">
- <span className="flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> Moods & Genres</span>
+ <span className="flex items-center gap-1.5">Moods & Genres</span>
  </div>
  <div className="flex gap-2 px-1 pb-2 overflow-x-auto scrollbar-hide snap-x">
  {MOOD_GENRES.map(mood => (

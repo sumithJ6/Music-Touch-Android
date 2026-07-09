@@ -53,47 +53,44 @@
     --space-12: 48px;
     --space-16: 64px;
 
-    /* Light Mode (Warm Neutral) */
-    --surface-base: oklch(0.98 0.005 80);
-    --surface-raised: oklch(0.99 0.005 80);
-    --surface-elevated: oklch(0.999 0.002 80);
+    /* Light Mode (Apple Music style) */
+    --surface-base: #ffffff;
+    --surface-raised: #f9f9f9;
+    --surface-elevated: #f2f2f7;
 
-    --text-primary: oklch(0.2 0.01 80);
-    --text-secondary: oklch(0.4 0.01 80);
-    --text-muted: oklch(0.6 0.01 80);
+    --text-primary: #000000;
+    --text-secondary: #3a3a3c;
+    --text-muted: #8e8e93;
 
-    /* Terracotta / Rust accent */
-    --accent: oklch(0.6 0.15 40);
-    --accent-hover: oklch(0.55 0.15 40);
+    /* Apple Music Red */
+    --accent: #fa233b;
+    --accent-hover: #d91c30;
 
-    --border-subtle: oklch(from var(--text-primary) l c h / 0.12);
-    --border-str: oklch(from var(--text-primary) l c h / 0.2);
+    --border-subtle: rgba(0, 0, 0, 0.1);
+    --border-str: rgba(0, 0, 0, 0.15);
 
-    /* Shadows matching surface hue */
-    --shadow-hue: 80;
-    --shadow-c: 0.01;
-    --shadow-color: oklch(0.2 var(--shadow-c) var(--shadow-hue) / 0.06);
-    --shadow-color-strong: oklch(0.2 var(--shadow-c) var(--shadow-hue) / 0.08);
+    --shadow-color: rgba(0, 0, 0, 0.05);
+    --shadow-color-strong: rgba(0, 0, 0, 0.1);
   }
 
   .dark {
-    /* Dark Mode (Warm Neutral) */
-    --surface-base: oklch(0.18 0.005 80);
-    --surface-raised: oklch(0.22 0.005 80);
-    --surface-elevated: oklch(0.25 0.005 80);
+    /* Dark Mode (Apple Music style) */
+    --surface-base: #000000;
+    --surface-raised: #1c1c1e;
+    --surface-elevated: #2c2c2e;
 
-    --text-primary: oklch(0.95 0.005 80);
-    --text-secondary: oklch(0.85 0.005 80);
-    --text-muted: oklch(0.65 0.005 80);
+    --text-primary: #ffffff;
+    --text-secondary: #ebebf5;
+    --text-muted: #8e8e93;
 
-    --accent: oklch(0.7 0.15 40);
-    --accent-hover: oklch(0.75 0.15 40);
+    --accent: #fa233b;
+    --accent-hover: #ff3b50;
 
-    --border-subtle: oklch(from var(--text-primary) l c h / 0.12);
-    --border-str: oklch(from var(--text-primary) l c h / 0.2);
+    --border-subtle: rgba(255, 255, 255, 0.1);
+    --border-str: rgba(255, 255, 255, 0.15);
 
-    --shadow-color: oklch(0.05 0.01 var(--shadow-hue) / 0.3);
-    --shadow-color-strong: oklch(0.05 0.01 var(--shadow-hue) / 0.5);
+    --shadow-color: rgba(0, 0, 0, 0.3);
+    --shadow-color-strong: rgba(0, 0, 0, 0.5);
   }
 
   html {

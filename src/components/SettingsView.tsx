@@ -140,10 +140,10 @@ export function SettingsView({
  {/* MY ACTIVITY SECTION */}
  <div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">
  <h3 className="text-[var(--text-primary)] font-bold text-xl flex items-center gap-2 select-none mb-2 tracking-tight">
- <BrainCircuit className="w-6 h-6 text-[var(--accent)]" /> My Activity
+ <History className="w-6 h-6 text-[var(--accent)]" /> My Activity
  </h3>
  <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
- Every detail used to power your AI recommendations. We track sessions to understand your exact engagement level with tracks.
+ Every detail used to power your recommendations. We track sessions to understand your engagement level with tracks.
  </p>
  
  <div className="bg-[var(--surface-elevated)]/50 rounded-2xl border border-[var(--border-subtle)] p-1 overflow-hidden">

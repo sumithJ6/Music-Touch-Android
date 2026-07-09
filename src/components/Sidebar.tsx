@@ -80,7 +80,7 @@ export function Sidebar({
       <div className={`p-4 pt-6 pb-2 flex items-center justify-between gap-1 relative overflow-hidden`}>
         <label className={`flex items-center gap-2 cursor-pointer group ${isCollapsed ? 'mx-auto' : ''}`} onClick={() => setViewMode('explore')}>
           <div className={`min-w-0 hidden ${isCollapsed ? '' : 'md:block'}`}>
-            <h1 className="text-xl font-bold text-white tracking-tight leading-tight transition whitespace-nowrap">Music</h1>
+            <h1 className="text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight transition whitespace-nowrap">Music Touch</h1>
           </div>
         </label>
 
@@ -108,8 +108,8 @@ export function Sidebar({
             </button>
           </div>
         )}
-        <div className={`text-[var(--text-muted)] text-[11px] font-semibold text-center ${isCollapsed ? '' : 'md:text-left md:px-3'} mb-1 mt-4 hidden ${isCollapsed ? '' : 'md:block'}`}>
-          Music
+        <div className={`text-[var(--text-muted)] text-[11px] font-semibold text-center ${isCollapsed ? '' : 'md:text-left md:px-3'} mb-1 mt-4 hidden ${isCollapsed ? '' : 'md:block'} uppercase`}>
+          Library
         </div>
         
         {navItems.map((item) => {

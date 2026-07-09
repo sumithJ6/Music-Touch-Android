@@ -22,7 +22,7 @@ async function startServer() {
   app.get("/api/search", async (req, res) => {
     try {
       const query = req.query.q as string;
-      const type = req.query.type as string; // 'songs', 'albums', 'artists', 'playlists', or 'all'
+      const type = req.query.type as string; // 'songs', 'albums', 'artists', 'playlists', 'videos' or 'all'
       if (!query) {
          res.status(400).json({ error: "Missing query parameter 'q'" });
          return;
@@ -37,6 +37,8 @@ async function startServer() {
         results = await ytmusic.searchArtists(query);
       } else if (type === 'playlists') {
         results = await ytmusic.searchPlaylists(query);
+      } else if (type === 'videos') {
+        results = await ytmusic.searchVideos(query);
       } else {
         results = await ytmusic.search(query);
       }
@@ -189,7 +191,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     }
   });
 
-  // Generate related songs using Gemini API
+  // Generate related songs (Up Next)
   app.post("/api/ytmusic/related-songs", express.json(), async (req, res) => {
     try {
       const { currentSong } = req.body;
@@ -233,12 +235,12 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       
       res.json({ songs: mappedSongs });
     } catch (error) {
-      console.error("Gemini related songs error:", error);
+      console.error("Related songs error:", error);
       res.status(500).json({ error: "Failed to generate related songs" });
     }
   });
 
-  // Generate AI Playlist
+  // Generate Smart Playlist (NVIDIA NIM API)
   app.post("/api/ytmusic/ai-playlist", express.json(), async (req, res) => {
     try {
       const { prompt } = req.body;

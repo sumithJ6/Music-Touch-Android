@@ -359,7 +359,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     }
   });
 
-  // Robust Audio Download via Piped API & fallback to ytdl-core
+  // Robust Audio Download via multiple Piped API instances with low-memory stream piping
   app.get("/api/download", async (req, res) => {
     try {
       const videoId = req.query.videoId as string;
@@ -372,27 +372,58 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       res.header("Content-Disposition", `attachment; filename="${encodeURIComponent(title)}.mp3"`);
       res.header("Content-Type", "audio/mpeg");
 
-      try {
-         const pipedRes = await fetch(`https://pipedapi.kavin.rocks/streams/${videoId}`);
-         if (pipedRes.ok) {
-             const pipedData = await pipedRes.json();
-             if (pipedData && pipedData.audioStreams && pipedData.audioStreams.length > 0) {
-                 const bestAudio = pipedData.audioStreams.sort((a, b) => b.bitrate - a.bitrate)[0];
-                 const audioRes = await fetch(bestAudio.url);
-                 if (audioRes.ok) {
-                     res.send(Buffer.from(await audioRes.arrayBuffer()));
-                     return;
-                 }
-             }
-         }
-      } catch(e) {
-         console.warn("Piped fallback failed", e);
+      const pipedInstances = [
+        "https://pipedapi.kavin.rocks",
+        "https://api.piped.yt",
+        "https://piped-api.lunar.icu",
+        "https://pipedapi.us.to",
+        "https://pipedapi.leptons.xyz",
+        "https://pipedapi.drgns.space",
+        "https://pipedapi.tokhmi.xyz"
+      ];
+
+      for (const instance of pipedInstances) {
+        try {
+          const pipedRes = await fetch(`${instance}/streams/${videoId}`);
+          if (pipedRes.ok) {
+            const pipedData = await pipedRes.json();
+            if (pipedData && pipedData.audioStreams && pipedData.audioStreams.length > 0) {
+              const bestAudio = pipedData.audioStreams.sort((a: any, b: any) => b.bitrate - a.bitrate)[0];
+              const audioRes = await fetch(bestAudio.url);
+              if (audioRes.ok && audioRes.body) {
+                const reader = (audioRes.body as any).getReader();
+                while (true) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  res.write(value);
+                }
+                res.end();
+                return;
+              }
+            }
+          }
+        } catch (e) {
+          console.warn(`Piped instance ${instance} failed:`, e);
+        }
       }
 
-      // Fallback to ytdl-core if Piped API fails
-      const ytUrl = `https://www.youtube.com/watch?v=${videoId}`;
-      const ytdl = await import("@distube/ytdl-core");
-      ytdl.default(ytUrl, { filter: "audioonly", quality: "highestaudio" }).pipe(res);
+      // Final fallback to direct ytdl-core if all piped APIs are blocked or down
+      try {
+        const ytUrl = `https://www.youtube.com/watch?v=${videoId}`;
+        const ytdl = await import("@distube/ytdl-core");
+        ytdl.default(ytUrl, { 
+          filter: "audioonly", 
+          quality: "highestaudio",
+          requestOptions: {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            }
+          }
+        }).pipe(res);
+      } catch (ytdlErr) {
+        console.error("YTDL direct fallback also failed:", ytdlErr);
+        res.status(500).json({ error: "Failed to download stream" });
+      }
     } catch (error) {
       console.error("Download error:", error);
       res.status(500).json({ error: "Failed to download audio" });

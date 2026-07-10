@@ -25,7 +25,13 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  'x-yt-cookie': cookie
  }
  })
- .then(r => r.json())
+ .then(r => {
+   const contentType = r.headers.get("content-type");
+   if (r.ok && contentType && contentType.includes("application/json")) {
+     return r.json();
+   }
+   return { results: [] };
+ })
  .then(data => {
  if (!mounted) return;
  // Search API often returns results, filter to only songs
@@ -61,7 +67,13 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  localPlaylists
  })
  })
- .then(r => r.json())
+ .then(r => {
+   const contentType = r.headers.get("content-type");
+   if (r.ok && contentType && contentType.includes("application/json")) {
+     return r.json();
+   }
+   return { songs: [] };
+ })
  .then(data => {
  if (mounted && data.songs && Array.isArray(data.songs)) {
  setAiRecommendations(data.songs);

@@ -3,6 +3,7 @@ import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusi
 import ReactPlayer from 'react-player';
 import { YTSong } from '../types';
 import { getArtistName, cleanSongTitle } from '../utils';
+import { getCachedAudio } from '../lib/cache';
 
 const PLAYER_CONFIG = {
  youtube: {
@@ -67,7 +68,6 @@ export function Player({
     if (!currentTrack) return;
     const loadCached = async () => {
       try {
-        const { getCachedAudio } = await import('../lib/cache');
         const blob = await getCachedAudio(currentTrack.videoId);
         if (blob && isMounted) {
           urlToRevoke = URL.createObjectURL(blob);

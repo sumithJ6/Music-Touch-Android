@@ -12,6 +12,7 @@ import { AlbumView } from './components/AlbumView';
 import { ArtistView } from './components/ArtistView';
 import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
 import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass } from 'lucide-react';
+import { cacheAudio, removeCachedAudio } from './lib/cache';
 
 const CURRENT_CLIENT_VERSION = 2;
 
@@ -251,7 +252,6 @@ export default function App() {
       if (!response.ok) throw new Error("Failed to fetch audio");
       const blob = await response.blob();
       
-      const { cacheAudio } = await import('./lib/cache');
       await cacheAudio(track.videoId, blob);
       
       showToast(`"${track.name}" cached successfully!`);
@@ -264,7 +264,6 @@ export default function App() {
    const handleRemoveDownload = async (track: YTSong) => {
     setDownloadedSongs(prev => prev.filter(t => t.videoId !== track.videoId));
     try {
-      const { removeCachedAudio } = await import('./lib/cache');
       await removeCachedAudio(track.videoId);
       showToast(`Removed "${track.name}" from cache`);
     } catch(e) {}

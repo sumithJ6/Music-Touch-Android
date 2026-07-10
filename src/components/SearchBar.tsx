@@ -69,17 +69,21 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
  const res = await fetch(`/api/suggestions?q=${encodeURIComponent(query.trim())}`);
  if (res.ok) {
  const text = await res.text();
+ if (text.trim().startsWith('<')) {
+   // HTML response, not JSON
+   return;
+ }
  try {
  const data = JSON.parse(text);
  if (Array.isArray(data)) {
  setLiveSuggestions(data);
  }
  } catch (jsonErr) {
- console.error("Failed to parse search recommendations JSON:", text.substring(0, 100));
+ // Handled quietly
  }
  }
  } catch (err) {
- console.error("Failed to fetch search recommendations:", err);
+ // Handled quietly
  }
  }, 250);
 
@@ -169,7 +173,8 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
 
  {/* Dynamic searching Input field */}
  <form onSubmit={handleSubmit} className="relative w-full flex flex-col gap-4 mt-2">
- <div className="relative group">
+ <div className="flex gap-2">
+ <div className="relative flex-1 group">
  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--text-muted)] group-focus-within:text-[var(--accent)] transition" />
  <input
  autoFocus
@@ -190,23 +195,31 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
  </button>
  )}
  </div>
+ <button
+ type="submit"
+ className="px-6 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold rounded-xl transition shadow-sm cursor-pointer whitespace-nowrap active:scale-[0.98] flex items-center justify-center gap-2"
+ >
+ <Search className="w-4 h-4" />
+ <span>Search</span>
+ </button>
+ </div>
  
- <div className="flex gap-2.5 px-1 overflow-x-auto scrollbar-hide snap-x">
+ <div className="space-y-1.5">
+ <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider block px-1">Filter by Category</span>
+ <div className="flex gap-2 px-1 overflow-x-auto scrollbar-hide snap-x">
  {[{id: 'all', label: 'All'}, {id: 'songs', label: 'Songs'}, {id: 'videos', label: 'Videos'}, {id: 'albums', label: 'Albums'}, {id: 'artists', label: 'Artists'}, {id: 'playlists', label: 'Playlists'}].map(tab => (
  <button
  key={tab.id}
  type="button"
  onClick={() => {
  setLocalTab(tab.id);
- if (query.trim()) {
- handleSearchSubmit(query, tab.id);
- }
  }}
- className={`px-4 py-2 text-sm font-bold rounded-xl transition shadow-sm snap-center shrink-0 ${localTab === tab.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] border border-[var(--border-subtle)] focus-ring'}`}
+ className={`px-4 py-2 text-xs font-bold rounded-xl transition shadow-sm snap-center shrink-0 ${localTab === tab.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] border border-[var(--border-subtle)] focus-ring'}`}
  >
  {tab.label}
  </button>
  ))}
+ </div>
  </div>
  </form>
 

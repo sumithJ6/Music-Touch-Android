@@ -204,7 +204,7 @@ export function SearchView({
  {/* Render Artists */}
  {displayArtists.length > 0 && (activeTab === 'all' || activeTab === 'artists') && (
  <div className="mb-8">
- <h3 className="text-lg font-bold text-white mb-4 px-2 sm:px-0">Artists</h3>
+ <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4 px-2 sm:px-0">Artists</h3>
  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 px-2 sm:px-0">
  {displayArtists.map((artist, idx) => (
  <div 
@@ -230,7 +230,7 @@ export function SearchView({
  {/* Render Albums */}
  {displayAlbums.length > 0 && (activeTab === 'all' || activeTab === 'albums') && (
  <div className="mb-8">
- <h3 className="text-lg font-bold text-white mb-4 px-2 sm:px-0">Albums</h3>
+ <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4 px-2 sm:px-0">Albums</h3>
  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 px-2 sm:px-0">
  {displayAlbums.map((album, idx) => (
  <div 
@@ -245,8 +245,8 @@ export function SearchView({
  alt={album.name} 
  />
  </div>
- <h4 className="text-sm font-bold text-white leading-tight w-full">{album.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight w-full mt-0.5">{album.artist?.name || 'Unknown'}</p>
+ <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight w-full">{album.name}</h4>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight w-full mt-0.5">{album.artist?.name || 'Unknown'}</p>
  </div>
  ))}
  </div>
@@ -256,7 +256,7 @@ export function SearchView({
  {/* Render Songs */}
  {displaySongs.length > 0 && (
  <div>
- <h3 className="text-lg font-bold text-white mb-4 px-2 sm:px-0">
+ <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4 px-2 sm:px-0">
  {activeTab === 'all' ? 'Top Songs' : 'Songs'}
  </h3>
  <TrackList 
@@ -291,7 +291,7 @@ export function SearchView({
  
  {/* Mood & Genre Filters */}
  <div className="mb-6 px-2 sm:px-0">
- {!query && <h2 className="text-xl font-bold text-white mb-4">Discover Moods & Genres</h2>}
+ {!query && <h2 className="text-xl font-bold text-[var(--text-primary)] mb-4">Discover Moods & Genres</h2>}
  <div className="flex flex-wrap gap-2">
  {MOOD_GENRES.map(mood => (
  <button
@@ -299,8 +299,8 @@ export function SearchView({
  onClick={() => handleMoodClick(mood)}
  className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
  query.toLowerCase() === mood.toLowerCase()
- ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
- : 'bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 hover:text-white'
+ ? 'bg-blue-600 text-[var(--text-primary)] shadow-lg shadow-blue-500/30'
+ : 'bg-[var(--surface-raised)]/80 text-zinc-300 hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]'
  }`}
  >
  {mood}

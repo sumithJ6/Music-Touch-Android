@@ -74,7 +74,7 @@ export function Sidebar({
   ];
 
   return (
-    <aside className={`${isCollapsed ? 'w-16 md:w-[72px]' : 'w-16 md:w-64'} bg-[var(--surface-base)] border-r border-[var(--border-subtle)] flex flex-col h-full shrink-0 max-h-screen text-[var(--text-primary)] select-none transition-all duration-300`}>
+    <aside className={`${isCollapsed ? 'w-16 md:w-[72px]' : 'w-16 md:w-60'} bg-[var(--surface-base)] border-r border-[var(--border-subtle)] flex flex-col h-full shrink-0 max-h-screen text-[var(--text-primary)] select-none transition-all duration-300`}>
       
       {/* Brand Header */}
       <div className={`p-4 pt-6 pb-2 flex items-center justify-between gap-1 relative overflow-hidden`}>

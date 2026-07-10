@@ -217,16 +217,16 @@ export function PlaylistsView({
  {/* Header banner */}
  <div className="flex items-center justify-between flex-wrap gap-4 border-b border-zinc-800 pb-4">
  <div>
- <h2 className="text-2xl font-black text-white flex items-center tracking-tight">
+ <h2 className="text-2xl font-black text-[var(--text-primary)] flex items-center tracking-tight">
  <Library className="w-6 h-6 text-blue-500 mr-2 shrink-0" />
  My Library
  </h2>
- <p className="text-xs text-zinc-400 mt-1">Manage local playlists and discover collections.</p>
+ <p className="text-xs text-[var(--text-secondary)] mt-1">Manage local playlists and discover collections.</p>
  </div>
  
  <button
  onClick={() => setShowCreateModal(true)}
- className="flex items-center gap-2 bg-[var(--accent)] hover:bg-[var(--accent)] hover:-translate-y-px text-white font-bold text-xs tracking-wide rounded-xl py-2.5 px-4 cursor-pointer shadow-sm-tone active:-translate-y-0 transition"
+ className="flex items-center gap-2 bg-[var(--accent)] hover:bg-[var(--accent)] hover:-translate-y-px text-[var(--text-primary)] font-bold text-xs tracking-wide rounded-xl py-2.5 px-4 cursor-pointer shadow-sm-tone active:-translate-y-0 transition"
  >
  <Plus className="w-4 h-4" />
  <span className="hidden sm:inline">Create Local Playlist</span><span className="sm:hidden">Create</span>
@@ -278,7 +278,7 @@ export function PlaylistsView({
  </button>
  <button
  type="submit"
- className="flex-1 bg-[var(--accent)] hover:bg-[var(--accent)] text-white font-bold py-3 rounded-xl transition text-xs cursor-pointer shadow-sm-tone hover:-translate-y-px"
+ className="flex-1 bg-[var(--accent)] hover:bg-[var(--accent)] text-[var(--text-primary)] font-bold py-3 rounded-xl transition text-xs cursor-pointer shadow-sm-tone hover:-translate-y-px"
  >
  Create
  </button>
@@ -294,11 +294,11 @@ export function PlaylistsView({
  onSubmit={handleCreateAIPlaylist}
  className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-6 max-w-sm w-full shadow-lg-tone space-y-4 transform scale-100 opacity-100" style={{ animation: 'modalSpring 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}
  >
- <h3 className="text-lg font-black text-white flex items-center gap-2">
+ <h3 className="text-lg font-black text-[var(--text-primary)] flex items-center gap-2">
  <Sparkles className="w-5 h-5 text-[var(--accent)]" />
  Smart Playlist
  </h3>
- <p className="text-xs text-zinc-400">Describe the mood, vibe, or genre and we will curate 10 tracks.</p>
+ <p className="text-xs text-[var(--text-secondary)]">Describe the mood, vibe, or genre and we will curate 10 tracks.</p>
  <div className="space-y-4 mt-2">
  <textarea
  required
@@ -318,7 +318,7 @@ export function PlaylistsView({
  <button
  type="submit"
  disabled={isGeneratingAI}
- className="flex-1 bg-[var(--accent)] text-white font-bold text-xs py-3 rounded-xl hover:opacity-90 transition disabled:opacity-50 flex justify-center items-center cursor-pointer shadow-md-tone"
+ className="flex-1 bg-[var(--accent)] text-[var(--text-primary)] font-bold text-xs py-3 rounded-xl hover:opacity-90 transition disabled:opacity-50 flex justify-center items-center cursor-pointer shadow-md-tone"
  >
  {isGeneratingAI ? <Loader2 className="w-4 h-4 animate-spin" /> : "Generate"}
  </button>
@@ -332,9 +332,9 @@ export function PlaylistsView({
  <div className="space-y-4">
  <h3 className="text-sm font-semibold tracking-wide text-zinc-500 uppercase">Local Playlists</h3>
  {playlists.length === 0 ? (
- <div className="bg-zinc-900/30 border border-zinc-900 rounded-2xl p-8 flex flex-col items-center justify-center text-center">
+ <div className="bg-[var(--surface-elevated)]/30 border border-zinc-900 rounded-2xl p-8 flex flex-col items-center justify-center text-center">
  <FolderHeart className="w-10 h-10 text-zinc-700 mb-3" />
- <p className="text-zinc-400 text-sm font-medium">You haven't created any playlists yet.</p>
+ <p className="text-[var(--text-secondary)] text-sm font-medium">You haven't created any playlists yet.</p>
  <button
  onClick={() => setShowCreateModal(true)}
  className="text-blue-400 hover:text-blue-300 font-semibold text-xs mt-2 hover:underline cursor-pointer"
@@ -350,7 +350,7 @@ export function PlaylistsView({
  <div
  key={playlist.id}
  onClick={() => handleOpenPlaylist(playlist)}
- className="group bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-md hover:shadow-blue-500/2 transition-all duration-300 relative overflow-hidden"
+ className="group bg-[var(--surface-elevated)]/60 hover:bg-[var(--surface-raised)]/80 border border-zinc-800 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-md hover:shadow-blue-500/2 transition-all duration-300 relative overflow-hidden"
  >
  <img
  src={firstImage}
@@ -358,10 +358,10 @@ export function PlaylistsView({
  className="w-16 h-16 object-cover rounded-xl shadow group-hover:scale-105 transition-transform duration-300"
  />
  <div className="flex-1 min-w-0">
- <h4 className="text-white text-sm font-bold leading-tight group-hover:text-blue-400 transition-colors">{playlist.name}</h4>
+ <h4 className="text-[var(--text-primary)] text-sm font-bold leading-tight group-hover:text-blue-400 transition-colors">{playlist.name}</h4>
  <p className="text-zinc-500 text-xs mt-0.5">{playlist.songs.length} {playlist.songs.length === 1 ? 'song' : 'songs'}</p>
  {playlist.description && (
- <p className="text-zinc-400 text-[10px] leading-tight mt-1">{playlist.description}</p>
+ <p className="text-[var(--text-secondary)] text-[10px] leading-tight mt-1">{playlist.description}</p>
  )}
  </div>
  <button
@@ -392,11 +392,11 @@ export function PlaylistsView({
  onClick={() => onAlbumClick && onAlbumClick(album.id)}
  className="cursor-pointer group flex flex-col gap-2"
  >
- <div className="aspect-square bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 shadow-md group-hover:border-blue-500/50 transition-colors">
+ <div className="aspect-square bg-[var(--surface-elevated)] rounded-xl overflow-hidden border border-zinc-800 shadow-md group-hover:border-blue-500/50 transition-colors">
  <img src={album.thumbnails?.[1]?.url || album.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'} alt={album.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
  </div>
  <div className="px-1">
- <h4 className="text-white text-xs sm:text-sm font-bold leading-tight group-hover:text-blue-400 transition-colors">{album.title}</h4>
+ <h4 className="text-[var(--text-primary)] text-xs sm:text-sm font-bold leading-tight group-hover:text-blue-400 transition-colors">{album.title}</h4>
  <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-semibold mt-0.5 block">Album</span>
  </div>
  </div>
@@ -435,7 +435,7 @@ export function PlaylistsView({
  <Search className="w-4 h-4 text-blue-500" />
  Explore Global Playlist Catalog
  </h3>
- <p className="text-[11px] text-zinc-400 mt-1">Search millions of public playlists from the global music catalog curated by curators and users.</p>
+ <p className="text-[11px] text-[var(--text-secondary)] mt-1">Search millions of public playlists from the global music catalog curated by curators and users.</p>
  </div>
 
  <form onSubmit={handlePublicSearch} className="flex gap-2 max-w-xl">
@@ -449,7 +449,7 @@ export function PlaylistsView({
  <button
  type="submit"
  disabled={isSearchingPublic}
- className="flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs px-4 rounded-xl transition cursor-pointer shrink-0"
+ className="flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-[var(--text-primary)] font-bold text-xs px-4 rounded-xl transition cursor-pointer shrink-0"
  >
  {isSearchingPublic ? (
  <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -468,7 +468,7 @@ export function PlaylistsView({
  <div
  key={`${pubPlaylist.playlistId}-${idx}`}
  onClick={() => handleSelectPublicPlaylist(pubPlaylist)}
- className="group bg-zinc-900/40 hover:bg-zinc-800/60 border border-zinc-800 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-sm hover:shadow-blue-500/1 transition-all duration-300 text-left"
+ className="group bg-[var(--surface-elevated)]/40 hover:bg-[var(--surface-raised)]/60 border border-zinc-800 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-sm hover:shadow-blue-500/1 transition-all duration-300 text-left"
  >
  <img
  src={fallbackImg}
@@ -477,7 +477,7 @@ export function PlaylistsView({
  referrerPolicy="no-referrer"
  />
  <div className="flex-1 min-w-0">
- <h4 className="text-white text-xs sm:text-sm font-bold leading-tight group-hover:text-blue-400 transition-colors">{pubPlaylist.name}</h4>
+ <h4 className="text-[var(--text-primary)] text-xs sm:text-sm font-bold leading-tight group-hover:text-blue-400 transition-colors">{pubPlaylist.name}</h4>
  <p className="text-zinc-500 text-[10px] sm:text-xs leading-tight font-medium mt-0.5">By {pubPlaylist.artist?.name || 'Curators'}</p>
  </div>
  </div>
@@ -498,7 +498,7 @@ export function PlaylistsView({
  {/* Back button */}
  <button
  onClick={() => setViewPlaylistsMode('list')}
- className="flex items-center gap-2 text-zinc-400 hover:text-white font-bold text-xs tracking-tight py-2 px-3.5 bg-zinc-900 border border-zinc-800 rounded-xl cursor-pointer transition active:scale-[0.98]"
+ className="flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-bold text-xs tracking-tight py-2 px-3.5 bg-[var(--surface-elevated)] border border-zinc-800 rounded-xl cursor-pointer transition active:scale-[0.98]"
  >
  <ArrowLeft className="w-4 h-4" />
  <span>Back to Library</span>
@@ -507,13 +507,13 @@ export function PlaylistsView({
  {isLoadingSongs ? (
  <div className="flex flex-col items-center justify-center p-32 space-y-3">
  <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
- <p className="text-xs text-zinc-400 font-medium">Loading tracks from Global Music Catalog...</p>
+ <p className="text-xs text-[var(--text-secondary)] font-medium">Loading tracks from Global Music Catalog...</p>
  </div>
  ) : selectedPlaylist ? (
  <div className="space-y-6">
  
  {/* Hero Card block */}
- <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center md:items-start relative overflow-hidden shadow-2xl">
+ <div className="bg-[var(--surface-elevated)]/80 border border-zinc-800 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center md:items-start relative overflow-hidden shadow-2xl">
  {/* Subtle decorative glow */}
  <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
  
@@ -526,10 +526,10 @@ export function PlaylistsView({
  <span className="text-[10px] font-bold text-blue-500 uppercase tracking-widest block bg-blue-500/10 border border-blue-500/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5 shadow-sm">
  {selectedPlaylist.isLocal ? 'Personal Collection' : 'Global Playlist Catalog'}
  </span>
- <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">{selectedPlaylist.name}</h1>
+ <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">{selectedPlaylist.name}</h1>
  
  {selectedPlaylist.description && (
- <p className="text-zinc-400 text-xs sm:text-sm mt-2 leading-relaxed font-normal">{selectedPlaylist.description}</p>
+ <p className="text-[var(--text-secondary)] text-xs sm:text-sm mt-2 leading-relaxed font-normal">{selectedPlaylist.description}</p>
  )}
  
  <div className="flex items-center justify-center md:justify-start gap-4 text-xs font-mono text-zinc-500 mt-4 flex-wrap">
@@ -543,7 +543,7 @@ export function PlaylistsView({
  {selectedPlaylist.songs.length > 0 ? (
  <button
  onClick={() => onPlayPlaylist(selectedPlaylist)}
- className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm rounded-xl py-3 px-6 cursor-pointer shadow-lg shadow-blue-600/15 active:scale-[0.98] transition-all"
+ className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-[var(--text-primary)] font-extrabold text-sm rounded-xl py-3 px-6 cursor-pointer shadow-lg shadow-blue-600/15 active:scale-[0.98] transition-all"
  >
  <Play className="w-4 h-4 fill-white" />
  <span>Play Playlist</span>
@@ -577,7 +577,7 @@ export function PlaylistsView({
  className={`flex items-center gap-2 py-3 px-5 rounded-xl font-bold text-xs select-none cursor-pointer border transition-all active:scale-[0.98] ${
  hasJustImported
  ? 'bg-emerald-600/10 border-emerald-500/35 text-emerald-400 cursor-default'
- : 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-blue-400 hover:text-blue-300'
+ : 'bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border-zinc-700 text-blue-400 hover:text-blue-300'
  }`}
  >
  <FolderHeart className="w-4 h-4 shrink-0" />

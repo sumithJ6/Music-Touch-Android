@@ -56,7 +56,7 @@ export function SettingsView({
  <Clock className="w-5 h-5 text-[var(--accent)]" /> Sleep Timer
  </h3>
  {sleepSecondsLeft !== null && (
- <span className="text-sm bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20 font-medium font-mono py-1 px-3 rounded-md select-none">
+ <span className="text-sm bg-[var(--accent)] text-white font-medium font-mono py-1 px-3 rounded-md select-none">
  {Math.floor(sleepSecondsLeft / 60)}m left
  </span>
  )}

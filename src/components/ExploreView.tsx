@@ -91,12 +91,12 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  return (
  <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
  <div className="mb-6 mt-8 md:mt-2 px-2 md:px-0 border-b border-[var(--border-subtle)] pb-4">
-  <h2 className="text-[34px] font-bold tracking-tight text-white m-0 leading-none">Browse</h2>
+  <h2 className="text-[34px] font-bold tracking-tight text-[var(--text-primary)] m-0 leading-none">Browse</h2>
   </div>
 
  {history && history.length > 0 && (
  <div className="mb-10 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-white mb-4">Recently Played</h3>
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Recently Played</h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
  {history.slice(0, 5).map((track, i) => (
  <div 
@@ -116,8 +116,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  </div>
  </div>
- <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight">{getArtistName(track.artist)}</p>
+ <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight">{track.name}</h4>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight">{getArtistName(track.artist)}</p>
  </div>
  ))}
  </div>
@@ -126,7 +126,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
 
  {isAiLoading && activityLog.length >= 3 && (
  <div className="mb-10 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-white mb-4">
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
  Listen Now
  </h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
@@ -143,7 +143,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
 
  {activityLog.length >= 3 && !isAiLoading && aiRecommendations.length > 0 && (
  <div className="mb-10 px-2 md:px-0 animate-in fade-in slide-in-from-bottom duration-500">
- <h3 className="text-xl font-bold tracking-tight text-white mb-4">
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
  Recommended For You
  </h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
@@ -165,8 +165,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  </div>
  </div>
- <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight">{getArtistName(track.artist)}</p>
+ <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight">{track.name}</h4>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight">{getArtistName(track.artist)}</p>
  </div>
  ))}
  </div>
@@ -174,7 +174,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  )}
 
  <div className="mb-4 mt-2 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-white">Top Songs</h3>
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">Top Songs</h3>
  </div>
  
  {isLoading ? (
@@ -208,8 +208,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  </div>
  
- <h3 className="text-sm font-bold text-white leading-tight mb-1 pr-8">{track.name}</h3>
- <p className="text-xs text-zinc-400 leading-tight pr-8">
+ <h3 className="text-sm font-bold text-[var(--text-primary)] leading-tight mb-1 pr-8">{track.name}</h3>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight pr-8">
  {getArtistName(track.artist)}
  </p>
 

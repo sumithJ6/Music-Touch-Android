@@ -106,7 +106,11 @@ async function startServer() {
         return;
       }
 
-      const apiKey = process.env.NVIDIA_API_KEY || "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";
+      const apiKey = process.env.NVIDIA_API_KEY;
+      if (!apiKey) {
+        res.status(500).json({ error: "Server configuration error: NVIDIA_API_KEY is not set." });
+        return;
+      }
       
       const historyStr = activityLog.slice(0, 50).map((log: any) => 
         `- ${log.song.name} by ${log.song.artist?.name || 'Unknown'} (Listened ${Math.round(log.playedDuration)}s of ${Math.round(log.totalDuration)}s) - ${log.skipped ? 'SKIPPED' : 'COMPLETED'}`
@@ -246,7 +250,10 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       const { prompt } = req.body;
       if (!prompt) return res.status(400).json({ error: "Missing prompt" });
       
-      const apiKey = process.env.NVIDIA_API_KEY || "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";
+      const apiKey = process.env.NVIDIA_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ error: "Server configuration error: NVIDIA_API_KEY is not set." });
+      }
       const systemInstruction = `You are a music expert. The user provided this mood, vibe, or description: "${prompt}". Generate exactly 10 distinct track suggestions that fit perfectly. Output MUST be ONLY valid JSON matching this schema: [{"name": "Song Name", "artist": "Artist Name"}]. No markdown code blocks, no other text. Only raw JSON.`;
 
       const invoke_url = "https://integrate.api.nvidia.com/v1/chat/completions";

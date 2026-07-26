@@ -3,7 +3,7 @@ import { Play, ArrowLeft, Heart, Loader2, Music } from 'lucide-react';
 import { TrackList } from './TrackList';
 import { YTSong } from '../types';
 
-export function AlbumView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: any) {
+export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onArtistClick, onSearch }: any) {
  const [album, setAlbum] = useState<any>(null);
  const [loading, setLoading] = useState(true);
  const [isSaved, setIsSaved] = useState(() => {
@@ -12,7 +12,7 @@ export function AlbumView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMo
  });
 
  useEffect(() => {
- fetch('/api/album/' + id)
+ fetch(`/api/album/${id}?title=${encodeURIComponent(title || '')}&artist=${encodeURIComponent(artist || '')}`)
  .then(res => res.json())
  .then(data => {
  setAlbum(data);
@@ -26,7 +26,7 @@ export function AlbumView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMo
  if (isSaved) {
  newSaved = savedAlbums.filter((a: any) => a.id !== id);
  } else {
- newSaved = [...savedAlbums, { id, title: album.title || album.name, thumbnails: album.thumbnails }];
+ newSaved = [...savedAlbums, { id, title: album.title || album.name, artist: album.artist?.name, thumbnails: album.thumbnails }];
  }
  localStorage.setItem('savedAlbums', JSON.stringify(newSaved));
  setIsSaved(!isSaved);
@@ -53,7 +53,7 @@ export function AlbumView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMo
  {album.artist?.name} • {album.year} • {album.songs?.length} songs
  </p>
  <div className="mt-8 flex flex-wrap gap-4 items-center justify-center sm:justify-start">
- <button onClick={() => onPlay(album.songs?.[0], 0, album.songs)} className="bg-[var(--accent)] hover:bg-[#2563eb] text-white flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
+ <button onClick={() => onPlay(album.songs?.[0], 0, album.songs)} className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
  <Play className="w-4 h-4 fill-current" /> Play Album
  </button>
  <button onClick={toggleSave} className={`flex items-center gap-2 font-bold text-sm px-6 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-sm-tone border cursor-pointer ${isSaved ? 'bg-[var(--accent)]/10 text-[var(--accent)] border-[var(--accent)]/30' : 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'}`}>
@@ -63,7 +63,7 @@ export function AlbumView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMo
  </div>
  </div>
  
- <TrackList 
+ <TrackList onArtistClick={onArtistClick} 
  tracks={album.songs || []}
  onPlay={(track, idx) => onPlay(track, idx, album.songs)}
  onAddToQueue={onAddToQueue}

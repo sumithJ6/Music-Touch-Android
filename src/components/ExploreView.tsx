@@ -6,11 +6,12 @@ import { getArtistName } from '../utils';
 interface ExploreViewProps {
  onPlayTrack: (track: YTSong) => void;
  onAddToQueue: (track: YTSong) => void;
+  onArtistClick?: (id: string) => void;
  history: YTSong[];
  activityLog: ActivityLogItem[];
 }
 
-export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }: ExploreViewProps) {
+export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, onArtistClick }: ExploreViewProps) {
  const [exploreData, setExploreData] = useState<YTSong[]>([]);
  const [aiRecommendations, setAiRecommendations] = useState<YTSong[]>([]);
  const [isAiLoading, setIsAiLoading] = useState(false);
@@ -117,7 +118,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  </div>
  <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight">{getArtistName(track.artist)}</p>
+ <p className="text-xs text-zinc-400 leading-tight"><span className="hover:underline cursor-pointer hover:text-white transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.artistId : track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
  </div>
  ))}
  </div>
@@ -166,7 +167,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  </div>
  <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight">{getArtistName(track.artist)}</p>
+ <p className="text-xs text-zinc-400 leading-tight"><span className="hover:underline cursor-pointer hover:text-white transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.artistId : track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
  </div>
  ))}
  </div>
@@ -189,9 +190,9 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog }:
  </div>
  ) : exploreData.length > 0 ? (
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 px-2 md:px-0">
- {exploreData.map((track) => (
+ {exploreData.map((track, idx) => (
  <div 
- key={track.videoId} 
+ key={`${track.videoId}-${idx}`} 
  className="group bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-3 md:p-4 transition cursor-pointer relative"
  onClick={() => onPlayTrack(track)}
  >

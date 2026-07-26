@@ -1,12 +1,12 @@
-@import url('https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600,700&f[]=satoshi@400,500,700&display=swap');
+@import url('https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=satoshi@400,500,700&f[]=cabinet-grotesk@500,700,800&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: 'Satoshi', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: 'Clash Display', 'Cabinet Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
 
-  /* Use Custom Palette mapping to existing Tailwind classes */
+  /* Custom Artisan Palette mapping */
   --color-zinc-950: var(--surface-base);
   --color-zinc-900: var(--surface-raised);
   --color-zinc-800: var(--border-str);
@@ -24,8 +24,8 @@
   --color-blue-400: var(--accent-hover);
   --color-purple-500: var(--accent);
   --color-purple-400: var(--accent-hover);
-  --color-red-500: #e85a4f;
-  --color-red-400: #e98074;
+  --color-red-500: #d85a38;
+  --color-red-400: #f26849;
 
   --spacing-1: var(--space-1);
   --spacing-2: var(--space-2);
@@ -53,44 +53,44 @@
     --space-12: 48px;
     --space-16: 64px;
 
-    /* Light Mode (Apple Music style) */
-    --surface-base: #ffffff;
-    --surface-raised: #f9f9f9;
-    --surface-elevated: #f2f2f7;
+    /* Light Theme (Warm Studio Craft Paper Palette) */
+    --surface-base: #f7f4ed;
+    --surface-raised: #ede8dc;
+    --surface-elevated: #e2dbc9;
 
-    --text-primary: #000000;
-    --text-secondary: #3a3a3c;
-    --text-muted: #8e8e93;
+    --text-primary: #1c1a16;
+    --text-secondary: #524d43;
+    --text-muted: #888070;
 
-    /* Apple Music Red */
-    --accent: #fa233b;
-    --accent-hover: #d91c30;
+    /* Terracotta Rust Flame Accent */
+    --accent: #d85a38;
+    --accent-hover: #bd4828;
 
-    --border-subtle: rgba(0, 0, 0, 0.1);
-    --border-str: rgba(0, 0, 0, 0.15);
+    --border-subtle: rgba(28, 26, 22, 0.08);
+    --border-str: rgba(28, 26, 22, 0.16);
 
-    --shadow-color: rgba(0, 0, 0, 0.05);
-    --shadow-color-strong: rgba(0, 0, 0, 0.1);
+    --shadow-color: rgba(28, 26, 22, 0.04);
+    --shadow-color-strong: rgba(28, 26, 22, 0.09);
   }
 
   .dark {
-    /* Dark Mode (Apple Music style) */
-    --surface-base: #000000;
-    --surface-raised: #1c1c1e;
-    --surface-elevated: #2c2c2e;
+    /* Dark Theme (Obsidian Vault & Amber Flame Palette) */
+    --surface-base: #11100f;
+    --surface-raised: #1c1a18;
+    --surface-elevated: #292623;
 
-    --text-primary: #ffffff;
-    --text-secondary: #ebebf5;
-    --text-muted: #8e8e93;
+    --text-primary: #f5f0e6;
+    --text-secondary: #c2bbb0;
+    --text-muted: #827b6f;
 
-    --accent: #fa233b;
-    --accent-hover: #ff3b50;
+    --accent: #f26849;
+    --accent-hover: #ff8164;
 
-    --border-subtle: rgba(255, 255, 255, 0.1);
-    --border-str: rgba(255, 255, 255, 0.15);
+    --border-subtle: rgba(245, 240, 230, 0.08);
+    --border-str: rgba(245, 240, 230, 0.16);
 
-    --shadow-color: rgba(0, 0, 0, 0.3);
-    --shadow-color-strong: rgba(0, 0, 0, 0.5);
+    --shadow-color: rgba(0, 0, 0, 0.35);
+    --shadow-color-strong: rgba(0, 0, 0, 0.55);
   }
 
   html {
@@ -106,11 +106,13 @@
     color: var(--text-primary);
     font-size: 1rem;
     font-family: var(--font-sans);
+    letter-spacing: -0.01em;
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
     text-wrap: balance;
+    letter-spacing: -0.02em;
   }
 
   p {
@@ -120,29 +122,29 @@
 
 @layer utilities {
   .shadow-sm-tone {
-    box-shadow: 0 1px 2px var(--shadow-color);
+    box-shadow: 0 1px 3px var(--shadow-color), 0 1px 2px var(--shadow-color);
   }
   .shadow-md-tone {
-    box-shadow: 0 4px 12px var(--shadow-color-strong);
+    box-shadow: 0 4px 16px var(--shadow-color-strong);
   }
   .shadow-lg-tone {
-    box-shadow: 0 8px 24px var(--shadow-color-strong);
+    box-shadow: 0 10px 28px var(--shadow-color-strong);
   }
   
   .transition {
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s !important;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s !important;
   }
 
-  /* Nav link - Apple Music style */
+  /* Nav link - Handcrafted tactile pill */
   .nav-link {
-    border-radius: 6px;
+    border-radius: 10px;
     background-color: transparent;
   }
   .nav-link.active {
     background-color: var(--surface-elevated) !important;
   }
 
-  /* Shimmer */
+  /* Shimmer skeleton */
   .skeleton {
     background: linear-gradient(
       90deg,
@@ -157,12 +159,12 @@
 }
 
 @layer components {
-  /* Strictly enforce button interactions */
+  /* Tactile button feedback */
   button {
-    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s !important;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s, box-shadow 0.2s !important;
   }
   button:hover {
-    box-shadow: 0 4px 12px var(--shadow-color-strong);
+    box-shadow: 0 4px 14px var(--shadow-color-strong);
   }
   button:active {
     transform: scale(0.96);
@@ -171,9 +173,8 @@
 
   /* Cards interactions */
   .cursor-pointer, .hover\:bg-zinc-800\/60:hover {
-    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s, background-color 0.2s, opacity 0.2s !important;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s, background-color 0.2s, opacity 0.2s !important;
   }
-  /* we don't want every cursor-pointer to jump if it's not a card, but the rules dictate: Cards (if clickable)... we target elements with group class specifically below if needed */
   .group.cursor-pointer:hover {
     box-shadow: 0 8px 24px var(--shadow-color-strong);
   }
@@ -182,25 +183,25 @@
     box-shadow: 0 1px 2px var(--shadow-color);
   }
 
-  /* Inputs */
+  /* Handcrafted inputs */
   input {
     transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s !important;
   }
   input:focus-visible {
     border-color: var(--accent) !important;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent) !important;
     outline: none !important;
   }
   input[type="range"]:focus-visible {
     box-shadow: none !important;
   }
   
-  /* Images fade in */
+  /* Image entry transition */
   img {
-    animation: fadeIn 0.5s ease-out;
+    animation: fadeIn 0.4s ease-out;
   }
   
-  /* Layout borders */
+  /* Borders */
   * {
     border-color: var(--border-subtle);
   }
@@ -218,7 +219,7 @@
 @keyframes fadeUp {
   0% {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(12px);
   }
   100% {
     opacity: 1;
@@ -234,18 +235,18 @@
 @keyframes modalSpring {
   0% {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.97) translateY(6px);
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: scale(1) translateY(0);
   }
 }
 
 @keyframes toastSlide {
   0% {
     opacity: 0;
-    transform: translate3d(0, -20px, 0);
+    transform: translate3d(0, -16px, 0);
   }
   100% {
     opacity: 1;
@@ -260,7 +261,7 @@
   }
 }
 
-/* Custom Minimal Scrollbar styling */
+/* Minimal Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -277,4 +278,26 @@
 }
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* Progress Slider */
+.progress-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.progress-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0;
+  height: 0;
+}
+.progress-slider::-moz-range-thumb {
+  width: 0;
+  height: 0;
+  border: 0;
+}
+.progress-slider::-webkit-slider-runnable-track {
+  -webkit-appearance: none;
+  appearance: none;
 }

@@ -87,7 +87,7 @@ export function Sidebar({
         {!isCollapsed && (
           <button
             onClick={() => setIsCollapsed(true)}
-            className="hidden md:flex text-zinc-500 hover:text-zinc-300 transition-colors p-1.5 rounded-xl hover:bg-zinc-800/50 items-center justify-center"
+            className="hidden md:flex text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors p-1.5 rounded-xl hover:bg-[var(--surface-elevated)] items-center justify-center"
             title="Collapse Sidebar"
           >
             <PanelLeftClose className="w-5 h-5" />
@@ -101,7 +101,7 @@ export function Sidebar({
           <div className="px-2 md:block hidden md:flex items-center justify-center relative -mt-2 mb-4 pb-2 border-b border-[var(--border-subtle)]/50">
             <button
               onClick={() => setIsCollapsed(false)}
-              className="text-zinc-500 hover:text-zinc-300 transition-colors p-2 rounded-xl hover:bg-zinc-800/50 flex w-full justify-center"
+              className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors p-2 rounded-xl hover:bg-[var(--surface-elevated)] flex w-full justify-center"
               title="Expand Sidebar"
             >
               <PanelLeftOpen className="w-5 h-5" />
@@ -138,7 +138,7 @@ export function Sidebar({
                 )}
                 {/* Mobile Badge dot indicator */}
                 {item.badge !== undefined && (
-                  <span className={`block md:hidden absolute top-0 right-1 w-2 h-2 rounded-full ${isActive ? 'bg-[var(--accent)]' : 'bg-zinc-500'}`} />
+                  <span className={`block md:hidden absolute top-0 right-1 w-2 h-2 rounded-full ${isActive ? 'bg-[var(--accent)]' : 'bg-[var(--text-muted)]'}`} />
                 )}
               </div>
             </button>

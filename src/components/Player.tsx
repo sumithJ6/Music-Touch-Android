@@ -12,6 +12,7 @@ const PLAYER_CONFIG = {
 };
 
 interface PlayerProps {
+  onArtistClick?: (id: string) => void;
  currentTrack: YTSong | null;
  isPlaying: boolean;
  onPlayPause: () => void;
@@ -32,7 +33,8 @@ interface PlayerProps {
 }
 
 export function Player({ 
- currentTrack, 
+  currentTrack,
+  onArtistClick, 
  isPlaying, 
  onPlayPause,
  onSetIsPlaying,
@@ -60,12 +62,15 @@ export function Player({
  const [playbackRate, setPlaybackRate] = useState(1);
  const [loop, setLoop] = useState(false);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [showVideoWarning, setShowVideoWarning] = useState(false);
+  const [isCheckingCache, setIsCheckingCache] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
     let urlToRevoke: string | null = null;
     
     if (!currentTrack) return;
+    setIsCheckingCache(true);
     const loadCached = async () => {
       try {
         const blob = await getCachedAudio(currentTrack.videoId);
@@ -76,6 +81,7 @@ export function Player({
           setBlobUrl(null);
         }
       } catch(e) { }
+      if (isMounted) setIsCheckingCache(false);
     };
     loadCached();
     
@@ -124,7 +130,35 @@ export function Player({
  const [lyricsTrigger, setLyricsTrigger] = useState(0);
  const [localLyricsError, setLocalLyricsError] = useState<string | null>(null);
 
- const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
+ const searchParams = new URLSearchParams(window.location.search);
+  const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
+  const [isVideoViewOpen, setIsVideoViewOpen] = useState(searchParams.get('video') === 'true');
+
+  // URL Sync for Now Playing
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlFullscreen = params.get('video') === 'true';
+    if (isNowPlayingOpen !== urlFullscreen) {
+      const newParams = new URLSearchParams(window.location.search);
+      if (isNowPlayingOpen) newParams.set('video', 'true');
+      else newParams.delete('video');
+      
+      const newUrl = window.location.pathname + (newParams.toString() ? '?' + newParams.toString() : '');
+      window.history.pushState(null, '', newUrl);
+    }
+  }, [isNowPlayingOpen]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      setIsNowPlayingOpen(params.get('video') === 'true');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+  }, [currentTrack?.videoId]);
  const [syncedLyrics, setSyncedLyrics] = useState<{time: number, text: string}[] | null>(null);
  const [plainLyrics, setPlainLyrics] = useState<string | null>(null);
  const [isLyricsLoading, setIsLyricsLoading] = useState(false);
@@ -137,6 +171,10 @@ export function Player({
  if (!currentTrack) return;
  let isMounted = true;
  setLyricOffset(0); // Reset offset on track change
+ setSyncedLyrics(null);
+ setPlainLyrics(null);
+ setIsLyricsLoading(true);
+
  setLocalLyricsError(null);
 
  // If there is custom overridden lyrics
@@ -222,6 +260,7 @@ export function Player({
 
  const lyricsContainerRef = useRef<HTMLDivElement>(null);
  const fullScreenLyricsContainerRef = useRef<HTMLDivElement>(null);
+  const videoLyricsContainerRef = useRef<HTMLDivElement>(null);
  
  const playerRef = useRef<ReactPlayer>(null);
  const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -247,7 +286,7 @@ export function Player({
  // Setup Media Session API and Initial Seek
  useEffect(() => {
  if (playerRef.current && currentTrack && hasSeekedRef.current !== currentTrack.videoId) {
- playerRef.current.seekTo(initialPosition || 0, 'seconds');
+ if (initialPosition > 0) { playerRef.current.seekTo(initialPosition, 'seconds'); }
  setPlayed(initialPosition || 0);
  hasSeekedRef.current = currentTrack.videoId;
  }
@@ -458,6 +497,7 @@ export function Player({
 
  const currentThumbnail = currentTrack.thumbnails?.[1]?.url || currentTrack.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop';
  const artistName = getArtistName(currentTrack.artist);
+  const artistId = Array.isArray(currentTrack.artist) ? currentTrack.artist[0]?.artistId : currentTrack.artist?.artistId;
 
  const handleSaveCustomLyrics = (synced: string, plain: string) => {
  setCustomLyricsMap(prev => {
@@ -481,63 +521,79 @@ export function Player({
  setPlayed(time);
  onPositionChange(time);
  }
- };
+};
+  return (
+    <>
+      {showVideoWarning && (
+        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-zinc-900 border border-zinc-700 p-6 rounded-2xl z-[99999] max-w-sm text-center shadow-2xl animate-in fade-in zoom-in duration-300">
+          <div className="w-12 h-12 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <h3 className="text-lg font-bold text-white mb-2">Video Mode</h3>
+          <p className="text-sm text-zinc-300 mb-4">
+            Please wait 30 to 50 seconds as the video may buffer before entering video mode. The player shouldn't be started from here, only from the video itself.
+          </p>
+          <button onClick={() => setShowVideoWarning(false)} className="bg-white text-black font-semibold px-6 py-2 rounded-full w-full hover:bg-zinc-200 transition">Understood</button>
+        </div>
+      )}
+      {/* Hidden ReactPlayer inside player */}
+      <div className={isVideoViewOpen ? "fixed inset-0 w-full h-full z-[40] bg-black pointer-events-none" : "w-0 h-0 overflow-hidden absolute opacity-0 pointer-events-none"}>
+        <ReactPlayer
+          ref={playerRef}
+          url={isCheckingCache ? undefined : (blobUrl || `https://www.youtube.com/watch?v=${currentTrack.videoId}`)}
+          playing={isPlaying && !seeking}
+          volume={activeVolume}
+          muted={isMuted}
+          playbackRate={playbackRate}
+          loop={loop}
+          playsinline={true}
+          width="100%"
+          height="100%"
+          style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}
+          progressInterval={200}
+          onReady={() => {
+            if (playerRef.current && currentTrack && hasSeekedRef.current !== currentTrack.videoId) {
+              if (initialPosition && initialPosition > 0) playerRef.current.seekTo(initialPosition, 'seconds');
+              setPlayed(initialPosition || 0);
+              hasSeekedRef.current = currentTrack.videoId;
+            }
+          }}
+          onProgress={(e: any) => {
+            if (!seeking) {
+              setPlayed(e.playedSeconds);
+              onPositionChange(e.playedSeconds);
+            }
+          }}
+          onDuration={(total: number) => {
+            setDuration(total);
+            if(onDurationUpdate) onDurationUpdate(total);
+          }}
+          onBuffer={() => setIsBuffering(true)}
+          onBufferEnd={() => setIsBuffering(false)}
+          onPlay={() => onSetIsPlaying(true)}
+          onPause={() => onSetIsPlaying(false)}
+          onEnded={() => {
+            if (!loop) {
+              onNext && onNext();
+            }
+          }}
+          config={blobUrl ? { file: { forceAudio: true } } : PLAYER_CONFIG}
+        />
+      </div>
 
- return (
- <>
- <div className="fixed bottom-0 md:bottom-4 left-0 md:left-1/2 md:-translate-x-1/2 w-full md:w-[96%] max-w-5xl bg-[var(--surface-base)]/75 backdrop-blur-2xl border-t border-[var(--border-subtle)] md:border md:rounded-2xl shadow-xl-tone z-[60] flex flex-col p-3 pt-4 md:p-3 transition duration-300 overflow-hidden">
- 
- {/* Dynamic Animated Canvas Spectrum Visualizer (Rendered in background of track container) */}
- <canvas 
- ref={canvasRef} 
- className="absolute inset-0 w-full h-full pointer-events-none -z-10 opacity-30 mix-blend-screen" 
- />
-
- {/* Hidden ReactPlayer inside player */}
- <ReactPlayer
- ref={playerRef}
- url={blobUrl || `https://www.youtube.com/watch?v=${currentTrack.videoId}`}
- playing={isPlaying && !seeking}
- volume={activeVolume}
- muted={isMuted}
- playbackRate={playbackRate}
- loop={loop}
- playsinline={true}
- width="0"
- height="0"
- progressInterval={200}
- onReady={() => {
- if (playerRef.current && currentTrack && hasSeekedRef.current !== currentTrack.videoId) {
- playerRef.current.seekTo(initialPosition || 0, 'seconds');
- setPlayed(initialPosition || 0);
- hasSeekedRef.current = currentTrack.videoId;
- }
- }}
- onProgress={(e: any) => {
- if (!seeking) {
- setPlayed(e.playedSeconds);
- onPositionChange(e.playedSeconds);
- }
- }}
- onDuration={(total: number) => { setDuration(total); if(onDurationUpdate) onDurationUpdate(total); }}
- onBuffer={() => setIsBuffering(true)}
- onBufferEnd={() => setIsBuffering(false)}
- onPlay={() => onSetIsPlaying(true)}
- onPause={() => onSetIsPlaying(false)}
- onEnded={() => {
- if (!loop) {
- onNext && onNext();
- }
- }}
- config={blobUrl ? { file: { forceAudio: true } } : PLAYER_CONFIG}
- />
+      <div className="fixed bottom-0 md:bottom-4 left-0 md:left-1/2 md:-translate-x-1/2 w-full md:w-[96%] max-w-5xl bg-[var(--surface-base)]/75 backdrop-blur-2xl border-t border-[var(--border-subtle)] md:border md:rounded-2xl shadow-xl-tone z-[60] flex flex-col p-3 pt-4 md:p-3 transition duration-300 overflow-hidden">
+        {/* Dynamic Animated Canvas Spectrum Visualizer (Rendered in background of track container) */}
+        <canvas 
+          ref={canvasRef} 
+          className="absolute inset-0 w-full h-full pointer-events-none -z-10 opacity-30 mix-blend-screen" 
+        />
 
  {/* Main Track Controls */}
  <div className="flex items-center justify-between gap-1 sm:gap-3 relative z-10 px-1 sm:px-2.5">
  
  {/* Left column: Track image and identifiers */}
  <div className="flex items-center flex-1 min-w-0 max-w-[42%] sm:max-w-[35%] md:max-w-[30%]">
- <div className="relative shrink-0 cursor-pointer group w-12 h-12 sm:w-14 sm:h-14" onClick={() => setIsNowPlayingOpen(true)}>
+ <div className="relative shrink-0 cursor-pointer group w-12 h-12 sm:w-14 sm:h-14" onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}>
  <img 
  src={currentThumbnail} 
  alt="artwork" 
@@ -548,12 +604,12 @@ export function Player({
  </div>
  </div>
  <div className="ml-4 flex-1 min-w-0 select-none flex items-center justify-between group/title">
- <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setIsNowPlayingOpen(true)}>
+ <div className="flex-1 min-w-0 cursor-pointer" onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}>
  <h4 className="text-[var(--text-primary)] md:text-base font-bold text-sm leading-tight tracking-tight hover:text-[var(--accent)] transition-colors" title={currentTrack.name}>
  {cleanSongTitle(currentTrack.name)}
  </h4>
  <div className="text-[var(--text-muted)] text-xs mt-0.5 leading-tight">
- <span className="">{artistName || 'Unknown Artist'}</span>
+ <span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors" onClick={(e) => { e.stopPropagation(); if (onArtistClick && artistId) { setIsNowPlayingOpen(false); onArtistClick(artistId); } }}>{artistName || 'Unknown Artist'}</span>
  </div>
  </div>
  {onToggleLike && (
@@ -655,6 +711,24 @@ export function Player({
  </button>
  )}
 
+        <button 
+          onClick={() => {
+            if (!isVideoViewOpen) {
+              setShowVideoWarning(true);
+              setIsVideoViewOpen(true);
+              setIsNowPlayingOpen(false); // mutually exclusive
+              setTimeout(() => setShowVideoWarning(false), 8000);
+            } else {
+              setIsVideoViewOpen(false);
+            }
+          }}
+          className={`w-10 h-10 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isVideoViewOpen ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
+          title="Toggle Video Screen"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+        </button>
+
+
  <div className="relative flex items-center shrink-0">
  <button 
  onClick={() => setShowMobileMenu(!showMobileMenu)}
@@ -664,7 +738,7 @@ export function Player({
  </button>
  
  {showMobileMenu && (
- <div className="absolute bottom-full right-0 mb-2 w-48 bg-zinc-950/98 backdrop-blur-xl border border-zinc-800 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[999] rounded-xl py-2 flex flex-col md:hidden animate-in fade-in slide-in-from-bottom-2 duration-100">
+ <div className="fixed bottom-[80px] right-4 w-48 bg-zinc-950/98 backdrop-blur-xl border border-zinc-800 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[9999] rounded-xl py-2 flex flex-col md:hidden animate-in fade-in slide-in-from-bottom-2 duration-100">
  {onToggleLike && (
  <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { onToggleLike(currentTrack); setShowMobileMenu(false); }}>
  <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : ''}`} />
@@ -722,7 +796,7 @@ export function Player({
  onVolumeChange(val);
  if (val > 0) setIsMuted(false);
  }}
- className="w-16 md:w-20 h-1 bg-[var(--border-str)] rounded-lg appearance-none cursor-pointer focus-ring"
+ className="w-16 md:w-20 h-1 rounded-lg appearance-none cursor-pointer progress-slider focus-ring" style={{ background: `linear-gradient(to right, var(--accent) ${(isMuted ? 0 : volume) * 100}%, var(--border-str) ${(isMuted ? 0 : volume) * 100}%)` }}
  />
  </div>
  </div>
@@ -739,7 +813,7 @@ export function Player({
  <span className="flex items-center gap-1"><Music className="w-2.5 h-2.5 text-blue-500" /> Synced Lyrics (Click Line to Seek)</span>
  <div className="flex gap-1.5">
  <button onClick={() => setShowManualLyricsForm(!showManualLyricsForm)} className="px-1.5 py-0.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded text-[8px] cursor-pointer" title="Search or paste lyrics manually">Relink</button>
- <button onClick={() => setIsNowPlayingOpen(true)} className="px-2 py-0.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded text-[8px] cursor-pointer">Expand</button>
+ <button onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }} className="px-2 py-0.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded text-[8px] cursor-pointer">Expand</button>
  </div>
  </span>
 
@@ -1009,77 +1083,137 @@ export function Player({
  </div>
  </div>
 
- {/* FULL SCREEN NOW PLAYING OVERLAY */}
- {isNowPlayingOpen && (
- <div className="fixed inset-0 z-[100] bg-zinc-950 flex flex-col md:flex-row shadow-2xl animate-in slide-in-from-bottom duration-300">
- <div className="absolute top-4 right-4 z-[110]">
- <button 
- onClick={() => setIsNowPlayingOpen(false)}
- className="w-10 h-10 bg-zinc-900 hover:bg-zinc-800 text-white rounded-full flex items-center justify-center transition"
- >
- <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
- </button>
- </div>
- 
- <div className="flex-1 border-b md:border-b-0 md:border-r border-zinc-900 bg-zinc-950/50 flex flex-col items-center justify-center p-8 relative overflow-hidden">
- <div className="absolute inset-0 bg-blue-500/5 blur-[100px] -z-10"></div>
- <img 
- src={currentThumbnail} 
- alt="artwork" 
- className="w-64 h-64 md:w-96 md:h-96 object-cover rounded-3xl shadow-2xl mb-8 border border-zinc-800/50 mt-12 md:mt-0" 
- />
- <h2 className="text-2xl md:text-4xl font-extrabold text-white text-center max-w-lg mb-2">{cleanSongTitle(currentTrack.name)}</h2>
- <p className="text-zinc-400 text-sm md:text-lg text-center">{artistName}</p>
- </div>
+ {/* FULL SCREEN AUDIO NOW PLAYING OVERLAY */}
+      {isNowPlayingOpen && (
+        <div className="fixed inset-0 z-[50] bg-zinc-950 flex flex-col md:flex-row shadow-2xl animate-in slide-in-from-bottom duration-300 pointer-events-auto">
+          {/* Blurred background image */}
+          <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+            <img src={currentThumbnail} alt="bg" className="w-full h-full object-cover blur-[100px] opacity-40 scale-110" />
+            <div className="absolute inset-0 bg-black/50"></div>
+          </div>
 
- <div className="flex-1 bg-zinc-950 flex flex-col relative">
- <div className="p-6 border-b border-zinc-900 select-none flex flex-row items-center justify-between">
- <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
- <Music className="w-4 h-4 text-blue-500" /> Live Lyrics
- </h3>
- {syncedLyrics && (
- <div className="flex items-center gap-3">
- <span className="text-[10px] uppercase font-bold text-zinc-500">Sync: {lyricOffset > 0 ? '+' : ''}{lyricOffset.toFixed(1)}s</span>
- <div className="flex bg-zinc-900 rounded-lg overflow-hidden border border-zinc-800">
- <button onClick={() => setLyricOffset(p => p - 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition">-0.5s</button>
- <div className="w-[1px] bg-zinc-800"></div>
- <button onClick={() => setLyricOffset(p => p + 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition">+0.5s</button>
- </div>
- </div>
- )}
- </div>
- <div className="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 scrollbar-hide text-left" ref={fullScreenLyricsContainerRef}>
- {isLyricsLoading ? (
- <div className="h-full flex items-center justify-center text-zinc-500"><Loader2 className="w-6 h-6 animate-spin" /></div>
- ) : syncedLyrics ? (
- syncedLyrics.map((lyric, idx) => {
- const isActive = idx === activeLyricIndex;
- return (
- <p 
- key={idx} 
- onClick={() => handleLyricClick(lyric.time)}
- className={`text-2xl md:text-4xl font-bold transition-all duration-300 origin-left cursor-pointer select-none ${
- isActive 
- ? 'text-white scale-[1.02]' 
- : 'text-zinc-700 hover:text-zinc-500 blur-[0.5px] scale-100'
- }`}
- >
- {lyric.text}
- </p>
- );
- })
- ) : plainLyrics ? (
- <div className="text-xl md:text-2xl text-zinc-400 font-semibold leading-relaxed whitespace-pre-wrap max-w-3xl">{plainLyrics}</div>
- ) : (
- <div className="text-xl text-zinc-600 italic h-full flex flex-col items-center justify-center">
- <Music className="w-12 h-12 text-zinc-800 mb-4" />
- <span>No lyrics available for this track</span>
- </div>
- )}
- </div>
- </div>
- </div>
- )}
- </>
- );
+          <div className="absolute top-4 left-4 z-[110] pointer-events-auto">
+            <button 
+              onClick={() => setIsNowPlayingOpen(false)}
+              className="w-12 h-12 bg-black/40 hover:bg-black/60 text-white rounded-full flex items-center justify-center transition backdrop-blur-md"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+
+          {/* Left Side: Artwork ONLY */}
+          <div className="flex-[1.2] flex flex-col items-center justify-center p-8 md:p-12 relative z-10 min-w-0 max-h-[100dvh]">
+            <div className="flex-1 w-full flex items-center justify-center min-h-0">
+               <img src={currentThumbnail} alt={currentTrack.name} className="w-full max-w-[500px] aspect-square rounded-2xl shadow-2xl object-cover border border-white/10" />
+            </div>
+          </div>
+
+          {/* Right Side: Lyrics */}
+          <div className="flex-1 bg-black/40 backdrop-blur-xl border-l border-white/5 flex flex-col relative z-10 h-full">
+            <div className="p-6 border-b border-white/5 select-none flex flex-row items-center justify-between">
+              <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-widest flex items-center gap-2">
+                <Music className="w-4 h-4 text-white" /> Lyrics
+              </h3>
+              {syncedLyrics && (
+                <div className="flex items-center gap-3">
+                  <span className="text-[10px] uppercase font-bold text-zinc-500">Sync: {lyricOffset > 0 ? '+' : ''}{lyricOffset.toFixed(1)}s</span>
+                  <div className="flex bg-black/50 rounded-lg overflow-hidden border border-white/10">
+                    <button onClick={() => setLyricOffset(p => p - 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-white/10 transition">-0.5s</button>
+                    <div className="w-[1px] bg-white/10"></div>
+                    <button onClick={() => setLyricOffset(p => p + 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-white/10 transition">+0.5s</button>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 scrollbar-hide text-left" ref={fullScreenLyricsContainerRef}>
+              {isLyricsLoading ? (
+                 <div className="h-full flex items-center justify-center text-zinc-500"><Loader2 className="w-6 h-6 animate-spin" /></div>
+              ) : syncedLyrics ? (
+                 syncedLyrics.map((lyric, idx) => {
+                   const isActive = idx === activeLyricIndex;
+                   return (
+                     <p key={idx} onClick={() => handleLyricClick(lyric.time)} className={`text-2xl md:text-3xl font-bold transition-all duration-300 origin-left cursor-pointer select-none ${isActive ? 'text-white' : 'text-white/30 hover:text-white/60'}`}>
+                       {lyric.text}
+                     </p>
+                   );
+                 })
+              ) : plainLyrics ? (
+                 <div className="text-xl md:text-2xl text-zinc-400 font-semibold leading-relaxed whitespace-pre-wrap max-w-3xl">{plainLyrics}</div>
+              ) : (
+                 <div className="text-xl text-zinc-600 italic h-full flex flex-col items-center justify-center">
+                   <Music className="w-12 h-12 text-zinc-800 mb-4" />
+                   <span>No lyrics available for this track</span>
+                 </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FULL SCREEN VIDEO OVERLAY */}
+      {isVideoViewOpen && (
+        <div className="fixed inset-0 z-[50] bg-transparent flex flex-col md:flex-row shadow-2xl animate-in slide-in-from-bottom duration-300 pointer-events-none">
+          <div className="absolute top-4 right-4 z-[110] pointer-events-auto">
+            <button 
+              onClick={() => setIsVideoViewOpen(false)}
+              className="w-10 h-10 bg-zinc-900 hover:bg-zinc-800 text-white rounded-full flex items-center justify-center transition"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          
+          <div className="flex-1 border-b md:border-b-0 md:border-r border-zinc-900/0 bg-transparent flex flex-col items-center justify-center p-8 relative overflow-hidden pointer-events-none">
+            <div className="absolute inset-0 bg-blue-500/5 blur-[100px] -z-10"></div>
+          </div>
+
+          <div className="flex-1 bg-zinc-950/80 backdrop-blur-md flex flex-col relative pointer-events-auto">
+            <div className="p-6 border-b border-zinc-900 select-none flex flex-row items-center justify-between">
+              <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
+                <Music className="w-4 h-4 text-blue-500" /> Live Lyrics
+              </h3>
+              {syncedLyrics && (
+                <div className="flex items-center gap-3">
+                  <span className="text-[10px] uppercase font-bold text-zinc-500">Sync: {lyricOffset > 0 ? '+' : ''}{lyricOffset.toFixed(1)}s</span>
+                  <div className="flex bg-zinc-900 rounded-lg overflow-hidden border border-zinc-800">
+                    <button onClick={() => setLyricOffset(p => p - 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition">-0.5s</button>
+                    <div className="w-[1px] bg-zinc-800"></div>
+                    <button onClick={() => setLyricOffset(p => p + 0.5)} className="px-3 py-1 text-xs font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition">+0.5s</button>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 scrollbar-hide text-left" ref={videoLyricsContainerRef}>
+              {isLyricsLoading ? (
+                <div className="h-full flex items-center justify-center text-zinc-500"><Loader2 className="w-6 h-6 animate-spin" /></div>
+              ) : syncedLyrics ? (
+                syncedLyrics.map((lyric, idx) => {
+                  const isActive = idx === activeLyricIndex;
+                  return (
+                    <p 
+                      key={idx} 
+                      onClick={() => handleLyricClick(lyric.time)}
+                      className={`text-2xl md:text-4xl font-bold transition-all duration-300 origin-left cursor-pointer select-none ${
+                        isActive 
+                          ? 'text-white scale-[1.02]' 
+                          : 'text-zinc-700 hover:text-zinc-500 blur-[0.5px] scale-100'
+                      }`}
+                    >
+                      {lyric.text}
+                    </p>
+                  );
+                })
+              ) : plainLyrics ? (
+                <div className="text-xl md:text-2xl text-zinc-400 font-semibold leading-relaxed whitespace-pre-wrap max-w-3xl">{plainLyrics}</div>
+              ) : (
+                <div className="text-xl text-zinc-600 italic h-full flex flex-col items-center justify-center">
+                  <Music className="w-12 h-12 text-zinc-800 mb-4" />
+                  <span>No lyrics available for this track</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }

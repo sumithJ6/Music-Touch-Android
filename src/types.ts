@@ -4,10 +4,7 @@ export interface YTThumbnail {
  height: number;
 }
 
-export interface YTArtist {
- name: string;
- browseId?: string;
-}
+export interface YTArtist { name: string; browseId?: string; artistId?: string; }
 
 export interface YTSong {
  type: string;

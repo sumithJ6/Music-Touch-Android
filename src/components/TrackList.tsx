@@ -17,6 +17,7 @@ interface TrackListProps {
  playlists?: YTPlaylist[];
  onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
  onRemoveFromPlaylist?: (track: YTSong, playlistId: string) => void;
+  onArtistClick?: (id: string) => void;
  onCreatePlaylistWithTrack?: (track: YTSong) => void;
 }
 
@@ -36,6 +37,7 @@ export function TrackList({
  onAddToPlaylist = () => {},
  onRemoveFromPlaylist,
  onCreatePlaylistWithTrack,
+  onArtistClick,
 }: TrackListProps) {
  
  const formatTime = (seconds?: number) => {

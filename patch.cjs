@@ -1,33 +1,42 @@
 const fs = require('fs');
-const path = require('path');
+const code = fs.readFileSync('src/App.tsx', 'utf8');
 
-function replaceInFile(filePath) {
-  let content = fs.readFileSync(filePath, 'utf8');
-  content = content
-    .replace(/zinc-855/g, 'zinc-800')
-    .replace(/zinc-850/g, 'zinc-800')
-    .replace(/blue-450/g, 'blue-400')
-    .replace(/zinc-750/g, 'zinc-700')
-    .replace(/zinc-350/g, 'zinc-300')
-    .replace(/zinc-550/g, 'zinc-500')
-    .replace(/zinc-555/g, 'zinc-500')
-    .replace(/red-550/g, 'red-500')
-    .replace(/zinc-150/g, 'zinc-200')
-    .replace(/zinc-450/g, 'zinc-400');
-  fs.writeFileSync(filePath, content, 'utf8');
-  console.log(`Replaced in ${filePath}`);
-}
-
-function processDir(dir) {
-  const files = fs.readdirSync(dir);
-  for (const file of files) {
-    const fullPath = path.join(dir, file);
-    if (fs.statSync(fullPath).isDirectory()) {
-      processDir(fullPath);
-    } else if (fullPath.endsWith('.tsx') || fullPath.endsWith('.ts')) {
-      replaceInFile(fullPath);
+const injection = `
+  // URL Sync
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const currentView = params.get('view') || 'explore';
+    const currentQ = params.get('q') || '';
+    const currentTab = params.get('tab') || 'all';
+    const currentAlbum = params.get('album') || '';
+    const currentArtist = params.get('artist') || '';
+    
+    if (viewMode !== currentView || currentSearchQuery !== currentQ || activeSearchTab !== currentTab || (selectedAlbumId||'') !== currentAlbum || (selectedArtistId||'') !== currentArtist) {
+      const newParams = new URLSearchParams();
+      if (viewMode !== 'explore') newParams.set('view', viewMode);
+      if (currentSearchQuery) newParams.set('q', currentSearchQuery);
+      if (activeSearchTab !== 'all') newParams.set('tab', activeSearchTab);
+      if (selectedAlbumId) newParams.set('album', selectedAlbumId);
+      if (selectedArtistId) newParams.set('artist', selectedArtistId);
+      
+      const newUrl = window.location.pathname + (newParams.toString() ? '?' + newParams.toString() : '');
+      window.history.pushState(null, '', newUrl);
     }
-  }
-}
+  }, [viewMode, currentSearchQuery, activeSearchTab, selectedAlbumId, selectedArtistId]);
 
-processDir('./src');
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      setViewMode((params.get('view') as any) || 'explore');
+      setCurrentSearchQuery(params.get('q') || "");
+      setActiveSearchTab(params.get('tab') || "all");
+      setSelectedAlbumId(params.get('album') || null);
+      setSelectedArtistId(params.get('artist') || null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+`;
+
+const updatedCode = code.replace('// Internet connectivity monitor', injection + '\n  // Internet connectivity monitor');
+fs.writeFileSync('src/App.tsx', updatedCode);

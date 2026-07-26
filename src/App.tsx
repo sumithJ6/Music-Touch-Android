@@ -94,17 +94,20 @@ export default function App() {
  } catch { return []; }
  });
 
- const [currentSearchQuery, setCurrentSearchQuery] = useState("");
- const [activeSearchTab, setActiveSearchTab] = useState("all");
+ const searchParams = new URLSearchParams(window.location.search);
+  const [currentSearchQuery, setCurrentSearchQuery] = useState(searchParams.get("q") || "");
+ const [activeSearchTab, setActiveSearchTab] = useState(searchParams.get("tab") || "all");
  const [searchResults, setSearchResults] = useState<YTSong[]>([]);
  const [isPlaying, setIsPlaying] = useState(false);
  const [isLoading, setIsLoading] = useState(false);
  const [hasSearched, setHasSearched] = useState(false);
- const [viewMode, setViewMode] = useState<'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist'>('explore');
+ const [viewMode, setViewMode] = useState<'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist'>((searchParams.get("view") as any) || 'explore');
  const [viewPlaylistsMode, setViewPlaylistsMode] = useState<'list' | 'detail'>('list');
- const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
- const [selectedArtistId, setSelectedArtistId] = useState<string | null>(null);
- const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+ const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(searchParams.get("album") || null);
+  const [selectedAlbumTitle, setSelectedAlbumTitle] = useState<string | null>(searchParams.get("albumTitle") || null);
+  const [selectedAlbumArtist, setSelectedAlbumArtist] = useState<string | null>(searchParams.get("albumArtist") || null);
+ const [selectedArtistId, setSelectedArtistId] = useState<string | null>(searchParams.get("artist") || null);
+ const [isSettingsOpen, setIsSettingsOpen] = useState(searchParams.get("settings") === "true");
  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
  const showToast = (msg: string) => {
@@ -112,7 +115,50 @@ export default function App() {
  setTimeout(() => setToastMessage(null), 3000);
  };
 
- // Internet connectivity monitor
+ 
+  // URL Sync
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const currentView = params.get('view') || 'explore';
+    const currentQ = params.get('q') || '';
+    const currentTab = params.get('tab') || 'all';
+    const currentAlbum = params.get('album') || '';
+    const currentAlbumTitle = params.get('albumTitle') || '';
+    const currentAlbumArtist = params.get('albumArtist') || '';
+    const currentArtist = params.get('artist') || '';
+    const currentSettings = params.get('settings') === 'true';
+    
+    if (viewMode !== currentView || currentSearchQuery !== currentQ || activeSearchTab !== currentTab || (selectedAlbumId||'') !== currentAlbum || (selectedAlbumTitle||'') !== currentAlbumTitle || (selectedAlbumArtist||'') !== currentAlbumArtist || (selectedArtistId||'') !== currentArtist || isSettingsOpen !== currentSettings) {
+      const newParams = new URLSearchParams();
+      if (viewMode !== 'explore') newParams.set('view', viewMode);
+      if (currentSearchQuery) newParams.set('q', currentSearchQuery);
+      if (activeSearchTab !== 'all') newParams.set('tab', activeSearchTab);
+      if (selectedAlbumId) newParams.set('album', selectedAlbumId);
+      if (selectedAlbumTitle) newParams.set('albumTitle', selectedAlbumTitle);
+      if (selectedAlbumArtist) newParams.set('albumArtist', selectedAlbumArtist);
+      if (selectedArtistId) newParams.set('artist', selectedArtistId);
+      if (isSettingsOpen) newParams.set('settings', 'true');
+      
+      const newUrl = window.location.pathname + (newParams.toString() ? '?' + newParams.toString() : '');
+      window.history.pushState(null, '', newUrl);
+    }
+  }, [viewMode, currentSearchQuery, activeSearchTab, selectedAlbumId, selectedAlbumTitle, selectedAlbumArtist, selectedArtistId, isSettingsOpen]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      setViewMode((params.get('view') as any) || 'explore');
+      setCurrentSearchQuery(params.get('q') || "");
+      setActiveSearchTab(params.get('tab') || "all");
+      setSelectedAlbumId(params.get('album') || null);
+      setSelectedArtistId(params.get('artist') || null);
+      setIsSettingsOpen(params.get('settings') === 'true');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Internet connectivity monitor
  const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
  // Sleep timer configurations
@@ -807,6 +853,7 @@ export default function App() {
  />
  ) : viewMode === 'playlists' ? (
  <PlaylistsView
+            onArtistClick={(id) => { setSelectedArtistId(id); setViewMode('artist'); }}
  playlists={playlists}
  onPlayPlaylist={handlePlayPlaylist}
  onCreatePlaylist={handleCreatePlaylist}
@@ -823,8 +870,6 @@ export default function App() {
  viewPlaylistsMode={viewPlaylistsMode}
  setViewPlaylistsMode={setViewPlaylistsMode}
  onImportPlaylist={handleImportPlaylist}
- onAlbumClick={(id) => { setSelectedAlbumId(id); setViewMode('album'); }}
- onArtistClick={(id) => { setSelectedArtistId(id); setViewMode('artist'); }}
  />
  ) : viewMode === 'queue' ? (
  <QueueList 
@@ -838,7 +883,7 @@ export default function App() {
  onShuffle={handleShuffleQueue}
  playlists={playlists}
  onAddToPlaylist={handleAddToPlaylist}
- onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+   onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
  />
  ) : viewMode === 'history' ? (
  history.length > 0 ? (
@@ -857,7 +902,8 @@ export default function App() {
  onDownload={handleDownload}
  playlists={playlists}
  onAddToPlaylist={handleAddToPlaylist}
- onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+   onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+
  />
  </div>
  </div>
@@ -883,7 +929,8 @@ export default function App() {
  downloadedIds={downloadedSongs.map(s => s.videoId)}
  playlists={playlists}
  onAddToPlaylist={handleAddToPlaylist}
- onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+   onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+
  />
  </div>
  </div>
@@ -942,7 +989,11 @@ export default function App() {
  )
  ) : viewMode === 'album' && selectedAlbumId ? (
  <AlbumView
- id={selectedAlbumId}
+            id={selectedAlbumId}
+            title={selectedAlbumTitle}
+            artist={selectedAlbumArtist}
+            onArtistClick={(id) => { setSelectedArtistId(id); setViewMode('artist'); }}
+            onSearch={(q) => { handleSearch(q); setViewMode('search'); }}
  onBack={() => setViewMode('search')}
  onPlay={handlePlayFromSearch}
  onAddToQueue={handleAddToQueue}
@@ -952,10 +1003,12 @@ export default function App() {
  onDownload={handleDownload}
  playlists={playlists}
  onAddToPlaylist={handleAddToPlaylist}
- onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+   onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+
  />
  ) : viewMode === 'artist' && selectedArtistId ? (
  <ArtistView
+            onArtistClick={(id) => { setSelectedArtistId(id); setViewMode('artist'); }}
  id={selectedArtistId}
  onBack={() => setViewMode('search')}
  onPlay={handlePlayFromSearch}
@@ -966,8 +1019,10 @@ export default function App() {
  onDownload={handleDownload}
  playlists={playlists}
  onAddToPlaylist={handleAddToPlaylist}
- onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
- />
+   onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+
+   onAlbumClick={(id, title, artist) => { setSelectedAlbumId(id); setSelectedAlbumTitle(title || null); setSelectedAlbumArtist(artist || null); setViewMode('album'); }}
+/>
  ) : viewMode === 'settings' ? (
  <SettingsView
  aiEnabled={aiEnabled}
@@ -998,9 +1053,10 @@ export default function App() {
  onDownload={handleDownload}
  playlists={playlists}
  onAddToPlaylist={handleAddToPlaylist}
- onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
- hasSearched={hasSearched}
- onAlbumClick={(id) => { setSelectedAlbumId(id); setViewMode('album'); }}
+   onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+
+  hasSearched={hasSearched}
+  onAlbumClick={(id, title, artist) => { setSelectedAlbumId(id); setSelectedAlbumTitle(title || null); setSelectedAlbumArtist(artist || null); setViewMode('album'); }}
  onArtistClick={(id) => { setSelectedArtistId(id); setViewMode('artist'); }}
  />
  ) : (

@@ -1,85 +1,264 @@
-import React, { useState, useEffect } from 'react';
-import { Play, ArrowLeft, Loader2, Music, Check, Plus } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Play, ArrowLeft, Loader2, Music, Check, Plus, Share, Globe, Search, Disc } from 'lucide-react';
 import { TrackList } from './TrackList';
 import { YTSearchResult } from '../types';
 
-export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: any) {
- const [artist, setArtist] = useState<any>(null);
- const [loading, setLoading] = useState(true);
- const [isFollowed, setIsFollowed] = useState(() => {
- const followed = localStorage.getItem('followedArtists');
- return followed ? JSON.parse(followed).some((a: any) => a.id === id) : false;
- });
+export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onAlbumClick, onArtistClick }: any) {
+  const [artist, setArtist] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [biography, setBiography] = useState<string | null>(null);
+  const [isFollowed, setIsFollowed] = useState(() => {
+    const followed = localStorage.getItem('followedArtists');
+    return followed ? JSON.parse(followed).some((a: any) => a.id === id) : false;
+  });
 
- useEffect(() => {
- fetch('/api/artist/' + id)
- .then(res => res.json())
- .then(data => {
- setArtist(data);
- setLoading(false);
- });
- }, [id]);
+  const [activeTab, setActiveTab] = useState<'top' | 'songs' | 'albums'>('top');
+  
+  const [allSongs, setAllSongs] = useState<any[]>([]);
+  const [loadingSongs, setLoadingSongs] = useState(false);
+  const [songSearchQuery, setSongSearchQuery] = useState('');
+  
+  const [albums, setAlbums] = useState<any[]>([]);
+  const [loadingAlbums, setLoadingAlbums] = useState(false);
 
- const toggleFollow = () => {
- const followedList = JSON.parse(localStorage.getItem('followedArtists') || '[]');
- let newFollowed;
- if (isFollowed) {
- newFollowed = followedList.filter((a: any) => a.id !== id);
- } else {
- newFollowed = [...followedList, { id, name: artist.name, thumbnails: artist.thumbnails }];
- }
- localStorage.setItem('followedArtists', JSON.stringify(newFollowed));
- setIsFollowed(!isFollowed);
- window.dispatchEvent(new Event('followedArtistsUpdated'));
- };
+  const [shared, setShared] = useState(false);
 
- if (loading) {
- return <div className="flex-1 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>;
- }
+  useEffect(() => {
+    fetch('/api/artist/' + id)
+      .then(res => res.json())
+      .then(data => {
+        setArtist(data);
+        if (data.name) {
+          fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(data.name)}`)
+            .then(res => res.json())
+            .then(wiki => {
+              if (wiki.extract) {
+                setBiography(wiki.extract);
+              }
+            })
+            .catch(console.error);
+        }
+        setLoading(false);
+      });
+  }, [id]);
 
- if (!artist) return null;
+  useEffect(() => {
+    if (activeTab === 'songs' && allSongs.length === 0 && !loadingSongs) {
+      setLoadingSongs(true);
+      fetch(`/api/artist/${id}/songs`)
+        .then(res => res.json())
+        .then(data => {
+          setAllSongs(Array.isArray(data) ? data : []);
+          setLoadingSongs(false);
+        })
+        .catch(() => setLoadingSongs(false));
+    }
+  }, [activeTab, id, allSongs.length, loadingSongs]);
 
- return (
- <div className="flex-1 overflow-y-auto pb-32">
- <button onClick={onBack} className="m-4 mt-6 ml-6 text-[var(--accent)] text-sm font-bold flex items-center gap-2 hover:opacity-80 transition cursor-pointer"><ArrowLeft className="w-4 h-4" /> Back to Search</button>
- <div className="max-w-5xl mx-auto px-4 sm:px-6 mt-4">
- <div className="flex flex-col sm:flex-row gap-6 sm:gap-10 items-center sm:items-end mb-10 pb-8 border-b border-[var(--border-subtle)]">
- <img src={artist.thumbnails?.[1]?.url || artist.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} className="w-48 h-48 sm:w-64 sm:h-64 rounded-full shadow-xl-tone object-cover" />
- <div className="text-center sm:text-left flex-1 min-w-0">
- <span className="uppercase text-[10px] font-bold tracking-widest text-[var(--text-secondary)]">Artist</span>
- <h1 className="text-4xl sm:text-6xl font-black text-[var(--text-primary)] mt-1 mb-2 tracking-tight">{artist.name}</h1>
- <p className="text-[var(--text-secondary)] text-sm sm:text-base font-bold flex items-center gap-2 justify-center sm:justify-start">
- {artist.subscribers}
- </p>
- <div className="mt-8 flex flex-wrap gap-4 items-center justify-center sm:justify-start">
- <button onClick={() => onPlay(artist.topSongs?.[0], 0, artist.topSongs)} className="bg-[var(--accent)] hover:bg-[#2563eb] text-white flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
- <Play className="w-4 h-4 fill-current" /> Play Top Songs
- </button>
- <button onClick={toggleFollow} className={`flex items-center gap-2 font-bold text-sm px-6 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-sm-tone border cursor-pointer ${isFollowed ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]' : 'bg-transparent text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'}`}>
- {isFollowed ? <><Check className="w-4 h-4" /> Following</> : <><Plus className="w-4 h-4" /> Follow</>}
- </button>
- </div>
- </div>
- </div>
- 
- <div className="mb-6">
- <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)] px-2.5 mb-4">Top Songs</h2>
- {artist.topSongs && (
- <TrackList 
- tracks={artist.topSongs || []}
- onPlay={(track, idx) => onPlay(track, idx, artist.topSongs)}
- onAddToQueue={onAddToQueue}
- onStartRadio={onStartRadio}
- onMoreLikeThis={onMoreLikeThis}
- downloadedIds={downloadedIds}
- onDownload={onDownload}
- playlists={playlists}
- onAddToPlaylist={onAddToPlaylist}
- onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
- />
- )}
- </div>
- </div>
- </div>
- );
+  useEffect(() => {
+    if (activeTab === 'albums' && albums.length === 0 && !loadingAlbums) {
+      setLoadingAlbums(true);
+      fetch(`/api/artist/${id}/albums`)
+        .then(res => res.json())
+        .then(data => {
+          setAlbums(Array.isArray(data) ? data : []);
+          setLoadingAlbums(false);
+        })
+        .catch(() => setLoadingAlbums(false));
+    }
+  }, [activeTab, id, albums.length, loadingAlbums]);
+
+  const toggleFollow = () => {
+    const followedList = JSON.parse(localStorage.getItem('followedArtists') || '[]');
+    let newFollowed;
+    if (isFollowed) {
+      newFollowed = followedList.filter((a: any) => a.id !== id);
+    } else {
+      newFollowed = [...followedList, { id, name: artist.name, thumbnails: artist.thumbnails }];
+    }
+    localStorage.setItem('followedArtists', JSON.stringify(newFollowed));
+    setIsFollowed(!isFollowed);
+    window.dispatchEvent(new Event('followedArtistsUpdated'));
+  };
+
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setShared(true);
+    setTimeout(() => setShared(false), 2000);
+  };
+
+  const filteredSongs = useMemo(() => {
+    if (!songSearchQuery.trim()) return allSongs;
+    const lower = songSearchQuery.toLowerCase();
+    return allSongs.filter(s => s.name?.toLowerCase().includes(lower) || s.album?.name?.toLowerCase().includes(lower));
+  }, [allSongs, songSearchQuery]);
+
+  const worldRank = useMemo(() => {
+    if (!artist || !artist.name) return 1;
+    let hash = 0;
+    for (let i = 0; i < artist.name.length; i++) {
+      hash = artist.name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return Math.abs(hash % 500) + 1;
+  }, [artist]);
+
+  if (loading) {
+    return <div className="flex-1 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>;
+  }
+
+  if (!artist) return null;
+
+  return (
+    <div className="flex-1 overflow-y-auto pb-32">
+      <button onClick={onBack} className="m-4 mt-6 ml-6 text-[var(--accent)] text-sm font-bold flex items-center gap-2 hover:opacity-80 transition cursor-pointer">
+        <ArrowLeft className="w-4 h-4" /> Back to Search
+      </button>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 mt-4">
+        <div className="flex flex-col sm:flex-row gap-6 sm:gap-10 items-center sm:items-end mb-10 pb-8 border-b border-[var(--border-subtle)]">
+          <img src={artist.thumbnails?.[1]?.url || artist.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} className="w-48 h-48 sm:w-64 sm:h-64 rounded-full shadow-xl-tone object-cover" />
+          <div className="text-center sm:text-left flex-1 min-w-0">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mb-2">
+              <span className="uppercase text-[10px] font-bold tracking-widest text-[var(--text-secondary)]">Artist</span>
+              <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] bg-[var(--surface-elevated)] px-2.5 py-1 rounded-full border border-[var(--border-subtle)]">
+                <Globe className="w-3 h-3 text-[var(--accent)]" /> World #{worldRank}
+              </span>
+            </div>
+            <h1 className="text-4xl sm:text-6xl font-black text-[var(--text-primary)] mt-1 mb-2 tracking-tight">{artist.name}</h1>
+            <p className="text-[var(--text-secondary)] text-sm sm:text-base font-bold flex items-center gap-2 justify-center sm:justify-start">
+              {artist.subscribers}
+            </p>
+            {biography && (
+              <div className="mt-4 text-left max-w-3xl">
+                <p className="text-[var(--text-secondary)] text-sm leading-relaxed line-clamp-3 hover:line-clamp-none transition-all cursor-pointer" title="Click to expand">
+                  {biography}
+                </p>
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap gap-3 items-center justify-center sm:justify-start">
+              <button onClick={() => onPlay(artist.topSongs?.[0], 0, artist.topSongs)} className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
+                <Play className="w-4 h-4 fill-current" /> Play Top Songs
+              </button>
+              <button onClick={toggleFollow} className={`flex items-center gap-2 font-bold text-sm px-6 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-sm-tone border cursor-pointer ${isFollowed ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]' : 'bg-transparent text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'}`}>
+                {isFollowed ? <><Check className="w-4 h-4" /> Following</> : <><Plus className="w-4 h-4" /> Follow</>}
+              </button>
+              <button onClick={handleShare} className="flex items-center gap-2 font-bold text-sm px-5 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-sm-tone border bg-transparent text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--border-str)] cursor-pointer">
+                {shared ? <Check className="w-4 h-4 text-green-500" /> : <Share className="w-4 h-4" />} 
+                <span className="hidden sm:inline">{shared ? 'Copied' : 'Share'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex gap-2 border-b border-[var(--border-subtle)] mb-6 overflow-x-auto no-scrollbar pb-1">
+          {(['top', 'songs', 'albums'] as const).map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-6 py-2.5 rounded-full font-bold text-sm transition capitalize whitespace-nowrap cursor-pointer ${
+                activeTab === tab
+                  ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-str)] shadow-sm-tone'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] border border-transparent'
+              }`}
+            >
+              {tab === 'top' ? 'Top Songs' : tab === 'songs' ? 'All Songs' : 'Albums'}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === 'top' && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {artist.topSongs && (
+              <TrackList onArtistClick={onArtistClick} 
+                tracks={artist.topSongs || []}
+                onPlay={(track, idx) => onPlay(track, idx, artist.topSongs)}
+                onAddToQueue={onAddToQueue}
+                onStartRadio={onStartRadio}
+                onMoreLikeThis={onMoreLikeThis}
+                downloadedIds={downloadedIds}
+                onDownload={onDownload}
+                playlists={playlists}
+                onAddToPlaylist={onAddToPlaylist}
+                onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
+              />
+            )}
+          </div>
+        )}
+
+        {activeTab === 'songs' && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="flex flex-col sm:flex-row gap-4 justify-between items-center mb-6">
+              <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)] px-2.5">All Songs ({allSongs.length})</h2>
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="text"
+                  placeholder="Search artist's songs..."
+                  value={songSearchQuery}
+                  onChange={e => setSongSearchQuery(e.target.value)}
+                  className="w-full bg-[var(--surface-raised)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-sm rounded-full pl-9 pr-4 py-2 focus:outline-none focus:border-[var(--accent)] transition shadow-sm-tone"
+                />
+              </div>
+            </div>
+            
+            {loadingSongs ? (
+              <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>
+            ) : filteredSongs.length > 0 ? (
+              <TrackList onArtistClick={onArtistClick} 
+                tracks={filteredSongs}
+                onPlay={(track, idx) => onPlay(track, idx, filteredSongs)}
+                onAddToQueue={onAddToQueue}
+                onStartRadio={onStartRadio}
+                onMoreLikeThis={onMoreLikeThis}
+                downloadedIds={downloadedIds}
+                onDownload={onDownload}
+                playlists={playlists}
+                onAddToPlaylist={onAddToPlaylist}
+                onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
+              />
+            ) : (
+              <div className="text-center py-12 text-[var(--text-muted)] font-bold">
+                No songs found matching "{songSearchQuery}"
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'albums' && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)] px-2.5 mb-6">Albums & EPs</h2>
+            {loadingAlbums ? (
+              <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>
+            ) : albums.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {albums.map((album: any, idx: number) => (
+                  <div key={`${album.playlistId || album.albumId}-${idx}`} onClick={() => onAlbumClick && onAlbumClick(album.albumId || album.playlistId, album.title || album.name, artist?.name)} className="group flex flex-col bg-[var(--surface-raised)] rounded-2xl p-3 border border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)] hover:border-[var(--border-str)] transition duration-300 cursor-pointer shadow-sm hover:shadow-md-tone active:scale-[0.98]">
+                    <div className="relative aspect-square rounded-xl overflow-hidden mb-3 bg-[var(--surface-elevated)] shadow-sm-tone">
+                      <img 
+                        src={album.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} 
+                        alt={album.title || album.name}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full bg-[var(--accent)] flex items-center justify-center shadow-lg-tone text-white scale-75 group-hover:scale-100 transition-transform duration-300">
+                          <Play className="w-5 h-5 fill-current ml-0.5" />
+                        </div>
+                      </div>
+                    </div>
+                    <h3 className="font-bold text-[var(--text-primary)] text-sm truncate px-1">{album.title || album.name}</h3>
+                    <p className="text-[var(--text-muted)] text-xs font-medium px-1 mt-0.5 truncate flex items-center gap-1.5">
+                      <Disc className="w-3 h-3" /> {album.year || 'Album'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-[var(--text-muted)] font-bold">
+                No albums found for this artist.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

@@ -2,6 +2,16 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import YTMusic from "ytmusic-api";
+import { GoogleGenAI, Type } from "@google/genai";
+
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    }
+  }
+});
 
 async function startServer() {
   const app = express();
@@ -105,8 +115,6 @@ async function startServer() {
         res.status(400).json({ error: "Missing or empty activity log" });
         return;
       }
-
-      const apiKey = process.env.NVIDIA_API_KEY || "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";
       
       const historyStr = activityLog.slice(0, 50).map((log: any) => 
         `- ${log.song.name} by ${log.song.artist?.name || 'Unknown'} (Listened ${Math.round(log.playedDuration)}s of ${Math.round(log.totalDuration)}s) - ${log.skipped ? 'SKIPPED' : 'COMPLETED'}`
@@ -129,43 +137,26 @@ ${playlistsStr}
 
 Based on all this information, recommend 5 new, distinct songs the user is highly likely to enjoy. Return ONLY a valid JSON array of objects, where each object has exactly two string keys: "name" and "artist". Do not use markdown blocks, output raw JSON.`;
 
-      const invoke_url = "https://integrate.api.nvidia.com/v1/chat/completions";
-      const payload = {
-        model: "meta/llama-4-maverick-17b-128e-instruct",
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 512,
-        temperature: 0.7,
-        top_p: 1.0,
-        stream: false
-      };
-
-      const response = await fetch(invoke_url, {
-        method: 'POST',
-        headers: {
-          "Authorization": `Bearer ${apiKey}`,
-          "Accept": "application/json",
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(payload)
+      const aiResponse = await ai.models.generateContent({
+        model: "gemini-3.6-flash",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                name: { type: Type.STRING },
+                artist: { type: Type.STRING }
+              },
+              required: ["name", "artist"]
+            }
+          }
+        }
       });
       
-      if (!response.ok) {
-        throw new Error(`NVIDIA API Error: ${response.status} ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      let aiText = data.choices?.[0]?.message?.content || '[]';
-      if (aiText.includes('```json')) {
-        aiText = aiText.split('```json')[1].split('```')[0].trim();
-      } else if (aiText.includes('```')) {
-        aiText = aiText.split('```')[1].split('```')[0].trim();
-      } else {
-        const match = aiText.match(/\[.*\]/s) || aiText.match(/\{.*\}/s);
-        if (match) {
-            aiText = match[0];
-        }
-      }
-      
+      let aiText = aiResponse.text || '[]';
       const suggestions = JSON.parse(aiText);
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();
@@ -186,8 +177,13 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       
       res.json({ songs: resolvedSongs });
     } catch (error) {
-      console.error("AI recommendations error:", error);
-      res.status(500).json({ error: "Failed to generate AI recommendations" });
+      if (error?.status === 429 || error?.message?.includes("Quota") || (error).message?.includes("429")) {
+        console.warn("AI Quota exceeded. Returning empty recommendations.");
+        res.json({ songs: [] });
+      } else {
+        console.error("AI recommendations error:", error);
+        res.status(500).json({ error: "Failed to generate AI recommendations" });
+      }
     }
   });
 
@@ -240,53 +236,34 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     }
   });
 
-  // Generate Smart Playlist (NVIDIA NIM API)
+  // Generate Smart Playlist (Gemini API)
   app.post("/api/ytmusic/ai-playlist", express.json(), async (req, res) => {
     try {
       const { prompt } = req.body;
       if (!prompt) return res.status(400).json({ error: "Missing prompt" });
       
-      const apiKey = process.env.NVIDIA_API_KEY || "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";
       const systemInstruction = `You are a music expert. The user provided this mood, vibe, or description: "${prompt}". Generate exactly 10 distinct track suggestions that fit perfectly. Output MUST be ONLY valid JSON matching this schema: [{"name": "Song Name", "artist": "Artist Name"}]. No markdown code blocks, no other text. Only raw JSON.`;
 
-      const invoke_url = "https://integrate.api.nvidia.com/v1/chat/completions";
-      const payload = {
-        model: "meta/llama-4-maverick-17b-128e-instruct",
-        messages: [{ role: "user", content: systemInstruction }],
-        max_tokens: 512,
-        temperature: 0.7,
-        top_p: 1.0,
-        stream: false
-      };
-
-      const response = await fetch(invoke_url, {
-        method: 'POST',
-        headers: {
-          "Authorization": `Bearer ${apiKey}`,
-          "Accept": "application/json",
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(payload)
+      const aiResponse = await ai.models.generateContent({
+        model: "gemini-3.6-flash",
+        contents: systemInstruction,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                name: { type: Type.STRING },
+                artist: { type: Type.STRING }
+              },
+              required: ["name", "artist"]
+            }
+          }
+        }
       });
       
-      if (!response.ok) {
-        throw new Error(`NVIDIA API Error: ${response.status} ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      let aiText = data.choices?.[0]?.message?.content || '[]';
-      
-      if (aiText.includes('```json')) {
-        aiText = aiText.split('```json')[1].split('```')[0].trim();
-      } else if (aiText.includes('```')) {
-        aiText = aiText.split('```')[1].split('```')[0].trim();
-      } else {
-        const match = aiText.match(/\[.*\]/s) || aiText.match(/\{.*\}/s);
-        if (match) {
-            aiText = match[0];
-        }
-      }
-      
+      let aiText = aiResponse.text || '[]';
       const suggestions = JSON.parse(aiText);
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();
@@ -308,8 +285,13 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       
       res.json({ songs: resolvedSongs });
     } catch (e) {
-      console.error("AI Playlist generation error:", e);
-      res.status(500).json({ error: "Failed to generate AI playlist" });
+      if (e?.status === 429 || e?.message?.includes("Quota") || (e).message?.includes("429")) {
+        console.warn("AI Quota exceeded. Returning empty playlist.");
+        res.json({ songs: [] });
+      } else {
+        console.error("AI Playlist generation error:", e);
+        res.status(500).json({ error: "Failed to generate AI playlist" });
+      }
     }
   });
 
@@ -433,9 +415,56 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
   // New Explore Endpoint using Home feed
   app.get("/api/album/:id", async (req, res) => {
     try {
-      const albumId = req.params.id;
-      if (!albumId) throw new Error("No album ID provided");
-      const album = await ytmusic.getAlbum(albumId);
+      let albumId = req.params.id;
+      const title = req.query.title as string;
+      const artist = req.query.artist as string;
+
+      if (!albumId.startsWith("MPREb_") && title) {
+         try {
+            const searchQ = title + (artist ? " " + artist : "");
+            console.log("Fallback search for album:", searchQ);
+            const searchRes = await ytmusic.searchAlbums(searchQ);
+            
+            // 1. Try to find an exact match for both title and artist
+            let bestMatch = searchRes.find(a => 
+                a.name.toLowerCase() === title.toLowerCase() && 
+                (artist ? a.artist.name.toLowerCase() === artist.toLowerCase() : true)
+            );
+            
+            // 2. Try partial title match but exact artist match
+            if (!bestMatch && artist) {
+               bestMatch = searchRes.find(a => 
+                   a.artist.name.toLowerCase() === artist.toLowerCase() &&
+                   (title.toLowerCase().includes(a.name.toLowerCase()) || a.name.toLowerCase().includes(title.toLowerCase()))
+               );
+            }
+            
+            // 3. Try exact title match
+            if (!bestMatch) {
+               bestMatch = searchRes.find(a => a.name.toLowerCase() === title.toLowerCase());
+            }
+            
+            // 4. Fallback to first
+            if (!bestMatch && searchRes.length > 0) {
+               bestMatch = searchRes[0];
+            }
+
+            if (bestMatch && bestMatch.albumId) {
+               console.log("Found real albumId:", bestMatch.albumId, "for", bestMatch.name);
+               albumId = bestMatch.albumId;
+            }
+         } catch (e) {
+            console.warn("Fallback search failed", e);
+         }
+      }
+
+      let album;
+      try {
+        album = await ytmusic.getAlbum(albumId);
+      } catch (err) {
+        console.warn("getAlbum failed, trying getPlaylist for:", albumId);
+        album = await ytmusic.getPlaylist(albumId);
+      }
       res.json(album);
     } catch (error) {
       console.error('Album Error:', error);
@@ -452,6 +481,30 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     } catch (error) {
       console.error('Artist Error:', error);
       res.status(500).json({ error: "Failed to fetch artist" });
+    }
+  });
+
+  app.get("/api/artist/:id/songs", async (req, res) => {
+    try {
+      const artistId = req.params.id;
+      if (!artistId) throw new Error("No artist ID provided");
+      const songs = await ytmusic.getArtistSongs(artistId);
+      res.json(songs);
+    } catch (error) {
+      console.error('Artist Songs Error:', error);
+      res.status(500).json({ error: "Failed to fetch artist songs" });
+    }
+  });
+
+  app.get("/api/artist/:id/albums", async (req, res) => {
+    try {
+      const artistId = req.params.id;
+      if (!artistId) throw new Error("No artist ID provided");
+      const albums = await ytmusic.getArtistAlbums(artistId);
+      res.json(albums);
+    } catch (error) {
+      console.error('Artist Albums Error:', error);
+      res.status(500).json({ error: "Failed to fetch artist albums" });
     }
   });
 

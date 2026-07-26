@@ -1,0 +1,3 @@
+  onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+  hasSearched={hasSearched}
+  onAlbumClick={(id) => { setSelectedAlbumId(id); setViewMode('album'); }}

@@ -20,7 +20,7 @@ interface PlaylistsViewProps {
  viewPlaylistsMode: 'list' | 'detail';
  setViewPlaylistsMode: (mode: 'list' | 'detail') => void;
  onImportPlaylist?: (playlist: YTPlaylist) => void;
- onAlbumClick?: (id: string) => void;
+ onAlbumClick?: (id: string, title?: string, artist?: string) => void;
  onArtistClick?: (id: string) => void;
 }
 
@@ -42,7 +42,7 @@ export function PlaylistsView({
  setViewPlaylistsMode,
  onImportPlaylist,
  onAlbumClick,
- onArtistClick,
+  onArtistClick,
 }: PlaylistsViewProps) {
  const [selectedPlaylist, setSelectedPlaylist] = useState<YTPlaylist | null>(null);
  const [showCreateModal, setShowCreateModal] = useState(false);
@@ -344,11 +344,11 @@ export function PlaylistsView({
  </div>
  ) : (
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
- {playlists.map((playlist) => {
+ {playlists.map((playlist, idx) => {
  const firstImage = playlist.songs[0]?.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop';
  return (
  <div
- key={playlist.id}
+ key={`${playlist.id}-${idx}`}
  onClick={() => handleOpenPlaylist(playlist)}
  className="group bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800 rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-blue-500/20 shadow-md hover:shadow-blue-500/2 transition-all duration-300 relative overflow-hidden"
  >
@@ -386,10 +386,10 @@ export function PlaylistsView({
  <div className="pt-8 border-t border-zinc-900 space-y-4">
  <h3 className="text-sm font-semibold tracking-wide text-zinc-500 uppercase">Saved Albums</h3>
  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
- {savedAlbums.map((album) => (
+ {savedAlbums.map((album, idx) => (
  <div
- key={album.id}
- onClick={() => onAlbumClick && onAlbumClick(album.id)}
+ key={`${album.id}-${idx}`}
+ onClick={() => onAlbumClick && onAlbumClick(album.id, album.title, album.artist)}
  className="cursor-pointer group flex flex-col gap-2"
  >
  <div className="aspect-square bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 shadow-md group-hover:border-blue-500/50 transition-colors">
@@ -410,9 +410,9 @@ export function PlaylistsView({
  <div className="pt-8 border-t border-zinc-900 space-y-4">
  <h3 className="text-sm font-semibold tracking-wide text-zinc-500 uppercase">Followed Artists</h3>
  <div className="flex overflow-x-auto gap-4 pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
- {followedArtists.map((art) => (
+ {followedArtists.map((art, idx) => (
  <div
- key={art.id}
+ key={`${art.id}-${idx}`}
  onClick={() => onArtistClick && onArtistClick(art.id)}
  className="cursor-pointer group flex flex-col items-center gap-3 w-28 sm:w-32 shrink-0 text-center"
  >
@@ -590,7 +590,7 @@ export function PlaylistsView({
 
  {/* Playlist Tracks list */}
  <div className="bg-zinc-950 rounded-2xl border border-zinc-900 overflow-hidden">
- <TrackList
+ <TrackList onArtistClick={onArtistClick}
  tracks={selectedPlaylist.songs}
  currentTrackId={undefined}
  onPlay={handlePlayFromPlaylist}

@@ -19,7 +19,7 @@ interface SearchViewProps {
  onAddToPlaylist: (track: YTSong, playlistId: string) => void;
  onCreatePlaylistWithTrack: (track: YTSong) => void;
  hasSearched: boolean;
- onAlbumClick?: (id: string) => void;
+ onAlbumClick?: (id: string, title?: string, artist?: string) => void;
  onArtistClick?: (id: string) => void;
 }
 
@@ -32,6 +32,7 @@ const MOOD_GENRES = [
 const SEARCH_TABS = [
  { id: 'all', label: 'All' },
  { id: 'songs', label: 'Songs' },
+  { id: 'videos', label: 'Videos' },
  { id: 'artists', label: 'Artists' },
  { id: 'albums', label: 'Albums' }
 ];
@@ -185,8 +186,8 @@ export function SearchView({
  // Filter results if 'all' because the returned array might have mixed items
  let displaySongs: YTSong[] = [];
  
- if (activeTab === 'songs' || activeTab === 'all') {
- displaySongs = results.filter(r => r.type === 'SONG' || (r.type as string) === 'VIDEO').map(r => ({
+ if (activeTab === 'songs' || activeTab === 'videos' || activeTab === 'all') {
+ displaySongs = results.filter(r => activeTab === 'videos' ? r.type === 'VIDEO' : activeTab === 'songs' ? r.type === 'SONG' : (r.type === 'SONG' || r.type === 'VIDEO')).map(r => ({
  ...r,
  videoId: r.videoId,
  name: r.name ||"Unknown",
@@ -236,7 +237,7 @@ export function SearchView({
  <div 
  key={idx} 
  className="cursor-pointer group bg-[var(--surface-raised)] p-3 rounded-2xl border border-[var(--border-subtle)] transition shadow-sm-tone hover:-translate-y-1 hover:shadow-lg-tone"
- onClick={() => onAlbumClick && album.albumId ? onAlbumClick(album.albumId) : onSearch(`${album.name} ${album.artist?.name || ''}`)}
+ onClick={() => onAlbumClick && album.albumId ? onAlbumClick(album.albumId, album.name, album.artist?.name) : onSearch(`${album.name} ${album.artist?.name || ''}`)}
  >
  <div className="aspect-square rounded-xl overflow-hidden mb-3 bg-zinc-900 shadow-sm border border-[var(--border-subtle)]">
  <img 
@@ -257,9 +258,9 @@ export function SearchView({
  {displaySongs.length > 0 && (
  <div>
  <h3 className="text-lg font-bold text-white mb-4 px-2 sm:px-0">
- {activeTab === 'all' ? 'Top Songs' : 'Songs'}
+ {activeTab === 'all' ? 'Top Songs' : activeTab === 'videos' ? 'Videos' : 'Songs'}
  </h3>
- <TrackList 
+ <TrackList onArtistClick={onArtistClick} 
  tracks={displaySongs} 
  currentTrackId={currentTrackId}
  onPlay={onPlay} 

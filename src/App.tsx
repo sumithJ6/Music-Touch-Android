@@ -294,7 +294,7 @@ export default function App() {
     showToast(`Caching "${track.name}" for offline playback...`);
 
     try {
-      const response = await fetch(`/api/download?videoId=${track.videoId}`);
+      const response = await fetch(`/api/download?videoId=${track.videoId}&title=${encodeURIComponent(track.name)}`);
       if (!response.ok) throw new Error("Failed to fetch audio");
       const blob = await response.blob();
       

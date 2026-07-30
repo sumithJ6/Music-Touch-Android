@@ -10,6 +10,8 @@ import { SearchView } from './components/SearchView';
 import { SettingsView } from './components/SettingsView';
 import { AlbumView } from './components/AlbumView';
 import { ArtistView } from './components/ArtistView';
+import { ShareDialog } from './components/ShareDialog';
+import { PrivateServerView } from './components/PrivateServerView';
 import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
 import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass } from 'lucide-react';
 import { cacheAudio, removeCachedAudio } from './lib/cache';
@@ -100,8 +102,8 @@ export default function App() {
  const [searchResults, setSearchResults] = useState<YTSong[]>([]);
  const [isPlaying, setIsPlaying] = useState(false);
  const [isLoading, setIsLoading] = useState(false);
- const [hasSearched, setHasSearched] = useState(false);
- const [viewMode, setViewMode] = useState<'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist'>((searchParams.get("view") as any) || 'explore');
+ const [hasSearched, setHasSearched] = useState(!!searchParams.get("q"));
+ const [viewMode, setViewMode] = useState<'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private'>((searchParams.get("view") as any) || 'explore');
  const [viewPlaylistsMode, setViewPlaylistsMode] = useState<'list' | 'detail'>('list');
  const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(searchParams.get("album") || null);
   const [selectedAlbumTitle, setSelectedAlbumTitle] = useState<string | null>(searchParams.get("albumTitle") || null);
@@ -109,6 +111,21 @@ export default function App() {
  const [selectedArtistId, setSelectedArtistId] = useState<string | null>(searchParams.get("artist") || null);
  const [isSettingsOpen, setIsSettingsOpen] = useState(searchParams.get("settings") === "true");
  const [toastMessage, setToastMessage] = useState<string | null>(null);
+ const [privacyMode, setPrivacyMode] = useState(() => localStorage.getItem('privacyMode') === 'true');
+ const [shareData, setShareData] = useState<{isOpen: boolean; track?: YTSong; type: 'track' | 'album' | 'artist'; id?: string; name?: string; artist?: string}>({isOpen: false, type: 'track'});
+
+ useEffect(() => {
+   const handleShare = (e: CustomEvent) => {
+     setShareData({ isOpen: true, ...e.detail });
+   };
+   window.addEventListener('openShare', handleShare as EventListener);
+   return () => window.removeEventListener('openShare', handleShare as EventListener);
+ }, []);
+ const closeShare = () => setShareData(prev => ({ ...prev, isOpen: false }));
+
+ useEffect(() => {
+   localStorage.setItem('privacyMode', String(privacyMode));
+ }, [privacyMode]);
 
  const showToast = (msg: string) => {
  setToastMessage(msg);
@@ -130,7 +147,7 @@ export default function App() {
     
     if (viewMode !== currentView || currentSearchQuery !== currentQ || activeSearchTab !== currentTab || (selectedAlbumId||'') !== currentAlbum || (selectedAlbumTitle||'') !== currentAlbumTitle || (selectedAlbumArtist||'') !== currentAlbumArtist || (selectedArtistId||'') !== currentArtist || isSettingsOpen !== currentSettings) {
       const newParams = new URLSearchParams();
-      if (viewMode !== 'explore') newParams.set('view', viewMode);
+      newParams.set('view', viewMode);
       if (currentSearchQuery) newParams.set('q', currentSearchQuery);
       if (activeSearchTab !== 'all') newParams.set('tab', activeSearchTab);
       if (selectedAlbumId) newParams.set('album', selectedAlbumId);
@@ -151,6 +168,8 @@ export default function App() {
       setCurrentSearchQuery(params.get('q') || "");
       setActiveSearchTab(params.get('tab') || "all");
       setSelectedAlbumId(params.get('album') || null);
+      setSelectedAlbumTitle(params.get('albumTitle') || null);
+      setSelectedAlbumArtist(params.get('albumArtist') || null);
       setSelectedArtistId(params.get('artist') || null);
       setIsSettingsOpen(params.get('settings') === 'true');
     };
@@ -674,10 +693,12 @@ export default function App() {
  timestamp: Date.now()
  };
 
+ if (!privacyMode) {
  setActivityLog(prev => {
  const newList = [newLog, ...prev].slice(0, 500); // keep history of last 500 activities
  return newList;
  });
+ }
  }
 
  if (currentTrack) {
@@ -691,13 +712,13 @@ export default function App() {
  }, [currentTrack]);
 
  useEffect(() => {
- if (currentTrack) {
+ if (currentTrack && !privacyMode) {
  setHistory(prev => {
  const filtered = prev.filter(t => t.videoId !== currentTrack.videoId);
  return [currentTrack, ...filtered].slice(0, 100);
  });
  }
- }, [currentTrack]);
+ }, [currentTrack, privacyMode]);
 
   if (appInitLoading) {
     return (
@@ -854,6 +875,7 @@ export default function App() {
  ) : viewMode === 'playlists' ? (
  <PlaylistsView
             onArtistClick={(id) => { setSelectedArtistId(id); setViewMode('artist'); }}
+            onAlbumClick={(id, title, artist) => { setSelectedAlbumId(id); setSelectedAlbumTitle(title || null); setSelectedAlbumArtist(artist || null); setViewMode('album'); }}
  playlists={playlists}
  onPlayPlaylist={handlePlayPlaylist}
  onCreatePlaylist={handleCreatePlaylist}
@@ -987,6 +1009,8 @@ export default function App() {
  </div>
  </div>
  )
+ ) : viewMode === 'private' ? (
+ <PrivateServerView />
  ) : viewMode === 'album' && selectedAlbumId ? (
  <AlbumView
             id={selectedAlbumId}
@@ -1034,6 +1058,8 @@ export default function App() {
  onClearPlaylists={() => { if (confirm('Clear your entire local playlist library?')) { setPlaylists([]); setViewMode('explore'); } }}
  showToast={showToast}
  activityLog={activityLog}
+ privacyMode={privacyMode}
+ setPrivacyMode={setPrivacyMode}
  />
  ) : viewMode === 'search' ? (
  <SearchView 
@@ -1274,6 +1300,17 @@ export default function App() {
  </div>
  </div>
  )}
+
+ <ShareDialog
+   isOpen={shareData.isOpen}
+   onClose={closeShare}
+   type={shareData.type}
+   track={shareData.track}
+   id={shareData.id}
+   name={shareData.name}
+   artist={shareData.artist}
+ />
+
  </div>
  );
 }

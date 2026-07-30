@@ -82,7 +82,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
   };
 
   const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
+    window.dispatchEvent(new CustomEvent('openShare', { detail: { type: 'artist', id: artistId, name: artist?.name } }));
     setShared(true);
     setTimeout(() => setShared(false), 2000);
   };

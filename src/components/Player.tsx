@@ -106,13 +106,13 @@ export function Player({
  const [eqTreble, setEqTreble] = useState(50);
 
  // Sound Visualizer Theme Customizer
- const [visualizerTheme, setVisualizerTheme] = useState<'Classic' | 'Cyber' | 'Sunset' | 'Emerald' | 'Ocean'>(() => {
- return (localStorage.getItem('visualizerTheme') as any) || 'Classic';
+ const [showVisualizer, setShowVisualizer] = useState(() => {
+ return localStorage.getItem('showVisualizer') !== 'false';
  });
 
  useEffect(() => {
- localStorage.setItem('visualizerTheme', visualizerTheme);
- }, [visualizerTheme]);
+ localStorage.setItem('showVisualizer', String(showVisualizer));
+ }, [showVisualizer]);
 
  // Sync / manual lyrics overrides states
  const [customLyricsMap, setCustomLyricsMap] = useState<Record<string, { syncedLyrics?: string; plainLyrics?: string }>>(() => {
@@ -360,36 +360,13 @@ export function Player({
  eqBoost = (eqTreble / 50); // High band
  }
 
- const barHeight = (Math.abs(wave) * (height / 1.8) * multiplier * eqBoost) + 2;
+ const barHeight = (Math.abs(wave) * (height / 1.2) * multiplier * eqBoost) + 2;
  
  const x = (i / count) * width;
  const y = height - barHeight;
  
- let color1 = 'rgba(37, 99, 235, 0.8)'; // blue-600
- let color2 = 'rgba(59, 130, 246, 0.4)'; // blue-500
- 
- switch (visualizerTheme) {
- case 'Cyber':
- color1 = 'rgba(219, 39, 119, 0.8)'; // pink-600
- color2 = 'rgba(124, 58, 237, 0.4)'; // violet-600
- break;
- case 'Sunset':
- color1 = 'rgba(234, 88, 12, 0.8)'; // orange-600
- color2 = 'rgba(202, 138, 4, 0.4)'; // yellow-600
- break;
- case 'Emerald':
- color1 = 'rgba(5, 150, 105, 0.8)'; // emerald-600
- color2 = 'rgba(16, 185, 129, 0.4)'; // emerald-500
- break;
- case 'Ocean':
- color1 = 'rgba(2, 132, 199, 0.8)'; // sky-600
- color2 = 'rgba(45, 212, 191, 0.15)'; // teal-400
- break;
- default:
- color1 = 'rgba(59, 130, 246, 0.4)'; // blue-500
- color2 = 'rgba(147, 197, 253, 0.15)'; // blue-300
- break;
- }
+ let color1 = 'rgba(59, 130, 246, 0.9)'; // blue-500 clearly visible
+ let color2 = 'rgba(96, 165, 250, 0.6)'; // blue-400
  
  // Draw elegant gradient columns
  const grad = ctx.createLinearGradient(x, y, x, height);
@@ -404,13 +381,17 @@ export function Player({
  animId = requestAnimationFrame(render);
  };
 
- render();
+ if (showVisualizer) {
+   render();
+ } else {
+   ctx.clearRect(0, 0, canvas.width, canvas.height);
+ }
 
  return () => {
  window.removeEventListener('resize', resize);
  cancelAnimationFrame(animId);
  };
- }, [isPlaying, visualizerTheme, eqBass, eqMid, eqTreble]);
+ }, [isPlaying, showVisualizer, eqBass, eqMid, eqTreble]);
 
  // Prevent background pause on mobile Chrome via silent audio loop
  useEffect(() => {
@@ -980,17 +961,12 @@ export function Player({
  <div className="space-y-1.5">
  <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block flex items-center justify-between">
  <span>Equalizer & Visual Settings</span>
- <select 
- value={visualizerTheme} 
- onChange={(e: any) => setVisualizerTheme(e.target.value)}
- className="bg-zinc-900 border border-zinc-800 rounded text-[8px] text-zinc-300 font-bold p-0.5 outline-none cursor-pointer"
+ <button 
+ onClick={() => setShowVisualizer(!showVisualizer)}
+ className={`text-[8px] font-bold px-2 py-0.5 rounded cursor-pointer transition ${showVisualizer ? 'bg-blue-500/20 text-blue-400' : 'bg-zinc-800 text-zinc-400 hover:text-zinc-300'}`}
  >
- <option value="Classic">Classic Wave</option>
- <option value="Cyber">Cyber Neon</option>
- <option value="Sunset">Sunset Sunset</option>
- <option value="Emerald">Gold Emerald</option>
- <option value="Ocean">Deep Ocean</option>
- </select>
+ {showVisualizer ? 'HIDE VISUALIZER' : 'SHOW VISUALIZER'}
+ </button>
  </span>
 
  <div className="space-y-1">

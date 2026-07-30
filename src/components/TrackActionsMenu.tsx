@@ -140,7 +140,7 @@ export function TrackActionsMenu({
  onClick={(e) => {
  e.stopPropagation();
  e.preventDefault();
- navigator.clipboard.writeText(`https://music.youtube.com/watch?v=${track.videoId}`);
+ window.dispatchEvent(new CustomEvent('openShare', { detail: { type: 'track', track } }));
  setIsOpen(false);
  }}
  className="w-full flex items-center px-4 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"

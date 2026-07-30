@@ -118,7 +118,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  </div>
  </div>
  <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight"><span className="hover:underline cursor-pointer hover:text-white transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.artistId : track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
+ <p className="text-xs text-zinc-400 leading-tight"><span className="hover:underline cursor-pointer hover:text-white transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
  </div>
  ))}
  </div>
@@ -167,7 +167,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  </div>
  </div>
  <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight"><span className="hover:underline cursor-pointer hover:text-white transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.artistId : track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
+ <p className="text-xs text-zinc-400 leading-tight"><span className="hover:underline cursor-pointer hover:text-white transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
  </div>
  ))}
  </div>

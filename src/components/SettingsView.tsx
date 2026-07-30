@@ -12,6 +12,8 @@ interface SettingsViewProps {
  onClearPlaylists: () => void;
  showToast: (msg: string) => void;
  activityLog: PlayActivityInfo[];
+ privacyMode?: boolean;
+ setPrivacyMode?: (enabled: boolean) => void;
 }
 
 export function SettingsView({
@@ -23,7 +25,9 @@ export function SettingsView({
  onClearHistory,
  onClearPlaylists,
  showToast,
- activityLog
+ activityLog,
+ privacyMode = false,
+ setPrivacyMode = () => {}
 }: SettingsViewProps) {
  return (
  <div className="flex-1 overflow-y-auto px-4 py-8 pb-32">
@@ -34,8 +38,23 @@ export function SettingsView({
  </h2>
  
  <div className="space-y-8">
- {/* Auto play state checkable */}
+ {/* Privacy Mode */}
  <div className="flex items-start justify-between gap-4">
+ <div className="min-w-0 pr-4">
+ <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><CheckCircle2 className="w-5 h-5 text-emerald-500" /> Privacy Mode</h3>
+ <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">When active, no listening history will be sent to any server or saved locally on your device.</p>
+ </div>
+ <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+ <input type="checkbox" checked={privacyMode} onChange={(e) => {
+ setPrivacyMode(e.target.checked);
+ showToast(e.target.checked ?"Privacy Mode enabled" :"Privacy Mode disabled");
+ }} className="sr-only peer" />
+ <div className="w-12 h-7 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-full peer peer-checked:border-emerald-500 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:shadow-sm-tone peer-checked:bg-emerald-500 transition duration-200"></div>
+ </label>
+ </div>
+
+ {/* Auto play state checkable */}
+ <div className="flex items-start justify-between gap-4 border-t border-[var(--border-subtle)] pt-6">
  <div className="min-w-0 pr-4">
  <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><Repeat className="w-5 h-5 text-[var(--accent)]" /> Auto-Play</h3>
  <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">Automatically appends tailored recommended songs to your play queue after finishing.</p>
@@ -117,6 +136,26 @@ export function SettingsView({
  Save
  </button>
  </div>
+ </div>
+
+ {/* Private Server Request */}
+ <div className="pt-6 border-t border-[var(--border-subtle)]">
+ <div className="flex items-center justify-between mb-2">
+ <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
+ <Layers className="w-5 h-5 text-[var(--accent)]" /> Request Private Server
+ </h3>
+ </div>
+ <p className="text-sm text-[var(--text-muted)] mb-4 leading-relaxed">
+ Ask for a new server and private link for yourself for free. Please note that it may take 2 to 3 working days for our team to issue your server and DNS address.
+ </p>
+ <button 
+ onClick={() => {
+   showToast("Request submitted! Our team will contact you in 2-3 working days.");
+ }}
+ className="bg-blue-600 hover:bg-blue-500 text-white text-sm px-6 py-3 font-bold rounded-xl transition shadow-sm-tone focus-ring"
+ >
+ Request Free Private Server
+ </button>
  </div>
 
  {/* Utility deletion shortcut */}

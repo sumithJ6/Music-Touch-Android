@@ -4,16 +4,29 @@ import fs from "fs";
 import { spawn, execSync } from "child_process";
 import { createServer as createViteServer } from "vite";
 import YTMusic from "ytmusic-api";
-import { GoogleGenAI, Type } from "@google/genai";
+import OpenAI from "openai";
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    }
-  }
-});
+async function fetchNvidiaNim(prompt: string) {
+  const apiKey = process.env.NVIDIA_API_KEY;
+  if (!apiKey) throw new Error("NVIDIA_API_KEY is not set");
+
+  const openai = new OpenAI({
+    apiKey: apiKey,
+    baseURL: "https://integrate.api.nvidia.com/v1",
+  });
+
+  const response = await openai.chat.completions.create({
+    model: "z-ai/glm-5.2",
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.2,
+    max_tokens: 1024,
+  });
+
+  const text = response.choices[0]?.message?.content || "";
+  // Try to extract JSON array if there's markdown around it
+  const match = text.match(/\[[\s\S]*\]/);
+  return match ? match[0] : text;
+}
 
 async function startServer() {
   const app = express();
@@ -139,26 +152,7 @@ ${playlistsStr}
 
 Based on all this information, recommend 5 new, distinct songs the user is highly likely to enjoy. Return ONLY a valid JSON array of objects, where each object has exactly two string keys: "name" and "artist". Do not use markdown blocks, output raw JSON.`;
 
-      const aiResponse = await ai.models.generateContent({
-        model: "gemini-3.6-flash",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                name: { type: Type.STRING },
-                artist: { type: Type.STRING }
-              },
-              required: ["name", "artist"]
-            }
-          }
-        }
-      });
-      
-      let aiText = aiResponse.text || '[]';
+      const aiText = await fetchNvidiaNim(prompt);
       const suggestions = JSON.parse(aiText);
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();
@@ -238,7 +232,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     }
   });
 
-  // Generate Smart Playlist (Gemini API)
+  // Generate Smart Playlist (NVIDIA NIM API)
   app.post("/api/ytmusic/ai-playlist", express.json(), async (req, res) => {
     try {
       const { prompt } = req.body;
@@ -246,26 +240,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       
       const systemInstruction = `You are a music expert. The user provided this mood, vibe, or description: "${prompt}". Generate exactly 10 distinct track suggestions that fit perfectly. Output MUST be ONLY valid JSON matching this schema: [{"name": "Song Name", "artist": "Artist Name"}]. No markdown code blocks, no other text. Only raw JSON.`;
 
-      const aiResponse = await ai.models.generateContent({
-        model: "gemini-3.6-flash",
-        contents: systemInstruction,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                name: { type: Type.STRING },
-                artist: { type: Type.STRING }
-              },
-              required: ["name", "artist"]
-            }
-          }
-        }
-      });
-      
-      let aiText = aiResponse.text || '[]';
+      const aiText = await fetchNvidiaNim(systemInstruction);
       const suggestions = JSON.parse(aiText);
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();
@@ -377,12 +352,14 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       const sanitizeFilename = (name: string) => name.replace(/[^\w\s\-\.\(\)]/gi, '').trim() || 'audio';
       const filename = sanitizeFilename(title);
 
-      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(filename)}.mp3"`);
-      res.setHeader("Content-Type", "audio/mpeg");
+      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(filename)}.audio"`);
+      // We will set Content-Type based on what is returned or let the browser infer.
+      // Often it's webm or m4a. We'll set generic audio/webm for now.
+      res.setHeader("Content-Type", "audio/webm");
 
       const ytUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-      // 1. Primary Method: yt-dlp binary with PATH including ./bin (for deno JS engine)
+      // 1. Primary Method: yt-dlp binary (Raw stream, no transcoding for best quality)
       if (fs.existsSync(YTDLP_PATH)) {
         try {
           const env = { ...process.env, PATH: `${BIN_DIR}:${process.env.PATH || ''}` };
@@ -477,7 +454,10 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
                 if (r.ok) {
                   const data = await r.json();
                   if (data.adaptiveFormats) {
-                    const audioFormat = data.adaptiveFormats.find((f: any) => f.type && f.type.includes('audio'));
+                    const audioFormats = data.adaptiveFormats
+                      .filter((f: any) => f.type && f.type.includes('audio'))
+                      .sort((a: any, b: any) => (b.bitrate || 0) - (a.bitrate || 0));
+                    const audioFormat = audioFormats[0];
                     if (audioFormat && audioFormat.url) {
                       const audioRes = await fetch(audioFormat.url);
                       if (audioRes.ok && audioRes.body) {

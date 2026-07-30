@@ -3,8 +3,8 @@ import { Search, History, Settings, Clock, Sparkles, Download, Library, Disc, Mu
 import { useState, useEffect } from 'react';
 
 interface SidebarProps {
-  viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist';
-  setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist') => void;
+  viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private';
+  setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private') => void;
   queueLength: number;
   onOpenSettings: () => void;
   sleepSecondsLeft: number | null;
@@ -70,6 +70,11 @@ export function Sidebar({
       id: 'settings' as const,
       label: 'Settings',
       icon: Settings,
+    },
+    {
+      id: 'private' as const,
+      label: 'Private Server',
+      icon: Sparkles,
     }
   ];
 

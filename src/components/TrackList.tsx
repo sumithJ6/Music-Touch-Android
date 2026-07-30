@@ -118,7 +118,30 @@ export function TrackList({
  <h4 className={`text-sm sm:text-base font-bold truncate tracking-tight ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)] transition'}`} title={track.name}>
  {cleanSongTitle(track.name)}
  </h4>
- <p className="text-[var(--text-secondary)] text-xs sm:text-sm truncate mt-0.5 group-hover:text-[var(--text-primary)] transition font-medium">{artistName || 'Unknown Artist'}</p>
+ <p 
+  className={`text-xs sm:text-sm truncate mt-0.5 font-medium transition ${onArtistClick ? 'text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline cursor-pointer' : 'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'}`}
+  onClick={(e) => {
+    if (!onArtistClick) return;
+    
+    let aId = null;
+    if (Array.isArray(track.artist) && track.artist[0]) {
+      aId = track.artist[0].browseId || track.artist[0].artistId || (track.artist[0] as any).id;
+    } else if (track.artist) {
+      aId = (track.artist as any).browseId || (track.artist as any).artistId || (track.artist as any).id;
+    }
+    
+    if (!aId && (track as any).artists && Array.isArray((track as any).artists)) {
+      aId = (track as any).artists[0]?.browseId || (track as any).artists[0]?.artistId || (track as any).artists[0]?.id;
+    }
+
+    if (aId) {
+      e.stopPropagation();
+      onArtistClick(aId);
+    }
+  }}
+ >
+  {artistName || 'Unknown Artist'}
+ </p>
  </div>
  </div>
 

@@ -13,11 +13,17 @@ export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onS
 
  useEffect(() => {
  fetch(`/api/album/${id}?title=${encodeURIComponent(title || '')}&artist=${encodeURIComponent(artist || '')}`)
- .then(res => res.json())
+ .then(res => {
+ if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+ return res.json();
+ }
+ return null;
+ })
  .then(data => {
- setAlbum(data);
+ if (data) setAlbum(data);
  setLoading(false);
- });
+ })
+ .catch(() => setLoading(false));
  }, [id]);
 
  const toggleSave = () => {

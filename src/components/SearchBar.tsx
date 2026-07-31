@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2, Settings, History, Clock, X, Compass, Sparkles, Sliders, Music } from 'lucide-react';
+import { Search, Loader2, Settings, History, Clock, X, Compass, Sparkles, Sliders, Music, User } from 'lucide-react';
 
 interface SearchBarProps {
  currentQuery: string;
@@ -7,8 +7,10 @@ interface SearchBarProps {
  onSearch: (query: string, type?: string) => void;
  isLoading: boolean;
  onOpenSettings: () => void;
- viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist';
- setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist') => void;
+ viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin';
+ setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin') => void;
+ userProfile?: { username: string; pin: string } | null;
+ onOpenAuthModal?: () => void;
 }
 
 const MOOD_GENRES = [
@@ -17,7 +19,7 @@ const MOOD_GENRES = [
 "Electronic","Country","Indie"
 ];
 
-export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpenSettings, viewMode, setViewMode }: SearchBarProps) {
+export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpenSettings, viewMode, setViewMode, userProfile, onOpenAuthModal }: SearchBarProps) {
  const [query, setQuery] = useState(currentQuery || '');
  const [localTab, setLocalTab] = useState(activeTab || 'all');
  
@@ -92,14 +94,21 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
 
  const handleSearchSubmit = (searchQuery: string, type: string = localTab) => {
  if (!searchQuery.trim()) return;
- onSearch(searchQuery.trim(), type);
+ const clean = searchQuery.trim();
+ if (clean.toLowerCase() === '/admin' || clean.toLowerCase().startsWith('/admin')) {
+ setViewMode('admin');
+ setQuery('/admin');
+ setIsOpen(false);
+ return;
+ }
+ onSearch(clean, type);
  setViewMode('search');
- setQuery(searchQuery.trim());
+ setQuery(clean);
  setIsOpen(false);
  
  setRecentSearches(prev => {
- const filtered = prev.filter(s => s.toLowerCase() !== searchQuery.toLowerCase());
- const updated = [searchQuery.trim(), ...filtered].slice(0, 5);
+ const filtered = prev.filter(s => s.toLowerCase() !== clean.toLowerCase());
+ const updated = [clean, ...filtered].slice(0, 5);
  localStorage.setItem('recentSearches', JSON.stringify(updated));
  return updated;
  });
@@ -145,6 +154,19 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
  <Loader2 className="absolute right-3 w-3.5 h-3.5 text-[var(--accent)] animate-spin" />
  )}
  </div>
+
+ {onOpenAuthModal && (
+   <button
+     type="button"
+     onClick={onOpenAuthModal}
+     className="flex items-center gap-2 bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-400 hover:text-white px-3 sm:px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer shrink-0 shadow-sm"
+     title="Manage Account / Sign Up"
+   >
+     <User className="w-4 h-4 text-blue-400 shrink-0" />
+     <span className="hidden sm:inline truncate max-w-[120px]">{userProfile ? `@${userProfile.username}` : 'Sign Up / Sign In'}</span>
+     <span className="sm:hidden">{userProfile ? `@${userProfile.username[0].toUpperCase()}` : 'Sign Up'}</span>
+   </button>
+ )}
 
  </div>
 

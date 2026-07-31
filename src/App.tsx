@@ -12,8 +12,13 @@ import { AlbumView } from './components/AlbumView';
 import { ArtistView } from './components/ArtistView';
 import { ShareDialog } from './components/ShareDialog';
 import { PrivateServerView } from './components/PrivateServerView';
+import { AdminView } from './components/AdminView';
+import { EntrancePolicyModal } from './components/EntrancePolicyModal';
+import { DeviceSyncModal } from './components/DeviceSyncModal';
+import { WorldRanksModal } from './components/WorldRanksModal';
+import { AuthModal } from './components/AuthModal';
 import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
-import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass } from 'lucide-react';
+import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass, Trophy } from 'lucide-react';
 import { cacheAudio, removeCachedAudio } from './lib/cache';
 
 const CURRENT_CLIENT_VERSION = 2;
@@ -26,7 +31,76 @@ export default function App() {
     }, 1400);
     return () => clearTimeout(timer);
   }, []);
- const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
+  const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
+  
+  // Entrance Music Disclaimer Policy
+  const [hasAcceptedMusicPolicy, setHasAcceptedMusicPolicy] = useState(() => {
+    return localStorage.getItem('hasAcceptedMusicPolicy') === 'true';
+  });
+
+  // User Account Profile (Username <= 18 chars, PIN = 4 digits)
+  const [userProfile, setUserProfile] = useState<{ username: string; pin: string } | null>(() => {
+    try {
+      const saved = localStorage.getItem('userProfile');
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
+  });
+
+  // Custom User AI Server Config
+  const [userAiConfig, setUserAiConfig] = useState<{ provider: string; baseUrl: string; model: string; apiKey: string; customDns?: string } | null>(() => {
+    try {
+      const saved = localStorage.getItem('userAiConfig');
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
+  });
+
+  // Modals visibility
+  const [isDeviceSyncOpen, setIsDeviceSyncOpen] = useState(false);
+  const [isWorldRanksOpen, setIsWorldRanksOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  const handleSaveUserProfile = (profile: { username: string; pin: string } | null) => {
+    setUserProfile(profile);
+    if (profile) {
+      localStorage.setItem('userProfile', JSON.stringify(profile));
+    } else {
+      localStorage.removeItem('userProfile');
+    }
+  };
+
+  const handleSaveUserAiConfig = (config: { provider: string; baseUrl: string; model: string; apiKey: string; customDns?: string }) => {
+    setUserAiConfig(config);
+    localStorage.setItem('userAiConfig', JSON.stringify(config));
+  };
+
+  const getLocalStateData = () => {
+    return {
+      userProfile,
+      userAiConfig,
+      playlists,
+      history,
+      downloadedSongs,
+      aiEnabled,
+      privacyMode
+    };
+  };
+
+  const handleSyncComplete = (syncedData: any) => {
+    if (syncedData.userProfile) handleSaveUserProfile(syncedData.userProfile);
+    if (syncedData.userAiConfig) handleSaveUserAiConfig(syncedData.userAiConfig);
+    if (syncedData.playlists) {
+      setPlaylists(syncedData.playlists);
+      localStorage.setItem('userPlaylists', JSON.stringify(syncedData.playlists));
+    }
+    if (syncedData.history) {
+      setHistory(syncedData.history);
+      localStorage.setItem('musicHistory', JSON.stringify(syncedData.history));
+    }
+    if (syncedData.downloadedSongs) {
+      setDownloadedSongs(syncedData.downloadedSongs);
+      localStorage.setItem('downloadedSongs', JSON.stringify(syncedData.downloadedSongs));
+    }
+  };
  
  // Initialize states from localStorage
  const [hasAcceptedWarning, setHasAcceptedWarning] = useState(() => {
@@ -103,7 +177,21 @@ export default function App() {
  const [isPlaying, setIsPlaying] = useState(false);
  const [isLoading, setIsLoading] = useState(false);
  const [hasSearched, setHasSearched] = useState(!!searchParams.get("q"));
- const [viewMode, setViewMode] = useState<'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private'>((searchParams.get("view") as any) || 'explore');
+ const [viewMode, setViewMode] = useState<'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin'>(() => {
+   const v = searchParams.get("view");
+   if (v === 'admin' || window.location.pathname.includes('/admin') || searchParams.get("q") === '/admin') return 'admin';
+   return (v as any) || 'explore';
+ });
+
+ useEffect(() => {
+   const handleNavigate = (e: CustomEvent) => {
+     if (e.detail) {
+       setViewMode(e.detail as any);
+     }
+   };
+   window.addEventListener('navigateToView', handleNavigate as EventListener);
+   return () => window.removeEventListener('navigateToView', handleNavigate as EventListener);
+ }, []);
  const [viewPlaylistsMode, setViewPlaylistsMode] = useState<'list' | 'detail'>('list');
  const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(searchParams.get("album") || null);
   const [selectedAlbumTitle, setSelectedAlbumTitle] = useState<string | null>(searchParams.get("albumTitle") || null);
@@ -209,6 +297,7 @@ export default function App() {
  if (!isStandalone) return;
  
  const res = await fetch('/api/version');
+ if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) return;
  const data = await res.json();
  
  if (data.version > CURRENT_CLIENT_VERSION) {
@@ -457,6 +546,9 @@ export default function App() {
  },
  body: JSON.stringify({ currentSong: song }),
  });
+ if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
+ throw new Error("Failed to fetch recommendations");
+ }
  const data = await res.json();
  if (data.songs && data.songs.length > 0) {
  setQueue(prev => {
@@ -601,7 +693,12 @@ export default function App() {
  },
  body: JSON.stringify({ currentSong: currentTrackObj })
  })
- .then(res => res.json())
+ .then(res => {
+ if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+ return res.json();
+ }
+ return { songs: [] };
+ })
  .then(data => {
  if (data.songs && data.songs.length > 0) {
  setQueue(prev => {
@@ -839,6 +936,10 @@ export default function App() {
  handleSetSleepTimer={handleSetSleepTimer}
  aiEnabled={aiEnabled}
  setAiEnabled={setAiEnabled}
+ onOpenSyncModal={() => setIsDeviceSyncOpen(true)}
+ onOpenWorldRanks={() => setIsWorldRanksOpen(true)}
+ userProfile={userProfile}
+ onOpenAuthModal={() => setIsAuthModalOpen(true)}
  />
 
  {/* Main Content Pane */}
@@ -852,6 +953,8 @@ export default function App() {
  onOpenSettings={() => setIsSettingsOpen(true)}
  viewMode={viewMode}
  setViewMode={setViewMode}
+ userProfile={userProfile}
+ onOpenAuthModal={() => setIsAuthModalOpen(true)}
  />
 
  {/* Offline Banner alerts */}
@@ -1009,6 +1112,11 @@ export default function App() {
  </div>
  </div>
  )
+ ) : viewMode === 'admin' ? (
+ <AdminView
+   showToast={showToast}
+   onOpenPrivateServer={() => setViewMode('private')}
+ />
  ) : viewMode === 'private' ? (
  <PrivateServerView />
  ) : viewMode === 'album' && selectedAlbumId ? (
@@ -1018,7 +1126,7 @@ export default function App() {
             artist={selectedAlbumArtist}
             onArtistClick={(id) => { setSelectedArtistId(id); setViewMode('artist'); }}
             onSearch={(q) => { handleSearch(q); setViewMode('search'); }}
- onBack={() => setViewMode('search')}
+            onBack={() => setViewMode('search')}
  onPlay={handlePlayFromSearch}
  onAddToQueue={handleAddToQueue}
  onStartRadio={aiEnabled ? handleStartRadio : undefined}
@@ -1060,6 +1168,9 @@ export default function App() {
  activityLog={activityLog}
  privacyMode={privacyMode}
  setPrivacyMode={setPrivacyMode}
+ userProfile={userProfile}
+ onOpenAuthModal={() => setIsAuthModalOpen(true)}
+ onOpenSyncModal={() => setIsDeviceSyncOpen(true)}
  />
  ) : viewMode === 'search' ? (
  <SearchView 
@@ -1301,6 +1412,15 @@ export default function App() {
  </div>
  )}
 
+ <AuthModal
+   isOpen={isAuthModalOpen}
+   onClose={() => setIsAuthModalOpen(false)}
+   userProfile={userProfile}
+   onSaveProfile={handleSaveUserProfile}
+   showToast={showToast}
+   onOpenSyncModal={() => setIsDeviceSyncOpen(true)}
+ />
+
  <ShareDialog
    isOpen={shareData.isOpen}
    onClose={closeShare}
@@ -1309,6 +1429,30 @@ export default function App() {
    id={shareData.id}
    name={shareData.name}
    artist={shareData.artist}
+ />
+
+ {!hasAcceptedMusicPolicy && (
+   <EntrancePolicyModal onAccept={() => {
+     setHasAcceptedMusicPolicy(true);
+     localStorage.setItem('hasAcceptedMusicPolicy', 'true');
+   }} />
+ )}
+
+ <DeviceSyncModal
+   isOpen={isDeviceSyncOpen}
+   onClose={() => setIsDeviceSyncOpen(false)}
+   userProfile={userProfile}
+   getLocalStateData={getLocalStateData}
+   onSyncComplete={handleSyncComplete}
+   showToast={showToast}
+ />
+
+ <WorldRanksModal
+   isOpen={isWorldRanksOpen}
+   onClose={() => setIsWorldRanksOpen(false)}
+   userProfile={userProfile}
+   onSaveProfile={handleSaveUserProfile}
+   showToast={showToast}
  />
 
  </div>

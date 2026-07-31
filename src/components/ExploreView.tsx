@@ -52,22 +52,28 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  if (activityLog.length >= 3) {
  setIsAiLoading(true);
  
- const searchHistory = JSON.parse(localStorage.getItem('searchHistory') || '[]');
- const savedAlbums = JSON.parse(localStorage.getItem('savedAlbums') || '[]');
- const followedArtists = JSON.parse(localStorage.getItem('followedArtists') || '[]');
- const localPlaylists = JSON.parse(localStorage.getItem('music_touch_playlists') || '[]');
+  const searchHistory = JSON.parse(localStorage.getItem('searchHistory') || '[]');
+  const savedAlbums = JSON.parse(localStorage.getItem('savedAlbums') || '[]');
+  const followedArtists = JSON.parse(localStorage.getItem('followedArtists') || '[]');
+  const localPlaylists = JSON.parse(localStorage.getItem('music_touch_playlists') || '[]');
+  let customConfig: any = undefined;
+  try {
+    const savedAi = localStorage.getItem('userAiConfig');
+    if (savedAi) customConfig = JSON.parse(savedAi);
+  } catch {}
 
- fetch('/api/ai/recommendations', {
- method: 'POST',
- headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ 
- activityLog,
- searchHistory,
- savedAlbums,
- followedArtists,
- localPlaylists
- })
- })
+  fetch('/api/ai/recommendations', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ 
+  activityLog,
+  searchHistory,
+  savedAlbums,
+  followedArtists,
+  localPlaylists,
+  customConfig
+  })
+  })
  .then(r => {
    const contentType = r.headers.get("content-type");
    if (r.ok && contentType && contentType.includes("application/json")) {

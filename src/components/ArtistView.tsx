@@ -25,28 +25,48 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
 
   useEffect(() => {
     fetch('/api/artist/' + id)
-      .then(res => res.json())
+      .then(res => {
+        if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+          return res.json();
+        }
+        return null;
+      })
       .then(data => {
+        if (!data) {
+          setLoading(false);
+          return;
+        }
         setArtist(data);
         if (data.name) {
           fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(data.name)}`)
-            .then(res => res.json())
+            .then(res => {
+              if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+                return res.json();
+              }
+              return null;
+            })
             .then(wiki => {
-              if (wiki.extract) {
+              if (wiki?.extract) {
                 setBiography(wiki.extract);
               }
             })
             .catch(console.error);
         }
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, [id]);
 
   useEffect(() => {
     if (activeTab === 'songs' && allSongs.length === 0 && !loadingSongs) {
       setLoadingSongs(true);
       fetch(`/api/artist/${id}/songs`)
-        .then(res => res.json())
+        .then(res => {
+          if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+            return res.json();
+          }
+          return [];
+        })
         .then(data => {
           setAllSongs(Array.isArray(data) ? data : []);
           setLoadingSongs(false);
@@ -59,7 +79,12 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
     if (activeTab === 'albums' && albums.length === 0 && !loadingAlbums) {
       setLoadingAlbums(true);
       fetch(`/api/artist/${id}/albums`)
-        .then(res => res.json())
+        .then(res => {
+          if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+            return res.json();
+          }
+          return [];
+        })
         .then(data => {
           setAlbums(Array.isArray(data) ? data : []);
           setLoadingAlbums(false);
@@ -82,7 +107,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
   };
 
   const handleShare = () => {
-    window.dispatchEvent(new CustomEvent('openShare', { detail: { type: 'artist', id: artistId, name: artist?.name } }));
+    window.dispatchEvent(new CustomEvent('openShare', { detail: { type: 'artist', id, name: artist?.name } }));
     setShared(true);
     setTimeout(() => setShared(false), 2000);
   };

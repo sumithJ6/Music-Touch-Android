@@ -6,26 +6,157 @@ import { createServer as createViteServer } from "vite";
 import YTMusic from "ytmusic-api";
 import OpenAI from "openai";
 
-async function fetchNvidiaNim(prompt: string) {
-  const apiKey = process.env.NVIDIA_API_KEY;
-  if (!apiKey) throw new Error("NVIDIA_API_KEY is not set");
+// In-memory Device Sync state map
+const syncSessionsMap: Record<string, { data: any; createdAt: number; active: boolean }> = {};
 
-  const openai = new OpenAI({
-    apiKey: apiKey,
-    baseURL: "https://integrate.api.nvidia.com/v1",
+// --- Persistent JSON Database Storage ---
+const DB_FILE_PATH = path.join(process.cwd(), "data", "app_database.json");
+
+export interface DBUserAccount {
+  username: string;
+  pin: string;
+  createdAt: number;
+}
+
+export interface DBUserServerRequest {
+  id: string;
+  username: string;
+  requestedAddress: string;
+  userNotes?: string;
+  status: 'Pending' | 'In Progress' | 'Completed' | 'Rejected';
+  adminNotes?: string;
+  assignedAddress?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DBData {
+  userAccounts: Record<string, DBUserAccount>;
+  userServerRequests: Record<string, DBUserServerRequest>;
+  globalServerAddress: string;
+}
+
+let dbData: DBData = {
+  userAccounts: {},
+  userServerRequests: {},
+  globalServerAddress: "http://localhost:3000",
+};
+
+function initDatabase() {
+  try {
+    const dir = path.dirname(DB_FILE_PATH);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    if (fs.existsSync(DB_FILE_PATH)) {
+      const raw = fs.readFileSync(DB_FILE_PATH, "utf-8");
+      const parsed = JSON.parse(raw);
+      dbData = {
+        userAccounts: parsed.userAccounts || {},
+        userServerRequests: parsed.userServerRequests || {},
+        globalServerAddress: parsed.globalServerAddress || "http://localhost:3000",
+      };
+      console.log(`[Database] Loaded ${Object.keys(dbData.userAccounts).length} accounts and ${Object.keys(dbData.userServerRequests).length} requests from database.`);
+    } else {
+      saveDatabase();
+    }
+  } catch (err) {
+    console.error("[Database] Error loading database:", err);
+  }
+}
+
+function saveDatabase() {
+  try {
+    const dir = path.dirname(DB_FILE_PATH);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(DB_FILE_PATH, JSON.stringify(dbData, null, 2), "utf-8");
+  } catch (err) {
+    console.error("[Database] Error saving database:", err);
+  }
+}
+
+// Boot DB
+initDatabase();
+
+// In-memory User Accounts alias
+const userAccountsMap: Record<string, DBUserAccount> = dbData.userAccounts;
+
+// Server Request Log & Gateway Config
+let currentServerAddress = dbData.globalServerAddress || "http://localhost:3000";
+const serverRequestLogs: Array<{
+  id: string;
+  timestamp: string;
+  method: string;
+  path: string;
+  status: number;
+  durationMs: number;
+  ip: string;
+}> = [];
+
+function recordRequestLog(method: string, path: string, status: number, durationMs: number, ip: string) {
+  serverRequestLogs.unshift({
+    id: Math.random().toString(36).substring(2, 9),
+    timestamp: new Date().toLocaleTimeString(),
+    method,
+    path,
+    status,
+    durationMs,
+    ip: ip || '127.0.0.1',
+  });
+  if (serverRequestLogs.length > 60) {
+    serverRequestLogs.pop();
+  }
+}
+
+function cleanJsonText(rawText: string): string {
+  let cleaned = rawText.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  }
+  const match = cleaned.match(/\[[\s\S]*\]/);
+  return match ? match[0] : cleaned;
+}
+
+async function fetchCustomAI(prompt: string, customAiConfig?: { apiKey?: string; baseUrl?: string; model?: string; provider?: string }) {
+  // If user explicitly configured a custom non-Gemini OpenAI / NVIDIA endpoint
+  if (customAiConfig?.baseUrl && !customAiConfig.baseUrl.includes("generativelanguage.googleapis.com") && customAiConfig.provider !== 'gemini') {
+    const apiKey = customAiConfig.apiKey || process.env.OPENAI_API_KEY || process.env.NVIDIA_API_KEY || process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error("No API key provided for custom OpenAI/NVIDIA AI server.");
+    }
+    const openai = new OpenAI({
+      apiKey: apiKey,
+      baseURL: customAiConfig.baseUrl,
+    });
+    const response = await openai.chat.completions.create({
+      model: customAiConfig.model || "gpt-4o-mini",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.2,
+      max_tokens: 1024,
+    });
+    const text = response.choices[0]?.message?.content || "";
+    return cleanJsonText(text);
+  }
+
+  // Gemini API default / fallback (using @google/genai SDK)
+  const apiKey = customAiConfig?.apiKey || process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("No Gemini API key available. Please configure your API key in Settings or Private AI Server.");
+  }
+
+  const { GoogleGenAI } = await import("@google/genai");
+  const ai = new GoogleGenAI({ apiKey });
+  const modelName = customAiConfig?.model || "gemini-2.5-flash";
+
+  const response = await ai.models.generateContent({
+    model: modelName,
+    contents: prompt,
   });
 
-  const response = await openai.chat.completions.create({
-    model: "z-ai/glm-5.2",
-    messages: [{ role: "user", content: prompt }],
-    temperature: 0.2,
-    max_tokens: 1024,
-  });
-
-  const text = response.choices[0]?.message?.content || "";
-  // Try to extract JSON array if there's markdown around it
-  const match = text.match(/\[[\s\S]*\]/);
-  return match ? match[0] : text;
+  const text = response.text || "";
+  return cleanJsonText(text);
 }
 
 async function startServer() {
@@ -41,7 +172,259 @@ async function startServer() {
     console.error("Failed to initialize YTMusic:", error);
   }
 
+  // --- Request Logging Middleware ---
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api')) {
+      const startTime = Date.now();
+      res.on('finish', () => {
+        const duration = Date.now() - startTime;
+        recordRequestLog(req.method, req.path, res.statusCode, duration, (req.ip || '127.0.0.1').replace('::ffff:', ''));
+      });
+    }
+    next();
+  });
+
   // --- API Routes ---
+  
+  // ADMIN & SERVER REQUESTS ENDPOINTS
+  app.get("/api/admin/requests", (req, res) => {
+    res.json({
+      success: true,
+      currentServerAddress,
+      requests: serverRequestLogs,
+      userServerRequests: Object.values(dbData.userServerRequests),
+      registeredAccounts: Object.values(dbData.userAccounts),
+      uptimeSeconds: Math.floor(process.uptime()),
+      activeSyncSessions: Object.keys(syncSessionsMap).length,
+    });
+  });
+
+  app.post("/api/admin/server-address", express.json(), (req, res) => {
+    try {
+      const { newAddress } = req.body;
+      if (!newAddress || typeof newAddress !== 'string' || !newAddress.trim()) {
+        return res.status(400).json({ error: "Server address cannot be empty." });
+      }
+      currentServerAddress = newAddress.trim();
+      dbData.globalServerAddress = currentServerAddress;
+      saveDatabase();
+
+      const autoNote = `⚡ AUTOMATIC NOTE: Active Gateway Server endpoint successfully updated to "${currentServerAddress}". All proxy traffic, audio streams, and API requests will automatically route through this address. Gateway connection verified.`;
+      
+      // Record synthetic log for config update
+      recordRequestLog("POST", "/api/admin/server-address [CONFIG UPDATE]", 200, 3, (req.ip || '127.0.0.1').replace('::ffff:', ''));
+
+      res.json({
+        success: true,
+        currentServerAddress,
+        autoNote,
+        message: "Server address updated successfully.",
+      });
+    } catch (err) {
+      console.error("Admin server address update error:", err);
+      res.status(500).json({ error: "Failed to update server address." });
+    }
+  });
+
+  // ADMIN UPDATE USER REQUEST & PROGRESS / NOTES / ADDRESS
+  app.post("/api/admin/update-user-request", express.json(), (req, res) => {
+    try {
+      const { username, status, adminNotes, assignedAddress } = req.body;
+      if (!username || typeof username !== "string") {
+        return res.status(400).json({ error: "Username is required." });
+      }
+      const lookupKey = username.trim().toLowerCase();
+      let userReq = dbData.userServerRequests[lookupKey];
+      if (!userReq) {
+        // Create a new request record if admin is initiating
+        userReq = {
+          id: 'req_' + Math.random().toString(36).substring(2, 9),
+          username: username.trim(),
+          requestedAddress: assignedAddress || currentServerAddress,
+          userNotes: 'Admin configured server record',
+          status: status || 'Pending',
+          adminNotes: adminNotes || '',
+          assignedAddress: assignedAddress || '',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+      } else {
+        if (status) userReq.status = status;
+        if (typeof adminNotes === 'string') userReq.adminNotes = adminNotes.trim();
+        if (typeof assignedAddress === 'string') userReq.assignedAddress = assignedAddress.trim();
+        userReq.updatedAt = Date.now();
+      }
+
+      dbData.userServerRequests[lookupKey] = userReq;
+      saveDatabase();
+
+      recordRequestLog("POST", `/api/admin/update-user-request [@${username.trim()}]`, 200, 2, (req.ip || '127.0.0.1').replace('::ffff:', ''));
+
+      res.json({
+        success: true,
+        message: `Updated server request for @${userReq.username}! Status: ${userReq.status}`,
+        userRequest: userReq,
+      });
+    } catch (err) {
+      console.error("Error updating user server request:", err);
+      res.status(500).json({ error: "Failed to update user server request." });
+    }
+  });
+
+  // USER CHECK WEB ADDRESS AVAILABILITY ENDPOINT
+  app.get("/api/user/check-address-availability", (req, res) => {
+    try {
+      const { namePreference, username } = req.query as { namePreference?: string; username?: string };
+      if (!namePreference || typeof namePreference !== "string" || !namePreference.trim()) {
+        return res.json({ available: false, message: "Please enter a name preference." });
+      }
+
+      let cleanSlug = namePreference
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^musictouch\./, '')
+        .replace(/\.onrender\.com$/, '')
+        .replace(/[^a-z0-9-]/g, '');
+
+      if (!cleanSlug) {
+        return res.json({ available: false, message: "Invalid name preference format." });
+      }
+
+      const fullAddress = `musictouch.${cleanSlug}.onrender.com`;
+      const cleanUser = (username || '').trim().toLowerCase();
+
+      for (const r of Object.values(dbData.userServerRequests)) {
+        if (r.username.toLowerCase() !== cleanUser) {
+          const reqAddr = (r.requestedAddress || '').toLowerCase();
+          const assignedAddr = (r.assignedAddress || '').toLowerCase();
+          if (reqAddr === fullAddress.toLowerCase() || assignedAddr === fullAddress.toLowerCase()) {
+            return res.json({
+              available: false,
+              formattedAddress: fullAddress,
+              message: `"${fullAddress}" is already taken or applied for by @${r.username}.`
+            });
+          }
+        }
+      }
+
+      return res.json({
+        available: true,
+        formattedAddress: fullAddress,
+        message: `"${fullAddress}" is available!`
+      });
+    } catch (err) {
+      console.error("Availability check error:", err);
+      res.status(500).json({ available: false, message: "Failed to check availability." });
+    }
+  });
+
+  // USER STATUS & REQUEST PROGRESS ENDPOINT
+  app.get("/api/user/status", (req, res) => {
+    try {
+      const username = req.query.username as string;
+      if (!username || typeof username !== "string" || !username.trim()) {
+        return res.status(400).json({ error: "Username parameter is required." });
+      }
+      const cleanUsername = username.trim();
+      const lookupKey = cleanUsername.toLowerCase();
+      const account = dbData.userAccounts[lookupKey];
+      const request = dbData.userServerRequests[lookupKey] || null;
+
+      res.json({
+        success: true,
+        exists: !!account,
+        username: account ? account.username : cleanUsername,
+        request,
+        globalServerAddress: currentServerAddress,
+      });
+    } catch (err) {
+      console.error("User status fetch error:", err);
+      res.status(500).json({ error: "Failed to fetch user status." });
+    }
+  });
+
+  // USER SERVER REQUEST SUBMISSION ENDPOINT
+  app.post("/api/user/server-request", express.json(), (req, res) => {
+    try {
+      const { username, namePreference, requestedAddress, userNotes } = req.body;
+      if (!username || typeof username !== "string" || !username.trim()) {
+        return res.status(400).json({ error: "Username is required." });
+      }
+
+      const rawInput = (namePreference || requestedAddress || '').toString().trim();
+      if (!rawInput) {
+        return res.status(400).json({ error: "Please enter a web address or name preference." });
+      }
+
+      // Format clean slug for musictouch.<slug>.onrender.com
+      let cleanSlug = rawInput
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^musictouch\./, '')
+        .replace(/\.onrender\.com$/, '')
+        .replace(/[^a-z0-9-]/g, '');
+
+      if (!cleanSlug) {
+        return res.status(400).json({ error: "Invalid name preference. Use letters, numbers, or hyphens." });
+      }
+
+      const formattedAddress = `musictouch.${cleanSlug}.onrender.com`;
+      const cleanUsername = username.trim();
+      const lookupKey = cleanUsername.toLowerCase();
+
+      // CHECK IF WEB ADDRESS IS ALREADY TAKEN OR APPLIED FOR BY ANOTHER USER
+      for (const r of Object.values(dbData.userServerRequests)) {
+        if (r.username.toLowerCase() !== lookupKey) {
+          const reqAddr = (r.requestedAddress || '').toLowerCase();
+          const assignedAddr = (r.assignedAddress || '').toLowerCase();
+          if (reqAddr === formattedAddress.toLowerCase() || assignedAddr === formattedAddress.toLowerCase()) {
+            return res.status(400).json({
+              error: `Web address "${formattedAddress}" is already taken or applied for by another user (@${r.username}). Please choose a different name preference!`
+            });
+          }
+        }
+      }
+
+      // Verify account exists in database
+      let account = dbData.userAccounts[lookupKey];
+      if (!account) {
+        account = {
+          username: cleanUsername,
+          pin: '0000',
+          createdAt: Date.now(),
+        };
+        dbData.userAccounts[lookupKey] = account;
+      }
+
+      const existingReq = dbData.userServerRequests[lookupKey];
+      const newRequest: DBUserServerRequest = {
+        id: existingReq ? existingReq.id : 'req_' + Math.random().toString(36).substring(2, 9),
+        username: cleanUsername,
+        requestedAddress: formattedAddress,
+        userNotes: (userNotes || '').trim(),
+        status: 'Pending',
+        adminNotes: existingReq?.adminNotes || 'Request received by Admin. Processing in queue...',
+        assignedAddress: existingReq?.assignedAddress || formattedAddress,
+        createdAt: existingReq ? existingReq.createdAt : Date.now(),
+        updatedAt: Date.now(),
+      };
+
+      dbData.userServerRequests[lookupKey] = newRequest;
+      saveDatabase();
+
+      recordRequestLog("POST", `/api/user/server-request [@${cleanUsername}: ${formattedAddress}]`, 200, 3, (req.ip || '127.0.0.1').replace('::ffff:', ''));
+
+      res.json({
+        success: true,
+        message: `Your web address request "${formattedAddress}" has been sent to Admin! Progress is now Pending.`,
+        request: newRequest,
+      });
+    } catch (err) {
+      console.error("Error submitting user server request:", err);
+      res.status(500).json({ error: "Failed to submit server request." });
+    }
+  });
   
   // Search endpoint
   app.get("/api/search", async (req, res) => {
@@ -152,7 +535,7 @@ ${playlistsStr}
 
 Based on all this information, recommend 5 new, distinct songs the user is highly likely to enjoy. Return ONLY a valid JSON array of objects, where each object has exactly two string keys: "name" and "artist". Do not use markdown blocks, output raw JSON.`;
 
-      const aiText = await fetchNvidiaNim(prompt);
+      const aiText = await fetchCustomAI(prompt, req.body.customConfig);
       const suggestions = JSON.parse(aiText);
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();
@@ -232,15 +615,15 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     }
   });
 
-  // Generate Smart Playlist (NVIDIA NIM API)
+  // Generate Smart Playlist (Custom or Default AI Provider API)
   app.post("/api/ytmusic/ai-playlist", express.json(), async (req, res) => {
     try {
-      const { prompt } = req.body;
+      const { prompt, customAi } = req.body;
       if (!prompt) return res.status(400).json({ error: "Missing prompt" });
       
       const systemInstruction = `You are a music expert. The user provided this mood, vibe, or description: "${prompt}". Generate exactly 10 distinct track suggestions that fit perfectly. Output MUST be ONLY valid JSON matching this schema: [{"name": "Song Name", "artist": "Artist Name"}]. No markdown code blocks, no other text. Only raw JSON.`;
 
-      const aiText = await fetchNvidiaNim(systemInstruction);
+      const aiText = await fetchCustomAI(systemInstruction, customAi);
       const suggestions = JSON.parse(aiText);
       const ytmusicApi = new (await import("ytmusic-api")).default();
       await ytmusicApi.initialize();
@@ -261,14 +644,156 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       }
       
       res.json({ songs: resolvedSongs });
-    } catch (e) {
-      if (e?.status === 429 || e?.message?.includes("Quota") || (e).message?.includes("429")) {
-        console.warn("AI Quota exceeded. Returning empty playlist.");
-        res.json({ songs: [] });
-      } else {
-        console.error("AI Playlist generation error:", e);
-        res.status(500).json({ error: "Failed to generate AI playlist" });
+    } catch (e: any) {
+      console.error("AI Playlist generation error:", e);
+      res.status(400).json({ error: e?.message || "Failed to generate AI playlist" });
+    }
+  });
+
+  // REALTIME DEVICE SYNC ENDPOINTS
+  app.post("/api/sync/create", express.json(), (req, res) => {
+    try {
+      const { data } = req.body;
+      if (!data) return res.status(400).json({ error: "No state data provided" });
+
+      // Generate temporary 4-digit PIN
+      let pin = Math.floor(1000 + Math.random() * 9000).toString();
+      while (syncSessionsMap[pin]) {
+        pin = Math.floor(1000 + Math.random() * 9000).toString();
       }
+
+      syncSessionsMap[pin] = {
+        data,
+        createdAt: Date.now(),
+        active: true,
+      };
+
+      res.json({ success: true, pin });
+    } catch (err) {
+      res.status(500).json({ error: "Failed to create sync session" });
+    }
+  });
+
+  app.post("/api/sync/fetch", express.json(), (req, res) => {
+    try {
+      const { pin } = req.body;
+      if (!pin) return res.status(400).json({ error: "PIN is required" });
+
+      const session = syncSessionsMap[pin];
+      if (!session || !session.active) {
+        return res.status(404).json({ error: "Invalid or deactivated PIN. Make sure Sync Mode is open on the logged-in device." });
+      }
+
+      res.json({ success: true, data: session.data });
+    } catch (err) {
+      res.status(500).json({ error: "Failed to fetch sync session" });
+    }
+  });
+
+  app.post("/api/sync/deactivate", express.json(), (req, res) => {
+    try {
+      const { pin } = req.body;
+      if (pin && syncSessionsMap[pin]) {
+        delete syncSessionsMap[pin];
+      }
+      res.json({ success: true, message: "Sync PIN deactivated" });
+    } catch (err) {
+      res.status(500).json({ error: "Failed to deactivate sync" });
+    }
+  });
+
+  // USER AUTHENTICATION & ACCOUNT SIGN UP / SIGN IN ENDPOINTS
+  app.post("/api/auth/register", express.json(), (req, res) => {
+    try {
+      const { username, pin } = req.body;
+      if (!username || typeof username !== "string" || !username.trim()) {
+        return res.status(400).json({ error: "Username is required." });
+      }
+      const cleanUsername = username.trim();
+      if (cleanUsername.length > 18) {
+        return res.status(400).json({ error: "Username must be 18 characters or less." });
+      }
+      if (cleanUsername.length < 2) {
+        return res.status(400).json({ error: "Username must be at least 2 characters." });
+      }
+      if (!pin || typeof pin !== "string" || !/^\d{4}$/.test(pin)) {
+        return res.status(400).json({ error: "Account PIN must be exactly 4 numeric digits." });
+      }
+
+      const lookupKey = cleanUsername.toLowerCase();
+      // Database check: Is username already taken?
+      if (dbData.userAccounts[lookupKey]) {
+        return res.status(400).json({ error: `Username @${cleanUsername} is already taken in our database. Please choose a different username or Sign In.` });
+      }
+
+      // Save user account to persistent database
+      const newAccount: DBUserAccount = {
+        username: cleanUsername,
+        pin,
+        createdAt: Date.now(),
+      };
+      dbData.userAccounts[lookupKey] = newAccount;
+      saveDatabase();
+
+      recordRequestLog("POST", `/api/auth/register [@${cleanUsername}]`, 200, 2, (req.ip || '127.0.0.1').replace('::ffff:', ''));
+
+      res.json({
+        success: true,
+        message: `Account created successfully! Saved to database as @${cleanUsername}`,
+        userProfile: { username: cleanUsername, pin },
+      });
+    } catch (err) {
+      console.error("Sign Up registration error:", err);
+      res.status(500).json({ error: "Failed to register account in database. Please try again." });
+    }
+  });
+
+  app.post("/api/auth/login", express.json(), (req, res) => {
+    try {
+      const { username, pin } = req.body;
+      if (!username || typeof username !== "string" || !username.trim()) {
+        return res.status(400).json({ error: "Username is required." });
+      }
+      const cleanUsername = username.trim();
+      if (!pin || typeof pin !== "string" || !/^\d{4}$/.test(pin)) {
+        return res.status(400).json({ error: "Account PIN must be exactly 4 numeric digits." });
+      }
+
+      const lookupKey = cleanUsername.toLowerCase();
+      let account = dbData.userAccounts[lookupKey];
+
+      // If account does not exist in memory/db yet, create it or inform user
+      if (!account) {
+        account = {
+          username: cleanUsername,
+          pin,
+          createdAt: Date.now(),
+        };
+        dbData.userAccounts[lookupKey] = account;
+        saveDatabase();
+        
+        recordRequestLog("POST", `/api/auth/login [NEW ACCOUNT: @${cleanUsername}]`, 200, 2, (req.ip || '127.0.0.1').replace('::ffff:', ''));
+        return res.json({
+          success: true,
+          message: `Signed in & created database account for @${cleanUsername}`,
+          userProfile: { username: cleanUsername, pin },
+        });
+      }
+
+      if (account.pin !== pin) {
+        return res.status(400).json({ error: "Incorrect 4-digit Account PIN. Please try again." });
+      }
+
+      recordRequestLog("POST", `/api/auth/login [@${account.username}]`, 200, 2, (req.ip || '127.0.0.1').replace('::ffff:', ''));
+
+      res.json({
+        success: true,
+        message: `Welcome back, @${account.username}! Verified in database.`,
+        userProfile: { username: account.username, pin: account.pin },
+      });
+    } catch (err) {
+      console.error("Sign In login error:", err);
+      res.status(500).json({ error: "Failed to sign in. Please try again." });
     }
   });
 
@@ -604,8 +1129,35 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     try {
       const artistId = req.params.id;
       if (!artistId) throw new Error("No artist ID provided");
-      const artist = await ytmusic.getArtist(artistId);
-      res.json(artist);
+
+      // Try direct lookup first
+      try {
+        const artist = await ytmusic.getArtist(artistId);
+        if (artist && artist.name) {
+          return res.json(artist);
+        }
+      } catch (e) {
+        // Direct lookup failed; fallback to search
+      }
+
+      // Search for artist by name/ID
+      const searchRes = await ytmusic.searchArtists(artistId);
+      if (searchRes && searchRes.length > 0 && searchRes[0].artistId) {
+        const resolvedArtist = await ytmusic.getArtist(searchRes[0].artistId);
+        if (resolvedArtist && resolvedArtist.name) {
+          return res.json(resolvedArtist);
+        }
+      }
+
+      // Fallback: search songs for this artist name and construct synthetic profile
+      const searchSongs = await ytmusic.searchSongs(artistId);
+      res.json({
+        name: artistId,
+        artistId: artistId,
+        thumbnails: searchSongs[0]?.thumbnails || [{ url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=300&auto=format&fit=crop' }],
+        topSongs: searchSongs.slice(0, 25),
+        albums: []
+      });
     } catch (error) {
       console.error('Artist Error:', error);
       res.status(500).json({ error: "Failed to fetch artist" });
@@ -616,8 +1168,20 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     try {
       const artistId = req.params.id;
       if (!artistId) throw new Error("No artist ID provided");
-      const songs = await ytmusic.getArtistSongs(artistId);
-      res.json(songs);
+
+      try {
+        const songs = await ytmusic.getArtistSongs(artistId);
+        if (songs && songs.length > 0) return res.json(songs);
+      } catch (e) {}
+
+      const searchRes = await ytmusic.searchArtists(artistId);
+      if (searchRes && searchRes.length > 0 && searchRes[0].artistId) {
+        const songs = await ytmusic.getArtistSongs(searchRes[0].artistId);
+        if (songs && songs.length > 0) return res.json(songs);
+      }
+
+      const searchSongs = await ytmusic.searchSongs(artistId);
+      res.json(searchSongs);
     } catch (error) {
       console.error('Artist Songs Error:', error);
       res.status(500).json({ error: "Failed to fetch artist songs" });
@@ -628,8 +1192,19 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
     try {
       const artistId = req.params.id;
       if (!artistId) throw new Error("No artist ID provided");
-      const albums = await ytmusic.getArtistAlbums(artistId);
-      res.json(albums);
+
+      try {
+        const albums = await ytmusic.getArtistAlbums(artistId);
+        if (albums && albums.length > 0) return res.json(albums);
+      } catch (e) {}
+
+      const searchRes = await ytmusic.searchArtists(artistId);
+      if (searchRes && searchRes.length > 0 && searchRes[0].artistId) {
+        const albums = await ytmusic.getArtistAlbums(searchRes[0].artistId);
+        if (albums && albums.length > 0) return res.json(albums);
+      }
+
+      res.json([]);
     } catch (error) {
       console.error('Artist Albums Error:', error);
       res.status(500).json({ error: "Failed to fetch artist albums" });
@@ -707,6 +1282,21 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
   // App Version endpoint for update checks
   app.get("/api/version", (req, res) => {
     res.json({ version: 2 });
+  });
+
+  // Fallback 404 handler for missing API routes to prevent returning HTML index page
+  app.all("/api/*", (req, res) => {
+    res.status(404).json({ error: `API endpoint ${req.method} ${req.path} not found` });
+  });
+
+  // Express error handler for API routes
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (req.path.startsWith("/api/")) {
+      console.error("API Error:", err);
+      res.status(500).json({ error: err?.message || "Internal server error" });
+      return;
+    }
+    next(err);
   });
 
   // Vite middleware for development

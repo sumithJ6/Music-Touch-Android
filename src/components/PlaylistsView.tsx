@@ -60,21 +60,34 @@ export function PlaylistsView({
     
     setIsGeneratingAI(true);
     try {
+      let customAi: any = undefined;
+      try {
+        const savedAi = localStorage.getItem('userAiConfig');
+        if (savedAi) customAi = JSON.parse(savedAi);
+      } catch {}
+
       const res = await fetch('/api/ytmusic/ai-playlist', {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: aiPrompt })
+        body: JSON.stringify({ prompt: aiPrompt, customAi })
       });
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) {
+        throw new Error("Failed to generate AI playlist");
+      }
       const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to generate AI playlist");
+      }
       if (data.songs && data.songs.length > 0 && onCreatePlaylistWithTracks) {
          onCreatePlaylistWithTracks(`${aiPrompt.slice(0, 20)}...`, "Custom Mix", data.songs);
          setAiPrompt('');
          setShowAIModal(false);
+      } else {
+        alert("No tracks found for that vibe. Try another description!");
       }
-    } catch(e) {
-      console.error(e);
-      alert("Failed to generate AI Playlist");
+    } catch(err: any) {
+      console.error(err);
+      alert(err.message || "Failed to generate AI Playlist");
     } finally {
       setIsGeneratingAI(false);
     }
@@ -114,7 +127,7 @@ export function PlaylistsView({
  setIsSearchingPublic(true);
  try {
  const res = await fetch(`/api/search/playlists?q=${encodeURIComponent(playlistSearchQuery.trim())}`);
- if (res.ok) {
+ if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
  const data = await res.json();
  setPublicPlaylists(data);
  }
@@ -131,7 +144,7 @@ export function PlaylistsView({
  setViewPlaylistsMode('detail');
  try {
  const res = await fetch(`/api/playlist/${pubPlaylist.playlistId}/songs`);
- if (res.ok) {
+ if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
  const videos = await res.json();
  
  // Convert VideoDetailed objects into YTSong structure

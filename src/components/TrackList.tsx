@@ -134,9 +134,10 @@ export function TrackList({
       aId = (track as any).artists[0]?.browseId || (track as any).artists[0]?.artistId || (track as any).artists[0]?.id;
     }
 
-    if (aId) {
+    const target = aId || artistName;
+    if (target) {
       e.stopPropagation();
-      onArtistClick(aId);
+      onArtistClick(target);
     }
   }}
  >

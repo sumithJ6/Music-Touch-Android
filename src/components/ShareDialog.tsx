@@ -20,7 +20,7 @@ export function ShareDialog({ isOpen, onClose, track, type, id, name, artist }: 
   const getMusicTouchLink = () => {
     const url = new URL(window.location.origin);
     if (type === 'track' && track) {
-      url.searchParams.set('q', track.title);
+      url.searchParams.set('q', track.name);
       url.searchParams.set('play', track.videoId);
     } else if (type === 'album' && id) {
       url.searchParams.set('view', 'album');

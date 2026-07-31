@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit } from 'lucide-react';
+import { Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit, User, Smartphone } from 'lucide-react';
 import { PlayActivityInfo } from '../types';
 
 interface SettingsViewProps {
@@ -14,6 +14,9 @@ interface SettingsViewProps {
  activityLog: PlayActivityInfo[];
  privacyMode?: boolean;
  setPrivacyMode?: (enabled: boolean) => void;
+ userProfile?: { username: string; pin: string } | null;
+ onOpenAuthModal?: () => void;
+ onOpenSyncModal?: () => void;
 }
 
 export function SettingsView({
@@ -27,7 +30,10 @@ export function SettingsView({
  showToast,
  activityLog,
  privacyMode = false,
- setPrivacyMode = () => {}
+ setPrivacyMode = () => {},
+ userProfile,
+ onOpenAuthModal,
+ onOpenSyncModal,
 }: SettingsViewProps) {
  return (
  <div className="flex-1 overflow-y-auto px-4 py-8 pb-32">
@@ -36,6 +42,44 @@ export function SettingsView({
  <Settings className="w-6 h-6 text-[var(--accent)]" />
  Settings
  </h2>
+
+ {/* Account & On-Device Auth Section */}
+ <div className="bg-blue-950/20 border border-blue-500/20 rounded-2xl p-5 space-y-4">
+   <div className="flex items-start justify-between gap-4">
+     <div className="space-y-1">
+       <h3 className="text-white font-bold text-base flex items-center gap-2">
+         <User className="w-5 h-5 text-blue-400" />
+         On-Device Account Profile
+       </h3>
+       <p className="text-xs text-zinc-400 leading-relaxed">
+         {userProfile ? `Logged in as @${userProfile.username}` : 'No account created yet on this device.'}
+       </p>
+     </div>
+     {onOpenAuthModal && (
+       <button
+         onClick={onOpenAuthModal}
+         className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition shadow-md shadow-blue-500/20 cursor-pointer shrink-0"
+       >
+         {userProfile ? 'Manage Account' : 'Sign Up / Sign In'}
+       </button>
+     )}
+   </div>
+
+   {onOpenSyncModal && (
+     <div className="pt-3 border-t border-blue-500/10 flex items-center justify-between">
+       <div className="flex items-center gap-2 text-xs text-zinc-300">
+         <Smartphone className="w-4 h-4 text-emerald-400" />
+         <span>Direct P2P Device-to-Device Sync</span>
+       </div>
+       <button
+         onClick={onOpenSyncModal}
+         className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold rounded-lg transition cursor-pointer"
+       >
+         Open Sync Tool
+       </button>
+     </div>
+   )}
+ </div>
  
  <div className="space-y-8">
  {/* Privacy Mode */}

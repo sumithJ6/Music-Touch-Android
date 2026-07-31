@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music, Sliders, Heart, MoreVertical, Download } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music, Sliders, Heart, MoreVertical, Download, Smartphone, Sparkles, SlidersHorizontal } from 'lucide-react';
 import ReactPlayer from 'react-player';
 import { YTSong } from '../types';
 import { getArtistName, cleanSongTitle } from '../utils';
 import { getCachedAudio } from '../lib/cache';
+import { OptionsScreenModal } from './OptionsScreenModal';
 
 const PLAYER_CONFIG = {
  youtube: {
@@ -30,6 +31,8 @@ interface PlayerProps {
  isLiked?: boolean;
   onDurationUpdate?: (duration: number) => void;
   onDownloadOffline?: (track: YTSong) => void;
+  onOpenSyncModal?: () => void;
+  onOpenPrivateServer?: () => void;
 }
 
 export function Player({ 
@@ -50,7 +53,9 @@ export function Player({
  onToggleLike,
  isLiked,
   onDurationUpdate,
-  onDownloadOffline
+  onDownloadOffline,
+  onOpenSyncModal,
+  onOpenPrivateServer
 }: PlayerProps) {
  const [duration, setDuration] = useState(0);
  const [played, setPlayed] = useState(0);
@@ -58,6 +63,7 @@ export function Player({
  const [isBuffering, setIsBuffering] = useState(false);
  const [seeking, setSeeking] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [isOptionsModalOpen, setIsOptionsModalOpen] = useState(false);
   const [showDownloadToast, setShowDownloadToast] = useState(false);
  const [playbackRate, setPlaybackRate] = useState(1);
  const [loop, setLoop] = useState(false);
@@ -215,6 +221,7 @@ export function Player({
  const qArtist = encodeURIComponent(artist);
  
  const res = await fetch(`/api/lyrics?track=${qTitle}&artist=${qArtist}`);
+ if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) return;
  const data = await res.json();
  
  if (!isMounted) return;
@@ -562,7 +569,7 @@ export function Player({
         />
       </div>
 
-      <div className="fixed bottom-0 md:bottom-4 left-0 md:left-1/2 md:-translate-x-1/2 w-full md:w-[96%] max-w-5xl bg-[var(--surface-base)]/75 backdrop-blur-2xl border-t border-[var(--border-subtle)] md:border md:rounded-2xl shadow-xl-tone z-[60] flex flex-col p-3 pt-4 md:p-3 transition duration-300 overflow-hidden">
+      <div className="fixed bottom-3 sm:bottom-4 inset-x-3 sm:left-1/2 sm:-translate-x-1/2 w-[calc(100%-1.5rem)] sm:w-[94%] max-w-5xl bg-zinc-950/90 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl shadow-2xl z-[60] flex flex-col p-2.5 sm:p-3 transition duration-300 overflow-hidden">
         {/* Dynamic Animated Canvas Spectrum Visualizer (Rendered in background of track container) */}
         <canvas 
           ref={canvasRef} 
@@ -573,33 +580,40 @@ export function Player({
  <div className="flex items-center justify-between gap-1 sm:gap-3 relative z-10 px-1 sm:px-2.5">
  
  {/* Left column: Track image and identifiers */}
- <div className="flex items-center flex-1 min-w-0 max-w-[42%] sm:max-w-[35%] md:max-w-[30%]">
- <div className="relative shrink-0 cursor-pointer group w-12 h-12 sm:w-14 sm:h-14" onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}>
+ <div className="flex items-center flex-1 min-w-0 max-w-[32%] sm:max-w-[35%] md:max-w-[30%]">
+ <div className="relative shrink-0 cursor-pointer group w-11 h-11 sm:w-13 sm:h-13" onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}>
  <img 
  src={currentThumbnail} 
  alt="artwork" 
- className={`relative z-10 w-full h-full rounded-xl object-cover flex-shrink-0 border border-[var(--border-subtle)] transition duration-300 group-hover:opacity-80 shadow-sm-tone ${isPlaying ? 'scale-100' : 'scale-95 opacity-80'}`} 
+ className={`relative z-10 w-full h-full rounded-xl object-cover flex-shrink-0 border border-zinc-800 transition duration-300 group-hover:opacity-80 shadow-sm ${isPlaying ? 'scale-100' : 'scale-95 opacity-80'}`} 
  />
  <div className="absolute inset-0 z-20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8M9 9 3 3m6 6V4.2M9 9H4.2"/></svg>
  </div>
  </div>
- <div className="ml-4 flex-1 min-w-0 select-none flex items-center justify-between group/title">
+ <div className="ml-2.5 sm:ml-3 flex-1 min-w-0 select-none flex items-center justify-between group/title">
  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}>
- <h4 className="text-[var(--text-primary)] md:text-base font-bold text-sm leading-tight tracking-tight hover:text-[var(--accent)] transition-colors" title={currentTrack.name}>
+ <h4 className="text-white md:text-base font-bold text-xs sm:text-sm leading-tight tracking-tight hover:text-blue-400 transition-colors truncate block min-w-0 pr-1" title={currentTrack.name}>
  {cleanSongTitle(currentTrack.name)}
  </h4>
- <div className="text-[var(--text-muted)] text-xs mt-0.5 leading-tight">
- <span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors" onClick={(e) => { e.stopPropagation(); if (onArtistClick && artistId) { setIsNowPlayingOpen(false); onArtistClick(artistId); } }}>{artistName || 'Unknown Artist'}</span>
+ <div className="text-zinc-400 text-[11px] sm:text-xs mt-0.5 leading-tight truncate block min-w-0">
+ <span className="hover:underline cursor-pointer hover:text-white transition-colors truncate block min-w-0 pr-1" onClick={(e) => { 
+  e.stopPropagation(); 
+  const targetArtist = artistId || (typeof currentTrack.artist === 'string' ? currentTrack.artist : (currentTrack.artist as any)?.name) || artistName;
+  if (onArtistClick && targetArtist) { 
+    setIsNowPlayingOpen(false); 
+    onArtistClick(targetArtist); 
+  } 
+ }}>{artistName || 'Unknown Artist'}</span>
  </div>
  </div>
  {onToggleLike && (
  <button
  onClick={(e) => { e.stopPropagation(); onToggleLike(currentTrack); }}
- className="ml-2 hover:bg-[var(--surface-elevated)] w-10 h-10 hidden md:flex items-center justify-center rounded-full transition-colors flex-shrink-0 focus-ring"
+ className="ml-1 hover:bg-zinc-800 w-8 h-8 hidden md:flex items-center justify-center rounded-full transition-colors flex-shrink-0 focus-ring"
  title={isLiked ?"Remove from Liked Songs" :"Save to Liked Songs"}
  >
- <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-white'}`} />
+ <Heart className={`w-4 h-4 ${isLiked ? 'fill-blue-500 text-blue-500' : 'text-zinc-400 hover:text-white'}`} />
  </button>
  )}
  </div>
@@ -712,38 +726,23 @@ export function Player({
 
  <div className="relative flex items-center shrink-0">
  <button 
- onClick={() => setShowMobileMenu(!showMobileMenu)}
- className="w-10 h-10 flex md:hidden items-center justify-center text-zinc-400 hover:text-white transition rounded-xl focus-ring"
+ onClick={() => setIsOptionsModalOpen(prev => !prev)}
+ className="w-10 h-10 flex md:hidden items-center justify-center text-blue-400 hover:text-white transition rounded-xl focus-ring cursor-pointer"
+ title="Open Track Options"
  >
- <MoreVertical className="w-5 h-5" />
+ <SlidersHorizontal className="w-5 h-5" />
  </button>
- 
- {showMobileMenu && (
- <div className="fixed bottom-[80px] right-4 w-48 bg-zinc-950/98 backdrop-blur-xl border border-zinc-800 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[9999] rounded-xl py-2 flex flex-col md:hidden animate-in fade-in slide-in-from-bottom-2 duration-100">
- {onToggleLike && (
- <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { onToggleLike(currentTrack); setShowMobileMenu(false); }}>
- <Heart className={`w-4 h-4 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : ''}`} />
- <span>{isLiked ? 'Unlike Track' : 'Like Track'}</span>
- </button>
- )}
- <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { setLoop(!loop); setShowMobileMenu(false); }}>
- <Repeat className={`w-4 h-4 ${loop ? 'text-[var(--accent)]' : ''}`} />
- <span>{loop ? 'Repeat: On' : 'Repeat: Off'}</span>
- </button>
- <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { setShowPremiumDesk(!showPremiumDesk); setShowMobileMenu(false); }}>
- <Sliders className="w-4 h-4" />
- <span>Premium Desk</span>
- </button>
- <button className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition" onClick={() => { 
- setShowMobileMenu(false);
- if (currentTrack && onDownloadOffline) {
- onDownloadOffline(currentTrack);
- }
- }}>
- <Download className="w-4 h-4" />
- <span>Download Track</span>
- </button>
- </div>
+ {isOptionsModalOpen && currentTrack && (
+   <OptionsScreenModal
+     isOpen={isOptionsModalOpen}
+     onClose={() => setIsOptionsModalOpen(false)}
+     track={currentTrack}
+     position="top"
+     onPlay={() => { onPlayPause(); setIsOptionsModalOpen(false); }}
+     onAddToQueue={onToggleQueue ? () => { onToggleQueue(); setIsOptionsModalOpen(false); } : undefined}
+     onDownload={onDownloadOffline ? () => { onDownloadOffline(currentTrack); setIsOptionsModalOpen(false); } : undefined}
+     onOpenEqualizer={() => { setShowPremiumDesk(true); setIsOptionsModalOpen(false); }}
+   />
  )}
  </div>
 
@@ -843,6 +842,9 @@ export function Player({
  setLocalLyricsError(null);
  try {
  const res = await fetch(`/api/lyrics?track=${encodeURIComponent(manualTitle)}&artist=${encodeURIComponent(manualArtist)}`);
+ if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
+ throw new Error("No lyrics found");
+ }
  const data = await res.json();
  if (data.syncedLyrics || data.plainLyrics) {
  handleSaveCustomLyrics(data.syncedLyrics || '', data.plainLyrics || '');
@@ -1077,10 +1079,27 @@ export function Player({
             </button>
           </div>
 
-          {/* Left Side: Artwork ONLY */}
-          <div className="flex-[1.2] flex flex-col items-center justify-center p-8 md:p-12 relative z-10 min-w-0 max-h-[100dvh]">
+          {/* Left Side: Artwork & Track Details */}
+          <div className="flex-[1.2] flex flex-col items-center justify-center p-8 md:p-12 relative z-10 min-w-0 max-h-[100dvh] space-y-4">
             <div className="flex-1 w-full flex items-center justify-center min-h-0">
-               <img src={currentThumbnail} alt={currentTrack.name} className="w-full max-w-[500px] aspect-square rounded-2xl shadow-2xl object-cover border border-white/10" />
+               <img src={currentThumbnail} alt={currentTrack.name} className="w-full max-w-[420px] aspect-square rounded-2xl shadow-2xl object-cover border border-white/10" />
+            </div>
+            <div className="text-center space-y-1 select-none max-w-lg">
+               <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight">{cleanSongTitle(currentTrack.name)}</h2>
+               <p className="text-sm md:text-base text-zinc-300 font-medium">
+                 <span 
+                   className="hover:underline cursor-pointer text-blue-400 hover:text-blue-300 transition" 
+                   onClick={() => {
+                     const targetArtist = artistId || (typeof currentTrack.artist === 'string' ? currentTrack.artist : (currentTrack.artist as any)?.name) || artistName;
+                     if (onArtistClick && targetArtist) {
+                       setIsNowPlayingOpen(false);
+                       onArtistClick(targetArtist);
+                     }
+                   }}
+                 >
+                   {artistName || 'Unknown Artist'}
+                 </span>
+               </p>
             </div>
           </div>
 

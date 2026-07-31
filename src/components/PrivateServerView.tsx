@@ -648,7 +648,7 @@ export function PrivateServerView({
                     ? 'bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/30 animate-pulse'
                     : userRequestStatus.status === 'Rejected'
                     ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                    : 'bg-[var(--accent)]/20 text-amber-300 border border-[var(--accent)]/30'
+                    : 'bg-[var(--accent)]/20 text-[var(--text-primary)] border border-[var(--accent)]/30'
                 }`}>
                   {userRequestStatus.status === 'Completed' && <CheckCircle2 className="w-3.5 h-3.5" />}
                   {userRequestStatus.status === 'In Progress' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}

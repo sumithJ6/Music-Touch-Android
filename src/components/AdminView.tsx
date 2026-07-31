@@ -444,7 +444,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
         </form>
 
         {/* AUTOMATIC NOTE BOX */}
-        <div className="bg-[var(--accent)]/10 border border-[var(--accent)]/30 rounded-2xl p-4 sm:p-5 text-xs text-amber-200 leading-relaxed space-y-2">
+        <div className="bg-[var(--accent)]/10 border border-[var(--accent)]/30 rounded-2xl p-4 sm:p-5 text-xs text-[var(--text-primary)] leading-relaxed space-y-2">
           <div className="flex items-center gap-2 font-bold text-[var(--accent)] text-sm">
             <Zap className="w-4 h-4 shrink-0" />
             <span>AUTOMATIC NOTE & STATUS</span>
@@ -456,7 +456,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
             <button
               onClick={handleTestPing}
               disabled={testingPing}
-              className="px-3 py-1.5 bg-[var(--accent)]/20 hover:bg-[var(--accent-hover)]/30 border border-[var(--accent)]/40 text-amber-200 font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-[var(--accent)]/20 hover:bg-[var(--accent-hover)]/30 border border-[var(--accent)]/40 text-[var(--text-primary)] font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5"
             >
               {testingPing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
               <span>Test Ping Connection</span>
@@ -551,10 +551,10 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
                           form.status === 'Completed' ? 'text-[var(--accent)] border-[var(--accent)]/50' :
                           form.status === 'In Progress' ? 'text-[var(--accent)] border-[var(--accent)]/50' :
                           form.status === 'Rejected' ? 'text-red-400 border-red-500/50' :
-                          'text-amber-300 border-[var(--accent)]/50'
+                          'text-[var(--text-primary)] border-[var(--accent)]/50'
                         }`}
                       >
-                        <option value="Pending" className="bg-[var(--surface-raised)] text-amber-300">Pending</option>
+                        <option value="Pending" className="bg-[var(--surface-raised)] text-[var(--text-primary)]">Pending</option>
                         <option value="In Progress" className="bg-[var(--surface-raised)] text-[var(--accent)]">In Progress</option>
                         <option value="Completed" className="bg-[var(--surface-raised)] text-[var(--accent)]">Completed</option>
                         <option value="Rejected" className="bg-[var(--surface-raised)] text-red-400">Rejected</option>

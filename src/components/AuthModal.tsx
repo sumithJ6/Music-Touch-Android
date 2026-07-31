@@ -168,26 +168,26 @@ export function AuthModal({
 
   return (
     <div className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 animate-in fade-in duration-200 overflow-y-auto">
-      <div className="bg-zinc-950 border border-zinc-800 rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative text-left my-auto space-y-6">
+      <div className="bg-[var(--surface-base)] border border-[var(--border-str)] rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative text-left my-auto space-y-6">
         
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 w-9 h-9 rounded-full bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition cursor-pointer z-10"
+          className="absolute top-5 right-5 w-9 h-9 rounded-full bg-[var(--surface-raised)] hover:bg-[var(--border-str)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition cursor-pointer z-10"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Header Icon & Title */}
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--accent)]/20 border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)] shrink-0">
             <UserPlus className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+            <h3 className="text-xl sm:text-2xl font-black text-[var(--text-primary)] tracking-tight">
               {userProfile ? 'Account Profile' : 'Music Touch Account'}
             </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               {userProfile ? 'Manage your registered account details' : 'Sign up or sign in to sync your playlists and servers'}
             </p>
           </div>
@@ -196,19 +196,19 @@ export function AuthModal({
         {/* ALREADY SIGNED IN VIEW */}
         {userProfile ? (
           <div className="space-y-5">
-            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 flex items-center gap-4 shadow-inner">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg shrink-0">
+            <div className="bg-[var(--surface-raised)]/90 border border-[var(--border-str)] rounded-2xl p-5 flex items-center gap-4 shadow-inner">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent)] text-[var(--text-primary)] font-extrabold text-2xl flex items-center justify-center shadow-lg shrink-0">
                 {userProfile.username[0]?.toUpperCase() || 'U'}
               </div>
               <div className="min-w-0 space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--accent)]/10 border border-[var(--accent)]/20 text-[var(--accent)] text-[10px] font-bold">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
                   Signed-In Active Account
                 </div>
-                <h4 className="text-lg font-bold text-white truncate">
+                <h4 className="text-lg font-bold text-[var(--text-primary)] truncate">
                   @{userProfile.username}
                 </h4>
-                <p className="text-xs text-zinc-400 font-mono">
+                <p className="text-xs text-[var(--text-secondary)] font-mono">
                   PIN: •••• (4-digit security code)
                 </p>
               </div>
@@ -221,9 +221,9 @@ export function AuthModal({
                     onClose();
                     onOpenSyncModal();
                   }}
-                  className="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 hover:text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 px-4 bg-[var(--surface-raised)] hover:bg-[var(--border-str)] border border-[var(--border-str)] text-[var(--text-primary)] hover:text-[var(--text-primary)] text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Smartphone className="w-4 h-4 text-indigo-400" />
+                  <Smartphone className="w-4 h-4 text-[var(--accent)]" />
                   <span>Sync Account to Another Device (PIN / JSON)</span>
                 </button>
               )}
@@ -241,7 +241,7 @@ export function AuthModal({
           /* NOT SIGNED IN: SIGN UP / SIGN IN FORM */
           <div className="space-y-5">
             {/* Tab Selector */}
-            <div className="grid grid-cols-2 bg-zinc-900 p-1 rounded-2xl border border-zinc-800 text-xs font-bold">
+            <div className="grid grid-cols-2 bg-[var(--surface-raised)] p-1 rounded-2xl border border-[var(--border-str)] text-xs font-bold">
               <button
                 type="button"
                 onClick={() => {
@@ -250,8 +250,8 @@ export function AuthModal({
                 }}
                 className={`py-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-2 ${
                   tab === 'signup'
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-[var(--accent)] text-[var(--text-primary)] shadow-md'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <UserPlus className="w-4 h-4" />
@@ -265,8 +265,8 @@ export function AuthModal({
                 }}
                 className={`py-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-2 ${
                   tab === 'signin'
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-[var(--accent)] text-[var(--text-primary)] shadow-md'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <LogIn className="w-4 h-4" />
@@ -286,8 +286,8 @@ export function AuthModal({
             {tab === 'signup' ? (
               <form onSubmit={handleSignUpSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-blue-400" />
+                  <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-[var(--accent)]" />
                     Username (2 - 18 Characters)
                   </label>
                   <input
@@ -296,7 +296,7 @@ export function AuthModal({
                     value={regUsername}
                     onChange={(e) => setRegUsername(e.target.value)}
                     placeholder="e.g. MusicLover99"
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 outline-none focus:border-blue-500 transition"
+                    className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)] transition"
                     required
                     autoFocus
                   />
@@ -304,8 +304,8 @@ export function AuthModal({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-blue-400" />
+                    <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-[var(--accent)]" />
                       4-Digit PIN
                     </label>
                     <input
@@ -315,14 +315,14 @@ export function AuthModal({
                       value={regPin}
                       onChange={(e) => setRegPin(e.target.value.replace(/\D/g, ''))}
                       placeholder="••••"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-white outline-none focus:border-blue-500 transition"
+                      className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition"
                       required
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                      <Check className="w-3.5 h-3.5 text-blue-400" />
+                    <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5 text-[var(--accent)]" />
                       Confirm PIN
                     </label>
                     <input
@@ -332,20 +332,20 @@ export function AuthModal({
                       value={confirmPin}
                       onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
                       placeholder="••••"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-white outline-none focus:border-blue-500 transition"
+                      className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition"
                       required
                     />
                   </div>
                 </div>
 
-                <p className="text-[11px] text-zinc-500 leading-relaxed pt-1">
+                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed pt-1">
                   💡 Your 4-digit PIN is used to secure your private AI server keys and sync account data across your mobile and desktop devices.
                 </p>
 
                 <button
                   type="submit"
                   disabled={loading || !regUsername.trim() || regPin.length !== 4 || confirmPin.length !== 4}
-                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-bold text-xs sm:text-sm rounded-xl transition shadow-lg shadow-blue-500/20 cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-[var(--text-on-accent)] font-bold text-xs sm:text-sm rounded-xl transition shadow-lg shadow-[var(--accent)]/20 cursor-pointer flex items-center justify-center gap-2"
                 >
                   {loading ? (
                     <>
@@ -364,8 +364,8 @@ export function AuthModal({
               /* TAB 2: SIGN IN */
               <form onSubmit={handleSignInSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-blue-400" />
+                  <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-[var(--accent)]" />
                     Username
                   </label>
                   <input
@@ -373,15 +373,15 @@ export function AuthModal({
                     value={loginUsername}
                     onChange={(e) => setLoginUsername(e.target.value)}
                     placeholder="Enter registered username..."
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 outline-none focus:border-blue-500 transition"
+                    className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)] transition"
                     required
                     autoFocus
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-blue-400" />
+                  <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                    <Key className="w-3.5 h-3.5 text-[var(--accent)]" />
                     4-Digit Account PIN
                   </label>
                   <input
@@ -391,7 +391,7 @@ export function AuthModal({
                     value={loginPin}
                     onChange={(e) => setLoginPin(e.target.value.replace(/\D/g, ''))}
                     placeholder="••••"
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-center text-xl font-mono tracking-widest text-white outline-none focus:border-blue-500 transition"
+                    className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-center text-xl font-mono tracking-widest text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition"
                     required
                   />
                 </div>
@@ -399,7 +399,7 @@ export function AuthModal({
                 <button
                   type="submit"
                   disabled={loading || !loginUsername.trim() || loginPin.length !== 4}
-                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-bold text-xs sm:text-sm rounded-xl transition shadow-lg shadow-blue-500/20 cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-[var(--text-on-accent)] font-bold text-xs sm:text-sm rounded-xl transition shadow-lg shadow-[var(--accent)]/20 cursor-pointer flex items-center justify-center gap-2"
                 >
                   {loading ? (
                     <>

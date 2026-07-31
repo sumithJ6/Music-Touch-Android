@@ -44,21 +44,21 @@ export function SettingsView({
  </h2>
 
  {/* Account & On-Device Auth Section */}
- <div className="bg-blue-950/20 border border-blue-500/20 rounded-2xl p-5 space-y-4">
+ <div className="bg-blue-950/20 border border-[var(--accent)]/20 rounded-2xl p-5 space-y-4">
    <div className="flex items-start justify-between gap-4">
      <div className="space-y-1">
-       <h3 className="text-white font-bold text-base flex items-center gap-2">
-         <User className="w-5 h-5 text-blue-400" />
+       <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2">
+         <User className="w-5 h-5 text-[var(--accent)]" />
          On-Device Account Profile
        </h3>
-       <p className="text-xs text-zinc-400 leading-relaxed">
+       <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
          {userProfile ? `Logged in as @${userProfile.username}` : 'No account created yet on this device.'}
        </p>
      </div>
      {onOpenAuthModal && (
        <button
          onClick={onOpenAuthModal}
-         className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition shadow-md shadow-blue-500/20 cursor-pointer shrink-0"
+         className="px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] text-xs font-bold rounded-xl transition shadow-md shadow-[var(--accent)]/20 cursor-pointer shrink-0"
        >
          {userProfile ? 'Manage Account' : 'Sign Up / Sign In'}
        </button>
@@ -66,14 +66,14 @@ export function SettingsView({
    </div>
 
    {onOpenSyncModal && (
-     <div className="pt-3 border-t border-blue-500/10 flex items-center justify-between">
-       <div className="flex items-center gap-2 text-xs text-zinc-300">
-         <Smartphone className="w-4 h-4 text-emerald-400" />
+     <div className="pt-3 border-t border-[var(--accent)]/10 flex items-center justify-between">
+       <div className="flex items-center gap-2 text-xs text-[var(--text-primary)]">
+         <Smartphone className="w-4 h-4 text-[var(--accent)]" />
          <span>Direct P2P Device-to-Device Sync</span>
        </div>
        <button
          onClick={onOpenSyncModal}
-         className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold rounded-lg transition cursor-pointer"
+         className="px-3 py-1.5 bg-[var(--surface-raised)] hover:bg-[var(--border-str)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold rounded-lg transition cursor-pointer"
        >
          Open Sync Tool
        </button>
@@ -85,7 +85,7 @@ export function SettingsView({
  {/* Privacy Mode */}
  <div className="flex items-start justify-between gap-4">
  <div className="min-w-0 pr-4">
- <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><CheckCircle2 className="w-5 h-5 text-emerald-500" /> Privacy Mode</h3>
+ <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><CheckCircle2 className="w-5 h-5 text-[var(--accent)]" /> Privacy Mode</h3>
  <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">When active, no listening history will be sent to any server or saved locally on your device.</p>
  </div>
  <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
@@ -93,7 +93,7 @@ export function SettingsView({
  setPrivacyMode(e.target.checked);
  showToast(e.target.checked ?"Privacy Mode enabled" :"Privacy Mode disabled");
  }} className="sr-only peer" />
- <div className="w-12 h-7 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-full peer peer-checked:border-emerald-500 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:shadow-sm-tone peer-checked:bg-emerald-500 transition duration-200"></div>
+ <div className="w-12 h-7 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-full peer peer-checked:border-[var(--accent)] peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:shadow-sm-tone peer-checked:bg-[var(--accent)] transition duration-200"></div>
  </label>
  </div>
 
@@ -137,7 +137,7 @@ export function SettingsView({
  }}
  className={`py-3 text-sm rounded-xl font-bold border transition text-center cursor-pointer ${
  (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
- ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-md-tone'
+ ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-primary)] shadow-md-tone'
  : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] focus-ring'
  }`}
  >
@@ -196,7 +196,7 @@ export function SettingsView({
  onClick={() => {
    showToast("Request submitted! Our team will contact you in 2-3 working days.");
  }}
- className="bg-blue-600 hover:bg-blue-500 text-white text-sm px-6 py-3 font-bold rounded-xl transition shadow-sm-tone focus-ring"
+ className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] text-sm px-6 py-3 font-bold rounded-xl transition shadow-sm-tone focus-ring"
  >
  Request Free Private Server
  </button>

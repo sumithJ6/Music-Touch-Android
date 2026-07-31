@@ -1155,7 +1155,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
         name: artistId,
         artistId: artistId,
         thumbnails: searchSongs[0]?.thumbnails || [{ url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=300&auto=format&fit=crop' }],
-        topSongs: searchSongs.slice(0, 25),
+        topSongs: searchSongs,
         albums: []
       });
     } catch (error) {
@@ -1240,11 +1240,11 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
         }
       }
       
-      let results = allSongs.slice(0, 30);
+      let results = allSongs;
       if (results.length === 0) {
         // Fallback to top songs search
         const searchResults = await ytmusic.searchSongs("top hits music");
-        results = searchResults.slice(0, 30);
+        results = searchResults;
       }
       
       res.json({ results });

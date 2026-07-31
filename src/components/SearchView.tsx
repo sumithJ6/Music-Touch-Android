@@ -157,7 +157,7 @@ export function SearchView({
  if (isLoading) {
  return (
  <div className="flex-1 flex items-center justify-center py-20">
- <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+ <Loader2 className="w-8 h-8 text-[var(--accent)] animate-spin" />
  </div>
  );
  }
@@ -172,7 +172,7 @@ export function SearchView({
 
  if (results.length === 0 && query && hasSearched) {
  return (
- <div className="flex-1 flex flex-col items-center justify-center py-20 text-zinc-500">
+ <div className="flex-1 flex flex-col items-center justify-center py-20 text-[var(--text-muted)]">
  <Search className="w-10 h-10 mb-4 opacity-50" />
  <p className="text-sm">No results found for"{query}".</p>
  </div>
@@ -205,7 +205,7 @@ export function SearchView({
  {/* Render Artists */}
  {displayArtists.length > 0 && (activeTab === 'all' || activeTab === 'artists') && (
  <div className="mb-8">
- <h3 className="text-lg font-bold text-white mb-4 px-2 sm:px-0">Artists</h3>
+ <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4 px-2 sm:px-0">Artists</h3>
  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 px-2 sm:px-0">
  {displayArtists.map((artist, idx) => (
  <div 
@@ -231,7 +231,7 @@ export function SearchView({
  {/* Render Albums */}
  {displayAlbums.length > 0 && (activeTab === 'all' || activeTab === 'albums') && (
  <div className="mb-8">
- <h3 className="text-lg font-bold text-white mb-4 px-2 sm:px-0">Albums</h3>
+ <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4 px-2 sm:px-0">Albums</h3>
  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 px-2 sm:px-0">
  {displayAlbums.map((album, idx) => (
  <div 
@@ -239,15 +239,15 @@ export function SearchView({
  className="cursor-pointer group bg-[var(--surface-raised)] p-3 rounded-2xl border border-[var(--border-subtle)] transition shadow-sm-tone hover:-translate-y-1 hover:shadow-lg-tone"
  onClick={() => onAlbumClick && album.albumId ? onAlbumClick(album.albumId, album.name, album.artist?.name) : onSearch(`${album.name} ${album.artist?.name || ''}`)}
  >
- <div className="aspect-square rounded-xl overflow-hidden mb-3 bg-zinc-900 shadow-sm border border-[var(--border-subtle)]">
+ <div className="aspect-square rounded-xl overflow-hidden mb-3 bg-[var(--surface-raised)] shadow-sm border border-[var(--border-subtle)]">
  <img 
  src={album.thumbnails?.[1]?.url || album.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} 
  className="w-full h-full object-cover group-hover:scale-105 transition" 
  alt={album.name} 
  />
  </div>
- <h4 className="text-sm font-bold text-white leading-tight w-full">{album.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight w-full mt-0.5">{album.artist?.name || 'Unknown'}</p>
+ <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight w-full">{album.name}</h4>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight w-full mt-0.5">{album.artist?.name || 'Unknown'}</p>
  </div>
  ))}
  </div>
@@ -257,7 +257,7 @@ export function SearchView({
  {/* Render Songs */}
  {displaySongs.length > 0 && (
  <div>
- <h3 className="text-lg font-bold text-white mb-4 px-2 sm:px-0">
+ <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4 px-2 sm:px-0">
  {activeTab === 'all' ? 'Top Songs' : activeTab === 'videos' ? 'Videos' : 'Songs'}
  </h3>
  <TrackList onArtistClick={onArtistClick} 
@@ -279,7 +279,7 @@ export function SearchView({
  {/* Intersection Observer Target for Infinite Scroll */}
  {results.length > 0 && !isLoading && (
  <div ref={observerTarget} className="h-20 w-full flex items-center justify-center">
- {isLoadingMore && <Loader2 className="w-6 h-6 text-zinc-600 animate-spin" />}
+ {isLoadingMore && <Loader2 className="w-6 h-6 text-[var(--text-muted)] animate-spin" />}
  </div>
  )}
  </div>
@@ -292,7 +292,7 @@ export function SearchView({
  
  {/* Mood & Genre Filters */}
  <div className="mb-6 px-2 sm:px-0">
- {!query && <h2 className="text-xl font-bold text-white mb-4">Discover Moods & Genres</h2>}
+ {!query && <h2 className="text-xl font-bold text-[var(--text-primary)] mb-4">Discover Moods & Genres</h2>}
  <div className="flex flex-wrap gap-2">
  {MOOD_GENRES.map(mood => (
  <button
@@ -300,8 +300,8 @@ export function SearchView({
  onClick={() => handleMoodClick(mood)}
  className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
  query.toLowerCase() === mood.toLowerCase()
- ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
- : 'bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 hover:text-white'
+ ? 'bg-[var(--accent)] text-[var(--text-primary)] shadow-lg shadow-[var(--accent)]/30'
+ : 'bg-[var(--border-str)]/80 text-[var(--text-primary)] hover:bg-[var(--border-subtle)] hover:text-[var(--text-primary)]'
  }`}
  >
  {mood}

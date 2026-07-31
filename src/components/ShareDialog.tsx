@@ -58,31 +58,31 @@ export function ShareDialog({ isOpen, onClose, track, type, id, name, artist }: 
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between p-4 border-b border-zinc-800/50">
-          <h3 className="text-white font-bold text-lg tracking-tight">Share</h3>
-          <button onClick={onClose} className="p-1 text-zinc-400 hover:text-white rounded-full hover:bg-zinc-800 transition-colors">
+      <div className="bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between p-4 border-b border-[var(--border-str)]/50">
+          <h3 className="text-[var(--text-primary)] font-bold text-lg tracking-tight">Share</h3>
+          <button onClick={onClose} className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-full hover:bg-[var(--border-str)] transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
         
         <div className="p-4 space-y-3">
-          <p className="text-sm text-zinc-400 mb-4">Choose which link to copy and share.</p>
+          <p className="text-sm text-[var(--text-secondary)] mb-4">Choose which link to copy and share.</p>
           
           <button 
             onClick={() => handleCopy('music')}
-            className="w-full flex items-center justify-between p-3 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 hover:border-blue-500/40 transition-colors text-left group"
+            className="w-full flex items-center justify-between p-3 rounded-xl bg-[var(--accent)]/10 hover:bg-[var(--accent-hover)]/20 border border-[var(--accent)]/20 hover:border-[var(--accent)]/40 transition-colors text-left group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center">
-                <LinkIcon className="w-4 h-4 text-blue-400" />
+              <div className="w-8 h-8 rounded-full bg-[var(--accent)]/20 flex items-center justify-center">
+                <LinkIcon className="w-4 h-4 text-[var(--accent)]" />
               </div>
               <div>
-                <div className="text-blue-100 font-bold text-sm group-hover:text-blue-50">Music Touch Link</div>
-                <div className="text-blue-400/60 text-xs">Opens in this app</div>
+                <div className="text-[var(--text-primary)] font-bold text-sm group-hover:text-[var(--text-primary)]">Music Touch Link</div>
+                <div className="text-[var(--accent)]/60 text-xs">Opens in this app</div>
               </div>
             </div>
-            {copiedLink === 'music' && <Check className="w-5 h-5 text-blue-400" />}
+            {copiedLink === 'music' && <Check className="w-5 h-5 text-[var(--accent)]" />}
           </button>
 
           <button 
@@ -103,7 +103,7 @@ export function ShareDialog({ isOpen, onClose, track, type, id, name, artist }: 
         </div>
         
         {copiedLink && (
-          <div className="bg-emerald-500/20 text-emerald-300 text-xs font-bold p-3 text-center animate-in slide-in-from-bottom-2">
+          <div className="bg-[var(--accent)]/20 text-emerald-300 text-xs font-bold p-3 text-center animate-in slide-in-from-bottom-2">
             Copied to clipboard!
           </div>
         )}

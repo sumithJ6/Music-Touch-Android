@@ -41,7 +41,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  ...t,
  id: t.videoId // Ensure ID maps for internal usage if needed
  }));
- setExploreData(songs.slice(0, 12));
+  setExploreData(songs);
  }
  })
  .catch(console.error)
@@ -98,12 +98,12 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  return (
  <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
  <div className="mb-6 mt-8 md:mt-2 px-2 md:px-0 border-b border-[var(--border-subtle)] pb-4">
-  <h2 className="text-[34px] font-bold tracking-tight text-white m-0 leading-none">Browse</h2>
+  <h2 className="text-[34px] font-bold tracking-tight text-[var(--text-primary)] m-0 leading-none">Browse</h2>
   </div>
 
  {history && history.length > 0 && (
  <div className="mb-10 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-white mb-4">Recently Played</h3>
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Recently Played</h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
  {history.slice(0, 5).map((track, i) => (
  <div 
@@ -119,12 +119,12 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  />
  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition duration-300 flex items-center justify-center">
  <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg transform translate-y-4 group-hover:translate-y-0 transition duration-300">
- <Play className="w-5 h-5 text-black ml-0.5" />
+ <Play className="w-5 h-5 text-[var(--surface-base)] ml-0.5" />
  </div>
  </div>
  </div>
- <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight"><span className="hover:underline cursor-pointer hover:text-white transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
+ <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight">{track.name}</h4>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight"><span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
  </div>
  ))}
  </div>
@@ -133,7 +133,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
 
  {isAiLoading && activityLog.length >= 3 && (
  <div className="mb-10 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-white mb-4">
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
  Listen Now
  </h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
@@ -150,7 +150,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
 
  {activityLog.length >= 3 && !isAiLoading && aiRecommendations.length > 0 && (
  <div className="mb-10 px-2 md:px-0 animate-in fade-in slide-in-from-bottom duration-500">
- <h3 className="text-xl font-bold tracking-tight text-white mb-4">
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
  Recommended For You
  </h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
@@ -168,12 +168,12 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  />
  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
  <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg transform translate-y-4 group-hover:translate-y-0 transition">
- <Play className="w-5 h-5 text-black ml-0.5" />
+ <Play className="w-5 h-5 text-[var(--surface-base)] ml-0.5" />
  </div>
  </div>
  </div>
- <h4 className="text-sm font-bold text-white leading-tight">{track.name}</h4>
- <p className="text-xs text-zinc-400 leading-tight"><span className="hover:underline cursor-pointer hover:text-white transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
+ <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight">{track.name}</h4>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight"><span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
  </div>
  ))}
  </div>
@@ -181,7 +181,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  )}
 
  <div className="mb-4 mt-2 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-white">Top Songs</h3>
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">Top Songs</h3>
  </div>
  
  {isLoading ? (
@@ -202,21 +202,21 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  className="group bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-3 md:p-4 transition cursor-pointer relative"
  onClick={() => onPlayTrack(track)}
  >
- <div className="aspect-square w-full rounded-xl overflow-hidden relative mb-4 shadow-sm-tone bg-zinc-900 border border-[var(--border-subtle)]">
+ <div className="aspect-square w-full rounded-xl overflow-hidden relative mb-4 shadow-sm-tone bg-[var(--surface-raised)] border border-[var(--border-subtle)]">
  <img 
  src={track.thumbnails?.[1]?.url || track.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'} 
  alt={track.name}
  className="w-full h-full object-cover transition group-hover:scale-105"
  />
  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
- <div className="w-12 h-12 rounded-full bg-white text-black flex items-center justify-center shadow-lg transform translate-y-4 group-hover:translate-y-0 transition">
+ <div className="w-12 h-12 rounded-full bg-[var(--text-primary)] text-[var(--surface-base)] flex items-center justify-center shadow-lg transform translate-y-4 group-hover:translate-y-0 transition">
  <Play className="w-5 h-5 ml-1" />
  </div>
  </div>
  </div>
  
- <h3 className="text-sm font-bold text-white leading-tight mb-1 pr-8">{track.name}</h3>
- <p className="text-xs text-zinc-400 leading-tight pr-8">
+ <h3 className="text-sm font-bold text-[var(--text-primary)] leading-tight mb-1 pr-8">{track.name}</h3>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight pr-8">
  {getArtistName(track.artist)}
  </p>
 
@@ -235,9 +235,9 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  </div>
  ) : (
  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl shadow-sm-tone">
- <TrendingUp className="w-12 h-12 text-zinc-500 mb-4" />
- <h3 className="text-zinc-300 font-bold mb-2">No recommendations available</h3>
- <p className="text-zinc-500 text-sm max-w-sm">Search for some music first or enable continuous play.</p>
+ <TrendingUp className="w-12 h-12 text-[var(--text-muted)] mb-4" />
+ <h3 className="text-[var(--text-primary)] font-bold mb-2">No recommendations available</h3>
+ <p className="text-[var(--text-muted)] text-sm max-w-sm">Search for some music first or enable continuous play.</p>
  </div>
  )}
  </div>

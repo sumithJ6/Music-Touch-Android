@@ -93,28 +93,28 @@ function SortableItem({
       ref={setNodeRef}
       style={style}
       className={`group flex items-center p-2.5 rounded-xl transition ${
-        isDragging ? 'bg-zinc-800 shadow-xl opacity-90 scale-[1.01]' : 'hover:bg-zinc-800/40'
-      } ${isCurrent && !isDragging ? 'bg-zinc-800/80 border border-zinc-700/35' : 'border border-transparent'}`}
+        isDragging ? 'bg-[var(--border-str)] shadow-xl opacity-90 scale-[1.01]' : 'hover:bg-[var(--border-str)]/40'
+      } ${isCurrent && !isDragging ? 'bg-[var(--border-str)]/80 border border-[var(--border-subtle)]/35' : 'border border-transparent'}`}
     >
       {/* Drag handle */}
       <div
         {...attributes}
         {...listeners}
-        className="w-8 sm:w-10 h-10 flex items-center justify-center text-zinc-500 hover:text-zinc-300 cursor-grab active:cursor-grabbing shrink-0 touch-none"
+        className="w-8 sm:w-10 h-10 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing shrink-0 touch-none"
       >
         <GripVertical className="w-5 h-5" />
       </div>
 
       {/* Index / Equalizer playing animation */}
       <div
-        className="w-6 text-center text-zinc-500 text-sm group-hover:hidden flex items-center justify-center cursor-pointer shrink-0"
+        className="w-6 text-center text-[var(--text-muted)] text-sm group-hover:hidden flex items-center justify-center cursor-pointer shrink-0"
         onClick={() => onPlay(idx)}
       >
         {isCurrent ? (
           <div className="flex items-end justify-center space-x-0.5 h-4 w-full">
-            <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
-            <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
-            <div className="w-1 bg-blue-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+            <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+            <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+            <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
           </div>
         ) : (
           <span className="opacity-60">{idx + 1}</span>
@@ -130,21 +130,21 @@ function SortableItem({
           {thumbnail ? (
             <img src={thumbnail} alt={track.name} className="w-10 h-10 sm:w-11 sm:h-11 object-cover transition-transform duration-300 flex-shrink-0" />
           ) : (
-            <div className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-800 flex items-center justify-center">
-              <Play className="w-4 h-4 text-zinc-600" />
+            <div className="w-10 h-10 sm:w-11 sm:h-11 bg-[var(--border-str)] flex items-center justify-center">
+              <Play className="w-4 h-4 text-[var(--text-muted)]" />
             </div>
           )}
           {/* Subtle overlay on hover with play icon */}
           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[1px]">
-            <Play className="w-5 h-5 fill-white text-white drop-shadow-md" />
+            <Play className="w-5 h-5 fill-white text-[var(--text-primary)] drop-shadow-md" />
           </div>
           {/* Small mobile EQ if current track */}
           {isCurrent && (
             <div className="absolute inset-0 bg-black/50 sm:hidden flex items-center justify-center">
               <div className="flex items-end space-x-0.5 h-3">
-                <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite] h-full" />
-                <div className="w-1 bg-blue-500 rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
-                <div className="w-1 bg-blue-400 rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
               </div>
             </div>
           )}
@@ -225,7 +225,7 @@ export function QueueList({
 
   if (queue.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-zinc-500 flex-1">
+      <div className="flex flex-col items-center justify-center p-12 text-[var(--text-muted)] flex-1">
         <p>The queue is currently empty.</p>
       </div>
     );
@@ -238,11 +238,11 @@ export function QueueList({
     <div className="px-1 sm:px-6 py-4 flex-1 overflow-y-auto pb-32 select-none">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
-          <h2 className="text-xl font-bold text-white tracking-tight">Play Queue</h2>
+          <h2 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">Play Queue</h2>
           {onShuffle && queue.length > 1 && (
             <button
               onClick={onShuffle}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/15 border border-blue-500/15 hover:border-blue-500/30 rounded-xl transition cursor-pointer shadow-sm active:scale-[0.98]"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)] bg-[var(--accent)]/10 hover:bg-[var(--accent-hover)]/15 border border-[var(--accent)]/15 hover:border-[var(--accent)]/30 rounded-xl transition cursor-pointer shadow-sm active:scale-[0.98]"
               title="Shuffle all tracks in the queue while preserving the playing track"
             >
               <Shuffle className="w-3.5 h-3.5" />

@@ -118,13 +118,70 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
     return allSongs.filter(s => s.name?.toLowerCase().includes(lower) || s.album?.name?.toLowerCase().includes(lower));
   }, [allSongs, songSearchQuery]);
 
-  const worldRank = useMemo(() => {
+  const artistRank = useMemo(() => {
     if (!artist || !artist.name) return 1;
+    const nameLower = artist.name.toLowerCase().trim();
+
+    // Top global artists list
+    const topGlobalArtists: Record<string, number> = {
+      'the weeknd': 1,
+      'taylor swift': 2,
+      'drake': 3,
+      'bad bunny': 4,
+      'rihanna': 5,
+      'justin bieber': 6,
+      'ed sheeran': 7,
+      'ariana grande': 8,
+      'bts': 9,
+      'eminem': 10,
+      'kanye west': 11,
+      'billie eilish': 12,
+      'post malone': 13,
+      'bruno mars': 14,
+      'coldplay': 15,
+      'dua lipa': 16,
+      'travis scott': 17,
+      'kendrick lamar': 18,
+      'beyoncé': 19,
+      'beyonce': 19,
+      'imagine dragons': 20,
+      'maroon 5': 21,
+      'david guetta': 22,
+      'shakira': 23,
+      'calvin harris': 24,
+      'lady gaga': 25,
+      'katy perry': 26,
+      'sza': 27,
+      'olivia rodrigo': 28,
+      'miley cyrus': 29,
+      'harry styles': 30,
+    };
+
+    if (topGlobalArtists[nameLower]) {
+      return topGlobalArtists[nameLower];
+    }
+
+    // Parse subscriber numbers if present (e.g. "12.5M subscribers", "500K subscribers")
+    if (artist.subscribers && typeof artist.subscribers === 'string') {
+      const subStr = artist.subscribers.toLowerCase();
+      let num = 0;
+      if (subStr.includes('m')) {
+        const match = subStr.match(/([\d.]+)\s*m/);
+        if (match) num = parseFloat(match[1]) * 1000000;
+      } else if (subStr.includes('k')) {
+        const match = subStr.match(/([\d.]+)\s*k/);
+        if (match) num = parseFloat(match[1]) * 1000;
+      }
+      if (num > 0) {
+        return Math.max(31, Math.min(999, Math.floor(1000000000 / (num + 1000000))));
+      }
+    }
+
     let hash = 0;
     for (let i = 0; i < artist.name.length; i++) {
       hash = artist.name.charCodeAt(i) + ((hash << 5) - hash);
     }
-    return Math.abs(hash % 500) + 1;
+    return (Math.abs(hash) % 450) + 31;
   }, [artist]);
 
   if (loading) {
@@ -144,8 +201,8 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
           <div className="text-center sm:text-left flex-1 min-w-0">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mb-2">
               <span className="uppercase text-[10px] font-bold tracking-widest text-[var(--text-secondary)]">Artist</span>
-              <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] bg-[var(--surface-elevated)] px-2.5 py-1 rounded-full border border-[var(--border-subtle)]">
-                <Globe className="w-3 h-3 text-[var(--accent)]" /> World #{worldRank}
+              <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] bg-[var(--surface-elevated)] px-3 py-1 rounded-full border border-[var(--border-subtle)]">
+                <Music className="w-3.5 h-3.5 text-[var(--accent)]" /> Artist Rank #{artistRank}
               </span>
             </div>
             <h1 className="text-4xl sm:text-6xl font-black text-[var(--text-primary)] mt-1 mb-2 tracking-tight">{artist.name}</h1>
@@ -160,7 +217,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
               </div>
             )}
             <div className="mt-6 flex flex-wrap gap-3 items-center justify-center sm:justify-start">
-              <button onClick={() => onPlay(artist.topSongs?.[0], 0, artist.topSongs)} className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
+              <button onClick={() => onPlay(artist.topSongs?.[0], 0, artist.topSongs)} className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
                 <Play className="w-4 h-4 fill-current" /> Play Top Songs
               </button>
               <button onClick={toggleFollow} className={`flex items-center gap-2 font-bold text-sm px-6 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-sm-tone border cursor-pointer ${isFollowed ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]' : 'bg-transparent text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'}`}>
@@ -264,7 +321,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <div className="w-10 h-10 rounded-full bg-[var(--accent)] flex items-center justify-center shadow-lg-tone text-white scale-75 group-hover:scale-100 transition-transform duration-300">
+                        <div className="w-10 h-10 rounded-full bg-[var(--accent)] flex items-center justify-center shadow-lg-tone text-[var(--text-on-accent)] scale-75 group-hover:scale-100 transition-transform duration-300">
                           <Play className="w-5 h-5 fill-current ml-0.5" />
                         </div>
                       </div>

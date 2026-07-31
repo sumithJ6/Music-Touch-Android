@@ -56,7 +56,7 @@ export function TrackList({
  }
 
  return (
- <div className="px-1 sm:px-6 py-4 flex-1 overflow-y-auto pb-32">
+ <div className="px-1 sm:px-6 py-4 w-full">
  <div className="max-w-5xl mx-auto space-y-2">
  {tracks.map((track, idx) => {
  const isCurrent = track.videoId === currentTrackId;
@@ -101,7 +101,7 @@ export function TrackList({
  )}
  {/* Subtle overlay on hover with play icon */}
  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[1px]">
- <Play className="w-5 h-5 fill-white text-white drop-shadow-md" />
+ <Play className="w-5 h-5 fill-white text-[var(--text-primary)] drop-shadow-md" />
  </div>
  {/* Small mobile EQ if current track */}
  {isCurrent && (

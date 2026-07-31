@@ -54,17 +54,18 @@
     --space-16: 64px;
 
     /* Light Theme (Warm Studio Craft Paper Palette) */
-    --surface-base: #f7f4ed;
-    --surface-raised: #ede8dc;
-    --surface-elevated: #e2dbc9;
+    --surface-base: #f4eee1;
+    --surface-raised: #eaddcb;
+    --surface-elevated: #d6ccb8;
 
-    --text-primary: #1c1a16;
-    --text-secondary: #524d43;
-    --text-muted: #888070;
+    --text-primary: #3b372f;
+    --text-secondary: #5e594d;
+    --text-muted: #8a8374;
 
     /* Terracotta Rust Flame Accent */
-    --accent: #d85a38;
-    --accent-hover: #bd4828;
+    --accent: #5e7a67;
+    --accent-hover: #4d6655;
+    --text-on-accent: #ffffff;
 
     --border-subtle: rgba(28, 26, 22, 0.08);
     --border-str: rgba(28, 26, 22, 0.16);
@@ -75,16 +76,17 @@
 
   .dark {
     /* Dark Theme (Obsidian Vault & Amber Flame Palette) */
-    --surface-base: #11100f;
-    --surface-raised: #1c1a18;
-    --surface-elevated: #292623;
+    --surface-base: #1e1d1a;
+    --surface-raised: #2a2926;
+    --surface-elevated: #363531;
 
-    --text-primary: #f5f0e6;
-    --text-secondary: #c2bbb0;
-    --text-muted: #827b6f;
+    --text-primary: #e3dec9;
+    --text-secondary: #bab6a5;
+    --text-muted: #918e80;
 
-    --accent: #f26849;
-    --accent-hover: #ff8164;
+    --accent: #a3b899;
+    --accent-hover: #b5ccaa;
+    --text-on-accent: #11100f;
 
     --border-subtle: rgba(245, 240, 230, 0.08);
     --border-str: rgba(245, 240, 230, 0.16);
@@ -132,7 +134,7 @@
   }
   
   .transition {
-    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s !important;
+    transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s !important;
   }
 
   /* Nav link - Handcrafted tactile pill */
@@ -161,7 +163,7 @@
 @layer components {
   /* Tactile button feedback */
   button {
-    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s, box-shadow 0.2s !important;
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, border-color 0.2s, opacity 0.2s, color 0.2s, box-shadow 0.2s !important;
   }
   button:hover {
     box-shadow: 0 4px 14px var(--shadow-color-strong);
@@ -173,7 +175,7 @@
 
   /* Cards interactions */
   .cursor-pointer, .hover\:bg-zinc-800\/60:hover {
-    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s, background-color 0.2s, opacity 0.2s !important;
+    transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s, background-color 0.2s, opacity 0.2s !important;
   }
   .group.cursor-pointer:hover {
     box-shadow: 0 8px 24px var(--shadow-color-strong);
@@ -232,14 +234,14 @@
   to { opacity: 1; }
 }
 
-@keyframes modalSpring {
+@keyframes modalFadeIn {
   0% {
     opacity: 0;
-    transform: scale(0.97) translateY(6px);
+    transform: translateY(4px);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
   }
 }
 
@@ -300,4 +302,32 @@
 .progress-slider::-webkit-slider-runnable-track {
   -webkit-appearance: none;
   appearance: none;
+}
+
+@layer utilities {
+  .scrollbar-hide {
+    /* IE and Edge */
+    -ms-overflow-style: none;
+    /* Firefox */
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-str) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: var(--border-str);
+    border-radius: 20px;
+  }
 }

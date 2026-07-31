@@ -96,18 +96,18 @@ export function OptionsScreenModal({
     <div 
       ref={menuRef}
       onClick={(e) => e.stopPropagation()}
-      className={`absolute ${posClasses} z-[1000] w-64 sm:w-72 bg-zinc-950/95 backdrop-blur-xl border border-zinc-800/90 rounded-2xl shadow-2xl p-2 space-y-1 text-left text-xs animate-in fade-in zoom-in-95 duration-150 select-none`}
+      className={`absolute ${posClasses} z-[1000] w-64 sm:w-72 bg-[var(--surface-base)]/95 backdrop-blur-xl border border-[var(--border-str)]/90 rounded-2xl shadow-2xl p-2 space-y-1 text-left text-xs animate-in fade-in zoom-in-95 duration-150 select-none`}
     >
       {/* Compact Track Header */}
-      <div className="flex items-center gap-2.5 p-2 bg-zinc-900/80 rounded-xl border border-zinc-800/60 mb-1">
+      <div className="flex items-center gap-2.5 p-2 bg-[var(--surface-raised)]/80 rounded-xl border border-[var(--border-str)]/60 mb-1">
         <img 
           src={thumbnail} 
           alt={songTitle} 
           className="w-10 h-10 rounded-lg object-cover shrink-0 border border-white/10" 
         />
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-white truncate text-xs leading-snug">{songTitle}</p>
-          <p className="text-[11px] text-zinc-400 truncate">{artistName || 'Unknown Artist'}</p>
+          <p className="font-bold text-[var(--text-primary)] truncate text-xs leading-snug">{songTitle}</p>
+          <p className="text-[11px] text-[var(--text-secondary)] truncate">{artistName || 'Unknown Artist'}</p>
         </div>
       </div>
 
@@ -116,9 +116,9 @@ export function OptionsScreenModal({
         {onPlay && (
           <button
             onClick={(e) => { e.stopPropagation(); onPlay(track); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
           >
-            <Play className="w-4 h-4 text-blue-400 shrink-0 fill-blue-400/20" />
+            <Play className="w-4 h-4 text-[var(--accent)] shrink-0 fill-[var(--accent)]/20" />
             <span>Play Now</span>
           </button>
         )}
@@ -126,9 +126,9 @@ export function OptionsScreenModal({
         {onAddToQueue && (
           <button
             onClick={(e) => { e.stopPropagation(); onAddToQueue(track); showToast('Added to queue'); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-emerald-400 shrink-0" />
+            <Plus className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <span>Add to Queue</span>
           </button>
         )}
@@ -136,9 +136,9 @@ export function OptionsScreenModal({
         {onStartRadio && (
           <button
             onClick={(e) => { e.stopPropagation(); onStartRadio(track); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
           >
-            <Radio className="w-4 h-4 text-amber-400 shrink-0" />
+            <Radio className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <span>Song Radio</span>
           </button>
         )}
@@ -146,7 +146,7 @@ export function OptionsScreenModal({
         {onMoreLikeThis && (
           <button
             onClick={(e) => { e.stopPropagation(); onMoreLikeThis(track); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
           >
             <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
             <span>More Like This</span>
@@ -158,17 +158,17 @@ export function OptionsScreenModal({
           <div className="space-y-1">
             <button
               onClick={(e) => { e.stopPropagation(); setShowPlaylistsSubmenu(!showPlaylistsSubmenu); }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
-                <FolderPlus className="w-4 h-4 text-blue-400 shrink-0" />
+                <FolderPlus className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 <span>Add to Playlist</span>
               </div>
-              <ChevronRight className={`w-3.5 h-3.5 text-zinc-500 transition-transform ${showPlaylistsSubmenu ? 'rotate-90' : ''}`} />
+              <ChevronRight className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${showPlaylistsSubmenu ? 'rotate-90' : ''}`} />
             </button>
 
             {showPlaylistsSubmenu && (
-              <div className="pl-6 pr-1 py-1 space-y-1 bg-zinc-900/60 rounded-xl border border-zinc-800/50">
+              <div className="pl-6 pr-1 py-1 space-y-1 bg-[var(--surface-raised)]/60 rounded-xl border border-[var(--border-str)]/50">
                 {playlists.map((pl) => (
                   <button
                     key={pl.id}
@@ -178,7 +178,7 @@ export function OptionsScreenModal({
                       showToast(`Added to ${pl.name}`);
                       onClose();
                     }}
-                    className="w-full text-left px-2 py-1.5 rounded-lg text-[11px] text-zinc-300 hover:text-white hover:bg-zinc-800 truncate transition"
+                    className="w-full text-left px-2 py-1.5 rounded-lg text-[11px] text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--border-str)] truncate transition"
                   >
                     • {pl.name}
                   </button>
@@ -191,9 +191,9 @@ export function OptionsScreenModal({
         {onCreatePlaylistWithTrack && (
           <button
             onClick={(e) => { e.stopPropagation(); onCreatePlaylistWithTrack(track); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
           >
-            <FolderPlus className="w-4 h-4 text-cyan-400 shrink-0" />
+            <FolderPlus className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <span>New Playlist</span>
           </button>
         )}
@@ -201,22 +201,22 @@ export function OptionsScreenModal({
         {onDownload && (
           <button
             onClick={(e) => { e.stopPropagation(); onDownload(track); onClose(); }}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              <Download className={`w-4 h-4 shrink-0 ${isDownloaded ? 'text-emerald-400' : 'text-zinc-400'}`} />
+              <Download className={`w-4 h-4 shrink-0 ${isDownloaded ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`} />
               <span>{isDownloaded ? 'Remove Download' : 'Download Offline'}</span>
             </div>
-            {isDownloaded && <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">Saved</span>}
+            {isDownloaded && <span className="text-[10px] text-[var(--accent)] font-bold bg-[var(--accent)]/10 px-1.5 py-0.5 rounded">Saved</span>}
           </button>
         )}
 
         {onOpenLyrics && (
           <button
             onClick={(e) => { e.stopPropagation(); onOpenLyrics(); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
           >
-            <Music className="w-4 h-4 text-indigo-400 shrink-0" />
+            <Music className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <span>View Lyrics</span>
           </button>
         )}
@@ -224,18 +224,18 @@ export function OptionsScreenModal({
         {onOpenEqualizer && (
           <button
             onClick={(e) => { e.stopPropagation(); onOpenEqualizer(); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
           >
-            <Sliders className="w-4 h-4 text-cyan-400 shrink-0" />
+            <Sliders className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <span>Equalizer & FX</span>
           </button>
         )}
 
         <button
           onClick={handleShare}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-zinc-900 transition font-medium cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition font-medium cursor-pointer"
         >
-          {copiedLink ? <Check className="w-4 h-4 text-emerald-400 shrink-0" /> : <Share2 className="w-4 h-4 text-zinc-400 shrink-0" />}
+          {copiedLink ? <Check className="w-4 h-4 text-[var(--accent)] shrink-0" /> : <Share2 className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />}
           <span>{copiedLink ? 'Link Copied!' : 'Share Track'}</span>
         </button>
 

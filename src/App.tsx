@@ -15,10 +15,9 @@ import { PrivateServerView } from './components/PrivateServerView';
 import { AdminView } from './components/AdminView';
 import { EntrancePolicyModal } from './components/EntrancePolicyModal';
 import { DeviceSyncModal } from './components/DeviceSyncModal';
-import { WorldRanksModal } from './components/WorldRanksModal';
 import { AuthModal } from './components/AuthModal';
 import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
-import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass, Trophy } from 'lucide-react';
+import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass } from 'lucide-react';
 import { cacheAudio, removeCachedAudio } from './lib/cache';
 
 const CURRENT_CLIENT_VERSION = 2;
@@ -56,7 +55,6 @@ export default function App() {
 
   // Modals visibility
   const [isDeviceSyncOpen, setIsDeviceSyncOpen] = useState(false);
-  const [isWorldRanksOpen, setIsWorldRanksOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const handleSaveUserProfile = (profile: { username: string; pin: string } | null) => {
@@ -819,15 +817,15 @@ export default function App() {
 
   if (appInitLoading) {
     return (
-      <div className="h-screen w-screen bg-zinc-950 flex flex-col items-center justify-center font-sans select-none relative overflow-hidden">
+      <div className="h-[100dvh] w-full bg-[var(--surface-base)] flex flex-col items-center justify-center font-sans select-none relative overflow-hidden">
         {/* Soft atmospheric rustic gradient highlights matching the terracotta website theme */}
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[oklch(0.7_0.15_40)]/5 blur-[140px] rounded-full pointer-events-none" />
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[oklch(0.6_0.15_40)]/3 blur-[140px] rounded-full pointer-events-none" />
 
         <div className="flex flex-col items-center space-y-7 z-10 animate-in fade-in duration-1000">
           <div className="text-center mt-8">
-            <h1 className="text-5xl font-black text-white tracking-tighter leading-tight font-display mb-1">Music</h1>
-            <p className="text-zinc-500 text-[10px] tracking-widest font-mono uppercase">Starting...</p>
+            <h1 className="text-5xl font-black text-[var(--text-primary)] tracking-tighter leading-tight font-display mb-1">Music</h1>
+            <p className="text-[var(--text-muted)] text-[10px] tracking-widest font-mono uppercase">Starting...</p>
           </div>
           
           
@@ -846,22 +844,22 @@ export default function App() {
 
   if (!hasAcceptedWarning) {
  return (
- <div className="h-screen bg-[var(--surface-base)] flex flex-col items-center justify-center font-sans p-6 overflow-y-auto relative">
+ <div className="h-[100dvh] bg-[var(--surface-base)] flex flex-col items-center justify-center font-sans p-6 overflow-y-auto relative">
  <div className="max-w-md w-full bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-8 sm:p-10 flex flex-col shadow-xl-tone space-y-8 my-8 relative z-10" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
  
  {/* Logo & Header */}
  <div className="flex flex-col items-center text-center select-none">
  
- <h1 className="text-3xl font-bold text-white tracking-tight leading-none mb-2">Music</h1>
+ <h1 className="text-3xl font-bold text-[var(--text-primary)] tracking-tight leading-none mb-2">Music</h1>
  <p className="text-[var(--text-muted)] text-sm">Offline Browser-Cached Music Arena.</p>
  </div>
 
  <div className="bg-[var(--surface-elevated)] p-5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-secondary)] text-sm leading-relaxed shadow-sm-tone space-y-3">
- <strong className="text-white block font-bold tracking-wide flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3 mb-2">
+ <strong className="text-[var(--text-primary)] block font-bold tracking-wide flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3 mb-2">
  <ListMusic className="w-4 h-4 text-[var(--accent)] shrink-0" /> Caching & Local Storage
  </strong>
  <p>
- To ensure stable offline capabilities and preserve your files locally, this application stores your playlists, listening history, custom queues, and downloaded audio tracks directly in your <strong className="text-white">secure browser cache and local storage</strong>.
+ To ensure stable offline capabilities and preserve your files locally, this application stores your playlists, listening history, custom queues, and downloaded audio tracks directly in your <strong className="text-[var(--text-primary)]">secure browser cache and local storage</strong>.
  </p>
  </div>
 
@@ -903,9 +901,9 @@ export default function App() {
  <div className="pt-2">
  <button
  onClick={() => handleWarningSubmit(true)}
- className="w-full bg-[var(--accent)] hover:bg-[var(--accent)] text-white font-bold py-4 rounded-xl transition flex items-center justify-center gap-2 shadow-sm-tone cursor-pointer active:-translate-y-0 hover:-translate-y-px hover:shadow-lg-tone focus-ring text-sm"
+ className="w-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-bold py-4 rounded-xl transition flex items-center justify-center gap-2 shadow-sm-tone cursor-pointer active:-translate-y-0 hover:-translate-y-px hover:shadow-lg-tone focus-ring text-sm"
  >
- <Check className="w-5 h-5 text-white shrink-0 font-black" /> Enter Music Player
+ <Check className="w-5 h-5 text-[var(--text-primary)] shrink-0 font-black" /> Enter Music Player
  </button>
  
  {/* Bug Support Info */}
@@ -923,7 +921,7 @@ export default function App() {
  }
 
  return (
- <div className="h-screen flex bg-zinc-950 font-sans text-zinc-100 overflow-hidden select-none relative">
+ <div className="h-[100dvh] flex bg-[var(--surface-base)] font-sans text-[var(--text-primary)] overflow-hidden select-none relative">
 
  {/* Pristine Left Sidebar */}
  <Sidebar 
@@ -937,7 +935,6 @@ export default function App() {
  aiEnabled={aiEnabled}
  setAiEnabled={setAiEnabled}
  onOpenSyncModal={() => setIsDeviceSyncOpen(true)}
- onOpenWorldRanks={() => setIsWorldRanksOpen(true)}
  userProfile={userProfile}
  onOpenAuthModal={() => setIsAuthModalOpen(true)}
  />
@@ -1014,7 +1011,7 @@ export default function App() {
  history.length > 0 ? (
  <div className="flex-1 overflow-y-auto pb-32 px-1 sm:px-6 py-4">
  <div className="max-w-5xl mx-auto space-y-4">
- <h2 className="text-xl font-bold tracking-tight text-white px-2.5">Listening History</h2>
+ <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)] px-2.5">Listening History</h2>
  <TrackList 
  tracks={history} 
  currentTrackId={currentTrack?.videoId}
@@ -1033,16 +1030,16 @@ export default function App() {
  </div>
  </div>
  ) : (
- <div className="flex-1 flex flex-col items-center justify-center p-12 text-zinc-500 select-none">
- <History className="w-10 h-10 text-zinc-700 mb-3" />
- <p className="text-xs font-semibold text-zinc-400">Listening history is completely empty.</p>
+ <div className="flex-1 flex flex-col items-center justify-center p-12 text-[var(--text-muted)] select-none">
+ <History className="w-10 h-10 text-[var(--border-subtle)] mb-3" />
+ <p className="text-xs font-semibold text-[var(--text-secondary)]">Listening history is completely empty.</p>
  </div>
  )
  ) : viewMode === 'downloads' ? (
  downloadedSongs.length > 0 ? (
  <div className="flex-1 overflow-y-auto pb-32 px-1 sm:px-6 py-4">
  <div className="max-w-5xl mx-auto space-y-4">
- <h2 className="text-xl font-bold tracking-tight text-white px-2.5">Offline Downloads</h2>
+ <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)] px-2.5">Offline Downloads</h2>
  <TrackList 
  tracks={downloadedSongs} 
  currentTrackId={currentTrack?.videoId}
@@ -1061,50 +1058,50 @@ export default function App() {
  </div>
  ) : (
  <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 pb-32">
- <div className="max-w-md mx-auto bg-zinc-900/60 border border-zinc-900 rounded-3xl p-6 sm:p-8 flex flex-col items-center text-center space-y-6">
- <div className="w-14 h-14 bg-blue-500/10 border border-blue-500/15 rounded-2xl flex items-center justify-center shadow-inner">
- <Download className="w-6 h-6 text-blue-500" />
+ <div className="max-w-md mx-auto bg-[var(--surface-raised)]/60 border border-[var(--surface-raised)] rounded-3xl p-6 sm:p-8 flex flex-col items-center text-center space-y-6">
+ <div className="w-14 h-14 bg-[var(--accent)]/10 border border-[var(--accent)]/15 rounded-2xl flex items-center justify-center shadow-inner">
+ <Download className="w-6 h-6 text-[var(--accent)]" />
  </div>
  
  <div>
- <h2 className="text-base font-bold text-white mb-2 select-none">No Offline Downloads</h2>
- <p className="text-zinc-400 text-xs leading-relaxed max-w-sm">
- Your offline archive is empty. Tap the three-dots <span className="text-blue-500">•••</span> options menu on any track and select <span className="text-zinc-200">Download Offline</span> to cache streams directly in your browser.
+ <h2 className="text-base font-bold text-[var(--text-primary)] mb-2 select-none">No Offline Downloads</h2>
+ <p className="text-[var(--text-secondary)] text-xs leading-relaxed max-w-sm">
+ Your offline archive is empty. Tap the three-dots <span className="text-[var(--accent)]">•••</span> options menu on any track and select <span className="text-[var(--text-primary)]">Download Offline</span> to cache streams directly in your browser.
  </p>
  </div>
 
  {/* Browser PWA App download instructions */}
- <div className="w-full pt-5 border-t border-zinc-800/60 text-left space-y-4">
- <h3 className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
- <Smartphone className="w-3.5 h-3.5 text-blue-500" />
+ <div className="w-full pt-5 border-t border-[var(--border-str)]/60 text-left space-y-4">
+ <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2">
+ <Smartphone className="w-3.5 h-3.5 text-[var(--accent)]" />
  Download App in Browser Only
  </h3>
- <p className="text-[11px] text-zinc-400 leading-relaxed">
+ <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
  You can download and run this app entirely independent of App Stores. It operates out of browser sandbox caching:
  </p>
 
- <div className="space-y-3.5 text-[11px] text-zinc-400">
+ <div className="space-y-3.5 text-[11px] text-[var(--text-secondary)]">
  <div className="flex gap-2.5 items-start">
- <span className="font-mono text-blue-500 px-1.5 py-0.5 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] shrink-0 font-bold leading-none">A</span>
+ <span className="font-mono text-[var(--accent)] px-1.5 py-0.5 bg-[var(--accent)]/10 border border-[var(--accent)]/15 rounded text-[10px] shrink-0 font-bold leading-none">A</span>
  <div>
- <strong className="text-zinc-200 block">Desktop App (Chrome & My browsers):</strong>
- Look at the right side of your search/address bar and tap the <span className="text-blue-400 font-semibold underline">Install App</span> icon, or click triple dots <span className="text-zinc-300">&gt; Save and Share &gt; Install page as app</span>.
+ <strong className="text-[var(--text-primary)] block">Desktop App (Chrome & My browsers):</strong>
+ Look at the right side of your search/address bar and tap the <span className="text-[var(--accent)] font-semibold underline">Install App</span> icon, or click triple dots <span className="text-[var(--text-primary)]">&gt; Save and Share &gt; Install page as app</span>.
  </div>
  </div>
 
  <div className="flex gap-2.5 items-start">
- <span className="font-mono text-blue-500 px-1.5 py-0.5 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] shrink-0 font-bold leading-none">B</span>
+ <span className="font-mono text-[var(--accent)] px-1.5 py-0.5 bg-[var(--accent)]/10 border border-[var(--accent)]/15 rounded text-[10px] shrink-0 font-bold leading-none">B</span>
  <div>
- <strong className="text-zinc-200 block">iPhone / iPad Safari:</strong>
- Tap the Safari browser <span className="text-blue-400 font-semibold underline">Share</span> button at the bottom navigation drawer, scroll down, and select <span className="text-white font-bold">"Add to Home Screen"</span>.
+ <strong className="text-[var(--text-primary)] block">iPhone / iPad Safari:</strong>
+ Tap the Safari browser <span className="text-[var(--accent)] font-semibold underline">Share</span> button at the bottom navigation drawer, scroll down, and select <span className="text-[var(--text-primary)] font-bold">"Add to Home Screen"</span>.
  </div>
  </div>
 
  <div className="flex gap-2.5 items-start">
- <span className="font-mono text-blue-500 px-1.5 py-0.5 bg-blue-500/10 border border-blue-500/15 rounded text-[10px] shrink-0 font-bold leading-none">C</span>
+ <span className="font-mono text-[var(--accent)] px-1.5 py-0.5 bg-[var(--accent)]/10 border border-[var(--accent)]/15 rounded text-[10px] shrink-0 font-bold leading-none">C</span>
  <div>
- <strong className="text-zinc-200 block">Android Mobile (Chrome):</strong>
- Click on Chrome's options dots near your URL bar and tap <span className="text-white font-bold">"Install App"</span> / <span className="text-zinc-300">"Add to Home Screen"</span>.
+ <strong className="text-[var(--text-primary)] block">Android Mobile (Chrome):</strong>
+ Click on Chrome's options dots near your URL bar and tap <span className="text-[var(--text-primary)] font-bold">"Install App"</span> / <span className="text-[var(--text-primary)]">"Add to Home Screen"</span>.
  </div>
  </div>
  </div>
@@ -1118,7 +1115,13 @@ export default function App() {
    onOpenPrivateServer={() => setViewMode('private')}
  />
  ) : viewMode === 'private' ? (
- <PrivateServerView />
+ <PrivateServerView
+   userProfile={userProfile}
+   onSaveProfile={handleSaveUserProfile}
+   userAiConfig={userAiConfig}
+   onSaveAiConfig={handleSaveUserAiConfig}
+   showToast={showToast}
+ />
  ) : viewMode === 'album' && selectedAlbumId ? (
  <AlbumView
             id={selectedAlbumId}
@@ -1197,12 +1200,12 @@ export default function App() {
  onArtistClick={(id) => { setSelectedArtistId(id); setViewMode('artist'); }}
  />
  ) : (
- <div className="flex-1 flex flex-col items-center justify-center p-12 text-zinc-500">
- <div className="w-16 h-16 bg-zinc-900 rounded-3xl flex items-center justify-center mb-4 shadow-inner">
- <Music className="w-6 h-6 text-blue-500 animate-[bounce_2s_infinite]" />
+ <div className="flex-1 flex flex-col items-center justify-center p-12 text-[var(--text-muted)]">
+ <div className="w-16 h-16 bg-[var(--surface-raised)] rounded-3xl flex items-center justify-center mb-4 shadow-inner">
+ <Music className="w-6 h-6 text-[var(--accent)] animate-[bounce_2s_infinite]" />
  </div>
- <h2 className="text-base font-bold text-white mb-1 tracking-tight select-none">Welcome to Music</h2>
- <p className="text-zinc-400 max-w-xs text-center text-xs leading-normal">
+ <h2 className="text-base font-bold text-[var(--text-primary)] mb-1 tracking-tight select-none">Welcome to Music</h2>
+ <p className="text-[var(--text-secondary)] max-w-xs text-center text-xs leading-normal">
  {hasSearched && !isLoading 
  ?"We couldn't locate any songs matching that search query." 
  :"Tap on the Search bar at the top to stream any song, artist, album, or public playlist."}
@@ -1216,9 +1219,9 @@ export default function App() {
  {/* SPECIFICATION-COMPLIANT HOVERING CONTROL PANEL WIDGET */}
  {isSettingsOpen && (
  <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6 transition-opacity">
- <div className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 w-full sm:max-w-md max-h-[90vh] overflow-y-auto flex flex-col shadow-lg-tone relative !duration-300 transform scale-100 opacity-100 text-left" style={{ animation: 'modalSpring 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>
+ <div className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 w-full sm:max-w-md max-h-[90vh] overflow-y-auto flex flex-col shadow-lg-tone relative !duration-300 transform scale-100 opacity-100 text-left" style={{ animation: 'modalFadeIn 0.35s cubic-bezier(0.4, 0, 0.2, 1)' }}>
  
- <h2 className="text-lg font-black text-white flex items-center gap-3 mb-8 select-none border-b border-[var(--border-subtle)] pb-4">
+ <h2 className="text-lg font-black text-[var(--text-primary)] flex items-center gap-3 mb-8 select-none border-b border-[var(--border-subtle)] pb-4">
  <Settings className="w-5 h-5 text-[var(--accent)]" />
  Settings
  </h2>
@@ -1227,7 +1230,7 @@ export default function App() {
  {/* Auto play state checkable */}
  <div className="flex items-start justify-between gap-4">
  <div className="min-w-0 pr-4">
- <h3 className="text-white font-bold text-sm flex items-center gap-2 select-none"><Repeat className="w-4 h-4 text-[var(--accent)]" /> Auto-Play</h3>
+ <h3 className="text-[var(--text-primary)] font-bold text-sm flex items-center gap-2 select-none"><Repeat className="w-4 h-4 text-[var(--accent)]" /> Auto-Play</h3>
  <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">Automatically appends tailored recommended songs to your play queue after finishing.</p>
  </div>
  <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
@@ -1242,7 +1245,7 @@ export default function App() {
  {/* Bedtime Sleep countdown trigger */}
  <div className="pt-6 border-t border-[var(--border-subtle)]">
  <div className="flex items-center justify-between mb-3">
- <h3 className="text-white font-bold text-sm flex items-center gap-2 select-none">
+ <h3 className="text-[var(--text-primary)] font-bold text-sm flex items-center gap-2 select-none">
  <Clock className="w-4 h-4 text-[var(--accent)]" /> Sleep Timer
  </h3>
  {sleepSecondsLeft !== null && (
@@ -1264,8 +1267,8 @@ export default function App() {
  }}
  className={`py-3 text-xs sm:text-sm rounded-xl font-bold border transition text-center cursor-pointer ${
  (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
- ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-md'
- : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-white hover:border-[var(--border-str)] focus-ring'
+ ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-primary)] shadow-md'
+ : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] focus-ring'
  }`}
  >
  {mins === 0 ? 'Off' :`${mins}m`}
@@ -1277,7 +1280,7 @@ export default function App() {
  {/* YouTube Sign In / Cookie sync */}
  <div className="pt-6 border-t border-[var(--border-subtle)]">
  <div className="flex items-center justify-between mb-2">
- <h3 className="text-white font-bold text-sm flex items-center gap-2 select-none">
+ <h3 className="text-[var(--text-primary)] font-bold text-sm flex items-center gap-2 select-none">
  <Sparkles className="w-4 h-4 text-[var(--accent)]" /> Sync YouTube Music
  </h3>
  </div>
@@ -1342,17 +1345,17 @@ export default function App() {
  {/* UPDATE PROMPT MODAL */}
  {showUpdatePrompt && (
  <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6 animate-in fade-in transition-all">
- <div className="bg-zinc-900 border border-blue-500/50 rounded-2xl p-6 sm:p-8 max-w-sm w-full shadow-2xl text-center">
- <div className="w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-blue-500/20">
- <Download className="w-7 h-7 text-blue-500" />
+ <div className="bg-[var(--surface-raised)] border border-[var(--accent)]/50 rounded-2xl p-6 sm:p-8 max-w-sm w-full shadow-2xl text-center max-h-[90vh] overflow-y-auto">
+ <div className="w-16 h-16 bg-[var(--accent)]/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-[var(--accent)]/20">
+ <Download className="w-7 h-7 text-[var(--accent)]" />
  </div>
- <h2 className="text-xl font-black text-white mb-2 tracking-tight">App Update Available</h2>
- <p className="text-zinc-400 text-sm mb-6 leading-relaxed px-2">
+ <h2 className="text-xl font-black text-[var(--text-primary)] mb-2 tracking-tight">App Update Available</h2>
+ <p className="text-[var(--text-secondary)] text-sm mb-6 leading-relaxed px-2">
  You are using an older downloaded version of the app. Please open Music via Chrome and reinstall or refresh to receive the latest features.
  </p>
  <button 
  onClick={() => setShowUpdatePrompt(false)}
- className="w-full bg-white hover:bg-zinc-200 text-black font-extrabold py-3.5 rounded-xl transition cursor-pointer text-sm"
+ className="w-full bg-white hover:bg-[var(--text-primary)] text-[var(--surface-base)] font-extrabold py-3.5 rounded-xl transition cursor-pointer text-sm"
  >
  I Understand
  </button>
@@ -1444,14 +1447,6 @@ export default function App() {
    userProfile={userProfile}
    getLocalStateData={getLocalStateData}
    onSyncComplete={handleSyncComplete}
-   showToast={showToast}
- />
-
- <WorldRanksModal
-   isOpen={isWorldRanksOpen}
-   onClose={() => setIsWorldRanksOpen(false)}
-   userProfile={userProfile}
-   onSaveProfile={handleSaveUserProfile}
    showToast={showToast}
  />
 

@@ -16,6 +16,7 @@ import { AdminView } from './components/AdminView';
 import { EntrancePolicyModal } from './components/EntrancePolicyModal';
 import { DeviceSyncModal } from './components/DeviceSyncModal';
 import { AuthModal } from './components/AuthModal';
+import { LandingPages } from './components/LandingPages';
 import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
 import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass } from 'lucide-react';
 import { cacheAudio, removeCachedAudio, clearAudioCache } from './lib/cache';
@@ -159,9 +160,9 @@ export default function App() {
 
  
  // Initialize states from localStorage
- const [hasAcceptedWarning, setHasAcceptedWarning] = useState(() => {
- return localStorage.getItem('hasAcceptedWarning') === 'true';
- });
+ const [appRoute, setAppRoute] = useState<'landing' | 'app'>(() => {
+  return localStorage.getItem('hasSeenLanding') === 'true' ? 'app' : 'landing';
+});
  const [aiEnabled, setAiEnabled] = useState(() => {
  const saved = localStorage.getItem('aiEnabled');
  return saved !== null ? saved === 'true' : true;
@@ -406,9 +407,11 @@ export default function App() {
 
  // Persistence hooks
  useEffect(() => {
- localStorage.setItem('hasAcceptedWarning', String(hasAcceptedWarning));
+ if (appRoute === 'app') {
+    localStorage.setItem('hasSeenLanding', 'true');
+  }
  localStorage.setItem('aiEnabled', String(aiEnabled));
- }, [hasAcceptedWarning, aiEnabled]);
+ }, [appRoute, aiEnabled]);
 
  useEffect(() => {
  localStorage.setItem('musicQueue', JSON.stringify(queue));
@@ -821,10 +824,6 @@ export default function App() {
  }
  };
 
- const handleWarningSubmit = (enableAi: boolean) => {
- setAiEnabled(enableAi);
- setHasAcceptedWarning(true);
- };
 
  const currentTrack = currentTrackIndex !== null && queue.length > 0 && currentTrackIndex < queue.length 
  ? queue[currentTrackIndex] 
@@ -901,83 +900,16 @@ export default function App() {
     );
   }
 
-  if (!hasAcceptedWarning) {
- return (
- <div className="h-[100dvh] bg-[var(--surface-base)] flex flex-col items-center justify-center font-sans p-6 overflow-y-auto relative">
- <div className="max-w-md w-full bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-8 sm:p-10 flex flex-col shadow-xl-tone space-y-8 my-8 relative z-10" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
- 
- {/* Logo & Header */}
- <div className="flex flex-col items-center text-center select-none">
- 
- <h1 className="text-3xl font-bold text-[var(--text-primary)] tracking-tight leading-none mb-2">Music Touch</h1>
- <p className="text-[var(--text-muted)] text-sm">Offline Browser-Cached Music Arena.</p>
- </div>
-
- <div className="bg-[var(--surface-elevated)] p-5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-secondary)] text-sm leading-relaxed shadow-sm-tone space-y-3">
- <strong className="text-[var(--text-primary)] block font-bold tracking-wide flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3 mb-2">
- <ListMusic className="w-4 h-4 text-[var(--accent)] shrink-0" /> Caching & Local Storage
- </strong>
- <p>
- To ensure stable offline capabilities and preserve your files locally, this application stores your playlists, listening history, custom queues, and downloaded audio tracks directly in your <strong className="text-[var(--text-primary)]">secure browser cache and local storage</strong>.
- </p>
- </div>
-
- {/* Detailed Browser Download Instructions */}
- <div className="border border-[var(--border-subtle)] p-5 rounded-xl space-y-4 bg-[var(--surface-base)] shadow-sm-tone">
- <div className="flex items-center gap-2.5">
- <Smartphone className="w-4 h-4 text-[var(--accent)] shrink-0" />
- <h3 className="text-[var(--text-primary)] font-bold text-sm tracking-wide">Browser App Installation</h3>
- </div>
- 
- <div className="space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
- <div className="flex gap-3 items-start">
- <div className="font-mono text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20 rounded-md w-5 h-5 flex items-center justify-center shrink-0 mt-0.5 text-[10px]">1</div>
- <div>
- <span className="text-[var(--text-primary)] font-bold block mb-0.5">Desktop Browser (Chrome / Edge):</span>
- Look for the <span className="text-[var(--accent)] font-semibold font-mono">Install</span> icon directly in your URL bar, or click <span className="text-[var(--text-primary)]">Settings &gt; Save and Share &gt; Install page as app</span>.
- </div>
- </div>
- 
- <div className="flex gap-3 items-start">
- <div className="font-mono text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20 rounded-md w-5 h-5 flex items-center justify-center shrink-0 mt-0.5 text-[10px]">2</div>
- <div>
- <span className="text-[var(--text-primary)] font-bold block mb-0.5">iOS Safari (iPhone & iPad):</span>
- Tap Safari's <span className="text-[var(--accent)] font-semibold font-mono">Share</span> button at the bottom of the screen, scroll down, and select <span className="text-[var(--text-primary)] font-bold">"Add to Home Screen"</span>.
- </div>
- </div>
-
- <div className="flex gap-3 items-start">
- <div className="font-mono text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20 rounded-md w-5 h-5 flex items-center justify-center shrink-0 mt-0.5 text-[10px]">3</div>
- <div>
- <span className="text-[var(--text-primary)] font-bold block mb-0.5">Android Chrome:</span>
- Tap the three-dots menu icon on the top right, and select <span className="text-[var(--text-primary)] font-bold">"Install App"</span> or <span className="text-[var(--text-muted)]">"Add to Home Screen"</span>.
- </div>
- </div>
- </div>
- </div>
-
- {/* Accept Continue Option */}
- <div className="pt-2">
- <button
- onClick={() => handleWarningSubmit(true)}
- className="w-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-bold py-4 rounded-xl transition flex items-center justify-center gap-2 shadow-sm-tone cursor-pointer active:-translate-y-0 hover:-translate-y-px hover:shadow-lg-tone focus-ring text-sm"
- >
- <Check className="w-5 h-5 text-[var(--text-primary)] shrink-0 font-black" /> Enter Music Player
- </button>
- 
- {/* Bug Support Info */}
- <div className="text-center text-[10px] text-[var(--text-muted)] font-medium select-none mt-6 tracking-wide">
- Support: 
- <a href="mailto:shadowfighter6480@gmail.com" className="text-[var(--accent)] hover:underline transition font-mono">
- shadowfighter6480@gmail.com
- </a>
- </div>
- </div>
-
- </div>
- </div>
- );
- }
+  
+  if (appRoute === 'landing') {
+    return (
+      <LandingPages
+        onEnterApp={() => setAppRoute('app')}
+        onSaveProfile={handleAuthComplete}
+        showToast={showToast}
+      />
+    );
+  }
 
  return (
  <div className="h-[100dvh] flex bg-[var(--surface-base)] font-sans text-[var(--text-primary)] overflow-hidden select-none relative">

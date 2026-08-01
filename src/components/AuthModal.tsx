@@ -355,7 +355,7 @@ export function AuthModal({
                 </div>
 
                 <p className="text-[11px] text-[var(--text-muted)] leading-relaxed pt-1">
-                  💡 Your 4-digit PIN is used to secure your private AI server keys and sync account data across your mobile and desktop devices.
+                  Your 4-digit PIN is used to secure your private AI server keys and sync account data across your mobile and desktop devices.
                 </p>
 
                 <button

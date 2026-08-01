@@ -217,7 +217,7 @@ async function startServer() {
       dbData.globalServerAddress = currentServerAddress;
       saveDatabase();
 
-      const autoNote = `⚡ AUTOMATIC NOTE: Active Gateway Server endpoint successfully updated to "${currentServerAddress}". All proxy traffic, audio streams, and API requests will automatically route through this address. Gateway connection verified.`;
+      const autoNote = `AUTOMATIC NOTE: Active Gateway Server endpoint successfully updated to "${currentServerAddress}". All proxy traffic, audio streams, and API requests will automatically route through this address. Gateway connection verified.`;
       
       // Record synthetic log for config update
       recordRequestLog("POST", "/api/admin/server-address [CONFIG UPDATE]", 200, 3, (req.ip || '127.0.0.1').replace('::ffff:', ''));

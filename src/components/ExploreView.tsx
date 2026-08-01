@@ -97,6 +97,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
 
  return (
  <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
+ 
  <div className="mb-6 mt-8 md:mt-2 px-2 md:px-0 border-b border-[var(--border-subtle)] pb-4">
   <h2 className="text-[34px] font-bold tracking-tight text-[var(--text-primary)] m-0 leading-none">Browse</h2>
   </div>
@@ -134,14 +135,14 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  {isAiLoading && activityLog.length >= 3 && (
  <div className="mb-10 px-2 md:px-0">
  <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
- Listen Now
+  Listen Now
  </h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
  {[...Array(5)].map((_, i) => (
  <div key={`ai-skel-${i}`}>
- <div className="relative aspect-square mb-3 rounded-xl skeleton border border-[var(--border-subtle)]"></div>
- <div className="h-3 skeleton rounded w-2/3 mb-1"></div>
- <div className="h-2 skeleton rounded w-1/2"></div>
+ <div className="relative aspect-square mb-3 rounded-xl skeleton shadow-sm-tone"></div>
+ <div className="h-3.5 skeleton rounded-md w-3/4 mb-2"></div>
+ <div className="h-2.5 skeleton rounded-md w-1/2"></div>
  </div>
  ))}
  </div>
@@ -189,8 +190,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  {[...Array(10)].map((_, i) => (
  <div key={i}>
  <div className="relative aspect-square mb-3 rounded-xl skeleton shadow-sm-tone"></div>
- <div className="h-3 skeleton rounded w-2/3 mb-1"></div>
- <div className="h-2 skeleton rounded w-1/2"></div>
+ <div className="h-3.5 skeleton rounded-md w-3/4 mb-2"></div>
+ <div className="h-2.5 skeleton rounded-md w-1/2"></div>
  </div>
  ))}
  </div>

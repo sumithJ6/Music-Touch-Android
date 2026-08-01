@@ -285,7 +285,7 @@ export function DeviceSyncModal({
             )}
 
             <div className="bg-[var(--accent)]/10 border border-[var(--accent)]/20 text-[var(--text-primary)] text-[11px] p-3 rounded-xl text-left leading-relaxed">
-              ⚠️ <strong>Note:</strong> All account state is stored on-device. Closing this window deactivates the PIN.
+              <strong>Note:</strong> All account state is stored on-device. Closing this window deactivates the PIN.
             </div>
           </div>
         ) : mode === 'client' ? (

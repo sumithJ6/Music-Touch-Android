@@ -171,9 +171,9 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
   const handleInputChange = (val: string) => {
     setInputAddress(val);
     if (val.trim() && val.trim() !== serverAddress) {
-      setAutoNote(`⚡ AUTOMATIC NOTE: Ready to route all proxy requests and music streams via custom server address "${val.trim()}". Click "Save & Update Server Address" below to commit changes.`);
+      setAutoNote(`AUTOMATIC NOTE: Ready to route all proxy requests and music streams via custom server address "${val.trim()}". Click "Save & Update Server Address" below to commit changes.`);
     } else if (val.trim() === serverAddress) {
-      setAutoNote(`⚡ AUTOMATIC NOTE: Server address is active at "${serverAddress}". Proxy pipeline operational.`);
+      setAutoNote(`AUTOMATIC NOTE: Server address is active at "${serverAddress}". Proxy pipeline operational.`);
     }
   };
 
@@ -199,7 +199,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
       }
 
       setServerAddress(data.currentServerAddress);
-      setAutoNote(data.autoNote || `⚡ AUTOMATIC NOTE: Server endpoint updated to "${data.currentServerAddress}".`);
+      setAutoNote(data.autoNote || `AUTOMATIC NOTE: Server endpoint updated to "${data.currentServerAddress}".`);
       showToast('Server address updated!');
       fetchAdminData();
     } catch (err: any) {
@@ -219,7 +219,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
 
       if (res.ok) {
         showToast(`Server Ping OK (${duration}ms)`);
-        setAutoNote(`⚡ AUTOMATIC NOTE: Verified server connection to "${serverAddress}". Response latency: ${duration}ms. Status: 200 OK.`);
+        setAutoNote(`AUTOMATIC NOTE: Verified server connection to "${serverAddress}". Response latency: ${duration}ms. Status: 200 OK.`);
       } else {
         showToast(`Server returned status ${res.status}`);
       }
@@ -450,7 +450,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
             <span>AUTOMATIC NOTE & STATUS</span>
           </div>
           <p className="font-mono text-[var(--text-primary)]">
-            {autoNote || `⚡ AUTOMATIC NOTE: Active server routing target is "${serverAddress}". All music queries, audio proxy streams, AI playlists, and LRCLib lyrics lookups route directly through this server.`}
+            {autoNote || `AUTOMATIC NOTE: Active server routing target is "${serverAddress}". All music queries, audio proxy streams, AI playlists, and LRCLib lyrics lookups route directly through this server.`}
           </p>
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <button

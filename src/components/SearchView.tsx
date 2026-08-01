@@ -211,6 +211,7 @@ export function SearchView({
  <div 
  key={idx} 
  className="flex flex-col items-center cursor-pointer group"
+ style={{ animation: `fadeUp 0.4s ease-out backwards ${Math.min(idx * 0.05, 0.5)}s` }}
  onClick={() => onArtistClick && artist.artistId ? onArtistClick(artist.artistId) : onSearch(`${artist.name} songs`)}
  >
  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden mb-3 bg-[var(--surface-raised)] border border-[var(--border-subtle)] shadow-sm-tone group-hover:border-[var(--accent)] transition">
@@ -237,6 +238,7 @@ export function SearchView({
  <div 
  key={idx} 
  className="cursor-pointer group bg-[var(--surface-raised)] p-3 rounded-2xl border border-[var(--border-subtle)] transition shadow-sm-tone hover:-translate-y-1 hover:shadow-lg-tone"
+ style={{ animation: `fadeUp 0.4s ease-out backwards ${Math.min(idx * 0.05, 0.5)}s` }}
  onClick={() => onAlbumClick && album.albumId ? onAlbumClick(album.albumId, album.name, album.artist?.name) : onSearch(`${album.name} ${album.artist?.name || ''}`)}
  >
  <div className="aspect-square rounded-xl overflow-hidden mb-3 bg-[var(--surface-raised)] shadow-sm border border-[var(--border-subtle)]">

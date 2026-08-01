@@ -69,6 +69,7 @@ export function TrackList({
  className={`group flex items-center p-2 rounded-xl border border-transparent transition duration-300 select-none cursor-pointer hover:bg-[var(--surface-elevated)] hover:border-[var(--border-subtle)] ${
  isCurrent ? 'bg-[var(--surface-raised)] border-[var(--border-subtle)] shadow-sm' : ''
  }`}
+ style={{ animation: `fadeUp 0.4s ease-out backwards ${Math.min(idx * 0.05, 0.5)}s` }}
  onDoubleClick={() => onPlay(track, idx)}
  >
  {/* Index Number / Playing Equalizer Column */}

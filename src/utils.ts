@@ -1,23 +1,36 @@
 export function getArtistName(artist: any): string {
- if (!artist) return"Unknown Artist";
- if (typeof artist ==="string") return artist;
- if (Array.isArray(artist)) {
- if (artist.length === 0) return"Unknown Artist";
- return artist
- .map((a: any) => {
- if (!a) return"";
- if (typeof a ==="string") return a;
- if (typeof a ==="object" && a.name) return a.name;
- return"";
- })
- .filter(Boolean)
- .join(",") ||"Unknown Artist";
- }
- if (typeof artist ==="object") {
- if (artist.name) return artist.name;
- return"Unknown Artist";
- }
- return"Unknown Artist";
+  if (!artist) return "Unknown Artist";
+  if (typeof artist === "string") {
+    if (/^\d+:\d+$/.test(artist)) return "Unknown Artist";
+    return artist;
+  }
+  if (Array.isArray(artist)) {
+    if (artist.length === 0) return "Unknown Artist";
+    const mapped = artist
+      .map((a: any) => {
+        if (!a) return "";
+        if (typeof a === "string") {
+          if (/^\d+:\d+$/.test(a)) return "";
+          return a;
+        }
+        if (typeof a === "object" && a.name) {
+          if (/^\d+:\d+$/.test(a.name)) return ""; // skip time string
+          return a.name;
+        }
+        return "";
+      })
+      .filter(Boolean)
+      .join(", ");
+    return mapped || "Unknown Artist";
+  }
+  if (typeof artist === "object") {
+    if (artist.name) {
+      if (/^\d+:\d+$/.test(artist.name)) return "Unknown Artist";
+      return artist.name;
+    }
+    return "Unknown Artist";
+  }
+  return "Unknown Artist";
 }
 
 export function cleanSongTitle(title: string): string {

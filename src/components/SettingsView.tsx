@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit, User, Smartphone } from 'lucide-react';
+import { Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit, User, Smartphone, Sliders } from 'lucide-react';
 import { PlayActivityInfo } from '../types';
 
 interface SettingsViewProps {
@@ -37,6 +37,14 @@ export function SettingsView({
  onOpenSyncModal,
   activeDevices = [],
 }: SettingsViewProps) {
+ const [streamingQuality, setStreamingQuality] = React.useState(localStorage.getItem('streamingQuality') || 'hd1080');
+
+ const handleQualityChange = (quality: string) => {
+   setStreamingQuality(quality);
+   localStorage.setItem('streamingQuality', quality);
+   showToast(`Streaming quality set to ${quality === 'hd1080' ? 'Highest' : quality === 'large' ? 'Medium' : 'Data Saver'}. Will apply on next track.`);
+ };
+
  return (
  <div className="flex-1 overflow-y-auto px-4 py-8 pb-32">
  <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in duration-300">
@@ -149,6 +157,36 @@ export function SettingsView({
  </div>
  </div>
 
+ {/* Streaming Quality */}
+ <div className="pt-6 border-t border-[var(--border-subtle)]">
+ <div className="flex items-center justify-between mb-2">
+ <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
+ <Sliders className="w-5 h-5 text-[var(--accent)]" /> Audio & Video Quality
+ </h3>
+ </div>
+ <p className="text-sm text-[var(--text-muted)] mb-5">Select the streaming quality for playback. Highest quality prioritizes best audio and 1080p video (if video mode is used).</p>
+ 
+ <div className="grid grid-cols-3 gap-3">
+ {[
+   { id: 'hd1080', label: 'Highest' },
+   { id: 'large', label: 'Medium' },
+   { id: 'tiny', label: 'Data Saver' }
+ ].map((q) => (
+ <button
+ key={q.id}
+ onClick={() => handleQualityChange(q.id)}
+ className={`py-3 text-sm rounded-xl font-bold border transition text-center cursor-pointer ${
+ streamingQuality === q.id
+ ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-primary)] shadow-md-tone'
+ : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] focus-ring'
+ }`}
+ >
+ {q.label}
+ </button>
+ ))}
+ </div>
+ </div>
+
  {/* YouTube Sign In / Cookie sync */}
  <div className="pt-6 border-t border-[var(--border-subtle)]">
  <div className="flex items-center justify-between mb-2">
@@ -170,7 +208,7 @@ export function SettingsView({
  if (val) {
  localStorage.setItem('ytm_cookie', val);
  (e.currentTarget as HTMLInputElement).value = '';
- showToast("YouTube Music Authenticated ✓");
+ showToast("YouTube Music Authenticated");
  }
  }
  }}

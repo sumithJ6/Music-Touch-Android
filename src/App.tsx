@@ -845,8 +845,8 @@ export default function App() {
 
         <div className="flex flex-col items-center space-y-7 z-10 animate-in fade-in duration-1000">
           <div className="text-center mt-8">
-            <h1 className="text-5xl font-black text-[var(--text-primary)] tracking-tighter leading-tight font-display mb-1">Music</h1>
-            <p className="text-[var(--text-muted)] text-[10px] tracking-widest font-mono uppercase">Starting...</p>
+            <h1 className="text-5xl font-black text-[var(--text-primary)] tracking-tighter leading-tight font-display mb-1">Music Touch</h1>
+            <p className="text-[var(--text-muted)] text-[10px] tracking-widest font-mono uppercase">Starting Application...</p>
           </div>
           
           
@@ -871,7 +871,7 @@ export default function App() {
  {/* Logo & Header */}
  <div className="flex flex-col items-center text-center select-none">
  
- <h1 className="text-3xl font-bold text-[var(--text-primary)] tracking-tight leading-none mb-2">Music</h1>
+ <h1 className="text-3xl font-bold text-[var(--text-primary)] tracking-tight leading-none mb-2">Music Touch</h1>
  <p className="text-[var(--text-muted)] text-sm">Offline Browser-Cached Music Arena.</p>
  </div>
 
@@ -1319,7 +1319,7 @@ export default function App() {
  if (val) {
  localStorage.setItem('ytm_cookie', val);
  (e.target as HTMLInputElement).value = '';
- showToast("YouTube Music Authenticated ✓");
+ showToast("YouTube Music Authenticated");
  }
  }
  }}

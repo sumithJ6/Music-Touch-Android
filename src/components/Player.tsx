@@ -6,12 +6,6 @@ import { getArtistName, cleanSongTitle } from '../utils';
 import { getCachedAudio } from '../lib/cache';
 import { OptionsScreenModal } from './OptionsScreenModal';
 
-const PLAYER_CONFIG = {
- youtube: {
- playerVars: { disablekb: 1, playsinline: 1 },
- }
-};
-
 interface PlayerProps {
   onArtistClick?: (id: string) => void;
  currentTrack: YTSong | null;
@@ -193,7 +187,7 @@ export function Player({
  if (matchParts) {
  return {
  time: parseInt(matchParts[1]) * 60 + parseFloat(matchParts[2]),
- text: matchParts[3].trim() || '♪'
+ text: matchParts[3].trim() || '—'
  };
  }
  return null;
@@ -233,7 +227,7 @@ export function Player({
  if (match) {
  return {
  time: parseInt(match[1]) * 60 + parseFloat(match[2]),
- text: match[3].trim() || '♪' // Fallback for interlude
+ text: match[3].trim() || '—' // Fallback for interlude
  };
  }
  return null;
@@ -565,7 +559,7 @@ export function Player({
               onNext && onNext();
             }
           }}
-          config={blobUrl ? { file: { forceAudio: true } } : PLAYER_CONFIG}
+          config={blobUrl ? { file: { forceAudio: true } } : { youtube: { playerVars: { disablekb: 1, playsinline: 1, vq: localStorage.getItem('streamingQuality') || 'hd1080' } } }}
         />
       </div>
 
@@ -599,7 +593,7 @@ export function Player({
  <div className="text-[var(--text-secondary)] text-[11px] sm:text-xs mt-0.5 leading-tight truncate block min-w-0">
  <span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors truncate block min-w-0 pr-1" onClick={(e) => { 
   e.stopPropagation(); 
-  const targetArtist = artistId || (typeof currentTrack.artist === 'string' ? currentTrack.artist : (currentTrack.artist as any)?.name) || artistName;
+  const targetArtist = artistId || (artistName && artistName !== 'Unknown Artist' ? artistName : null);
   if (onArtistClick && targetArtist) { 
     setIsNowPlayingOpen(false); 
     onArtistClick(targetArtist); 
@@ -912,7 +906,7 @@ export function Player({
  <span>No lyrics mapped automatically yet.</span>
  <button onClick={() => {
  setManualTitle(cleanSongTitle(currentTrack.name));
- const art = Array.isArray(currentTrack.artist) ? currentTrack.artist[0].name : currentTrack.artist?.name || '';
+ const art = getArtistName(currentTrack.artist) || '';
  setManualArtist(art);
  setShowManualLyricsForm(true);
  }} className="text-[var(--accent)] underline mt-1 font-bold text-[9px] hover:text-[var(--accent)] cursor-pointer">Click to Link Manually</button>
@@ -1090,7 +1084,7 @@ export function Player({
                  <span 
                    className="hover:underline cursor-pointer text-[var(--accent)] hover:text-[var(--accent-hover)] transition" 
                    onClick={() => {
-                     const targetArtist = artistId || (typeof currentTrack.artist === 'string' ? currentTrack.artist : (currentTrack.artist as any)?.name) || artistName;
+                     const targetArtist = artistId || (artistName && artistName !== 'Unknown Artist' ? artistName : null);
                      if (onArtistClick && targetArtist) {
                        setIsNowPlayingOpen(false);
                        onArtistClick(targetArtist);

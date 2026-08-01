@@ -23,6 +23,12 @@ import { cacheAudio, removeCachedAudio } from './lib/cache';
 const CURRENT_CLIENT_VERSION = 2;
 
 export default function App() {
+
+  
+
+  
+
+  
   const [appInitLoading, setAppInitLoading] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -94,11 +100,25 @@ export default function App() {
       setHistory(syncedData.history);
       localStorage.setItem('musicHistory', JSON.stringify(syncedData.history));
     }
+    if (syncedData.activeDevices) setActiveDevices(syncedData.activeDevices);
+    if (syncedData.searchHistory) localStorage.setItem('searchHistory', JSON.stringify(syncedData.searchHistory));
+    if (syncedData.followedArtists) {
+      localStorage.setItem('followedArtists', JSON.stringify(syncedData.followedArtists));
+      window.dispatchEvent(new Event('followedArtistsUpdated'));
+    }
+    if (syncedData.savedAlbums) {
+      localStorage.setItem('savedAlbums', JSON.stringify(syncedData.savedAlbums));
+      window.dispatchEvent(new Event('savedAlbumsUpdated'));
+    }
     if (syncedData.downloadedSongs) {
       setDownloadedSongs(syncedData.downloadedSongs);
       localStorage.setItem('downloadedSongs', JSON.stringify(syncedData.downloadedSongs));
     }
   };
+
+
+
+
  
  // Initialize states from localStorage
  const [hasAcceptedWarning, setHasAcceptedWarning] = useState(() => {
@@ -269,6 +289,7 @@ export default function App() {
  // Sleep timer configurations
  const [sleepTimerOption, setSleepTimerOption] = useState<number>(0);
  const [sleepSecondsLeft, setSleepSecondsLeft] = useState<number | null>(null);
+  const [activeDevices, setActiveDevices] = useState<string[]>([]);
 
  // Connection listeners
  useEffect(() => {
@@ -1118,7 +1139,7 @@ export default function App() {
  <PrivateServerView
    userProfile={userProfile}
    onSaveProfile={handleSaveUserProfile}
-   userAiConfig={userAiConfig}
+  userAiConfig={userAiConfig}
    onSaveAiConfig={handleSaveUserAiConfig}
    showToast={showToast}
  />

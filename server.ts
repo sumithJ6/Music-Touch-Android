@@ -16,6 +16,14 @@ export interface DBUserAccount {
   username: string;
   pin: string;
   createdAt: number;
+  playlists?: any[];
+  history?: any[];
+  downloadedSongs?: any[];
+  userAiConfig?: any;
+  activeDevices?: string[];
+  searchHistory?: any[];
+  followedArtists?: any[];
+  savedAlbums?: any[];
 }
 
 export interface DBUserServerRequest {
@@ -316,6 +324,53 @@ async function startServer() {
     } catch (err) {
       console.error("Availability check error:", err);
       res.status(500).json({ available: false, message: "Failed to check availability." });
+    }
+  });
+
+  
+  app.post("/api/user/sync", express.json(), (req, res) => {
+    try {
+      const { username, pin, data, deviceName } = req.body;
+      if (!username || !pin) return res.status(400).json({ error: "Missing credentials" });
+      const lookupKey = username.trim().toLowerCase();
+      const account = dbData.userAccounts[lookupKey];
+      if (!account || account.pin !== pin) return res.status(401).json({ error: "Unauthorized" });
+
+      // Update data
+      if (data) {
+        if (data.playlists) account.playlists = data.playlists;
+        if (data.history) account.history = data.history;
+        if (data.downloadedSongs) account.downloadedSongs = data.downloadedSongs;
+        if (data.userAiConfig) account.userAiConfig = data.userAiConfig;
+        if (data.searchHistory) account.searchHistory = data.searchHistory;
+        if (data.followedArtists) account.followedArtists = data.followedArtists;
+        if (data.savedAlbums) account.savedAlbums = data.savedAlbums;
+      }
+
+      // Update devices
+      if (deviceName) {
+        if (!account.activeDevices) account.activeDevices = [];
+        if (!account.activeDevices.includes(deviceName)) {
+          account.activeDevices.push(deviceName);
+        }
+      }
+
+      saveDatabase();
+      res.json({
+        success: true,
+        data: {
+          playlists: account.playlists || [],
+          history: account.history || [],
+          downloadedSongs: account.downloadedSongs || [],
+          userAiConfig: account.userAiConfig || null,
+          activeDevices: account.activeDevices || [],
+          searchHistory: account.searchHistory || [],
+          followedArtists: account.followedArtists || [],
+          savedAlbums: account.savedAlbums || []
+        }
+      });
+    } catch (err) {
+      res.status(500).json({ error: "Sync failed" });
     }
   });
 
@@ -786,11 +841,26 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
 
       recordRequestLog("POST", `/api/auth/login [@${account.username}]`, 200, 2, (req.ip || '127.0.0.1').replace('::ffff:', ''));
 
+      
+      const deviceName = req.body.deviceName;
+      if (deviceName) {
+        if (!account.activeDevices) account.activeDevices = [];
+        if (!account.activeDevices.includes(deviceName)) account.activeDevices.push(deviceName);
+        saveDatabase();
+      }
       res.json({
         success: true,
         message: `Welcome back, @${account.username}! Verified in database.`,
         userProfile: { username: account.username, pin: account.pin },
+        syncData: {
+          playlists: account.playlists || [],
+          history: account.history || [],
+          downloadedSongs: account.downloadedSongs || [],
+          userAiConfig: account.userAiConfig || null,
+          activeDevices: account.activeDevices || []
+        }
       });
+  
     } catch (err) {
       console.error("Sign In login error:", err);
       res.status(500).json({ error: "Failed to sign in. Please try again." });

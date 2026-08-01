@@ -525,7 +525,7 @@ export function Player({
         </div>
       )}
       {/* Hidden ReactPlayer inside player */}
-      <div className={isVideoViewOpen ? "fixed inset-0 w-full h-full z-[40] bg-black pointer-events-none" : "w-0 h-0 overflow-hidden absolute opacity-0 pointer-events-none"}>
+      <div className={isVideoViewOpen ? "fixed inset-0 w-full h-full z-[40] bg-black pointer-events-none" : "fixed -top-[2000px] -left-[2000px] w-[10px] h-[10px] opacity-0 pointer-events-none"}>
         <ReactPlayer
           ref={playerRef}
           url={isCheckingCache ? undefined : (blobUrl || `https://www.youtube.com/watch?v=${currentTrack.videoId}`)}
@@ -580,7 +580,7 @@ export function Player({
  <div className="flex items-center justify-between gap-1 sm:gap-3 relative z-10 px-1 sm:px-2.5">
  
  {/* Left column: Track image and identifiers */}
- <div className="flex items-center flex-1 min-w-0 max-w-[32%] sm:max-w-[35%] md:max-w-[30%]">
+ <div className="flex items-center flex-1 min-w-0 max-w-[45%] sm:max-w-[35%] md:max-w-[30%]">
  <div className="relative shrink-0 cursor-pointer group w-11 h-11 sm:w-13 sm:h-13" onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}>
  <img 
  src={currentThumbnail} 
@@ -620,7 +620,7 @@ export function Player({
  </div>
 
  {/* Center column: Primary Playback buttons */}
- <div className="flex items-center justify-center gap-1 sm:gap-3 md:gap-4 shrink-0 py-1 md:py-0 pt-2.5 md:pt-0">
+ <div className="flex items-center justify-center gap-1 sm:gap-2 md:gap-4 shrink-0 py-1 md:py-0 pt-2.5 md:pt-0">
  {/* Precision Playback Rate Slider deck */}
  <div className="items-center gap-2 bg-[var(--surface-elevated)] border border-[var(--border-subtle)] py-1.5 px-3 rounded-xl hidden lg:flex">
  <span className="text-[10px] font-mono text-[var(--text-muted)] uppercase tracking-widest">Rate</span>
@@ -639,7 +639,7 @@ export function Player({
 
  <button 
  onClick={onPrevious}
- className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition disabled:opacity-20 disabled:pointer-events-none w-10 h-10 flex items-center justify-center cursor-pointer focus-ring rounded-full hover:bg-[var(--surface-elevated)]"
+ className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition disabled:opacity-20 disabled:pointer-events-none w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center cursor-pointer focus-ring rounded-full hover:bg-[var(--surface-elevated)]"
  disabled={!onPrevious}
  title="Previous song"
  >
@@ -648,7 +648,7 @@ export function Player({
  
  <button 
  onClick={onPlayPause}
- className="w-12 h-12 flex items-center justify-center rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] transition active:-translate-y-0 hover:-translate-y-1 hover:shadow-lg-tone cursor-pointer shadow-sm-tone focus-ring"
+ className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] transition active:-translate-y-0 hover:-translate-y-1 hover:shadow-lg-tone cursor-pointer shadow-sm-tone focus-ring"
  title={isPlaying ?"Pause" :"Play"}
  >
  {isBuffering ? (
@@ -662,7 +662,7 @@ export function Player({
 
  <button 
  onClick={onNext}
- className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition disabled:opacity-20 disabled:pointer-events-none w-10 h-10 flex items-center justify-center cursor-pointer focus-ring rounded-full hover:bg-[var(--surface-elevated)]"
+ className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition disabled:opacity-20 disabled:pointer-events-none w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center cursor-pointer focus-ring rounded-full hover:bg-[var(--surface-elevated)]"
  disabled={!onNext}
  title="Next song"
  >
@@ -680,7 +680,7 @@ export function Player({
 
  {/* Right column: Action shortcuts / volumes */}
  <div 
- className="flex items-center justify-end shrink-0 md:w-[25%] lg:min-w-[20%] gap-1"
+ className="flex items-center justify-end shrink-0 w-auto md:w-[25%] lg:min-w-[20%] gap-1 sm:gap-2"
  onWheel={(e) => {
  // Scroll to Adjust Volume
  const delta = e.deltaY < 0 ? 0.05 : -0.05;
@@ -699,7 +699,7 @@ export function Player({
  {onToggleQueue && (
  <button 
  onClick={onToggleQueue}
- className={`w-10 h-10 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isQueueVisible ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
+ className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isQueueVisible ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
  title="Show Play Queue"
  >
  <ListMusic className="w-5 h-5" />
@@ -717,7 +717,7 @@ export function Player({
               setIsVideoViewOpen(false);
             }
           }}
-          className={`w-10 h-10 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isVideoViewOpen ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
+          className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isVideoViewOpen ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
           title="Toggle Video Screen"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
@@ -727,7 +727,7 @@ export function Player({
  <div className="relative flex items-center shrink-0">
  <button 
  onClick={() => setIsOptionsModalOpen(prev => !prev)}
- className="w-10 h-10 flex md:hidden items-center justify-center text-[var(--accent)] hover:text-[var(--text-primary)] transition rounded-xl focus-ring cursor-pointer"
+ className="w-8 h-8 sm:w-10 sm:h-10 flex md:hidden items-center justify-center text-[var(--accent)] hover:text-[var(--text-primary)] transition rounded-xl focus-ring cursor-pointer"
  title="Open Track Options"
  >
  <SlidersHorizontal className="w-5 h-5" />
@@ -1158,10 +1158,10 @@ export function Player({
           </div>
           
           <div className="flex-1 border-b md:border-b-0 md:border-r border-[var(--surface-raised)]/0 bg-transparent flex flex-col items-center justify-center p-8 relative overflow-hidden pointer-events-none">
-            <div className="absolute inset-0 bg-[var(--accent)]/5 blur-[100px] -z-10"></div>
+            <div className="absolute inset-0 bg-[var(--accent)]/5 blur-[100px] md:blur-3xl -z-10"></div>
           </div>
 
-          <div className="flex-1 bg-[var(--surface-base)]/80 backdrop-blur-md flex flex-col relative pointer-events-auto">
+          <div className="flex-1 bg-[var(--surface-base)]/95 md:bg-[var(--surface-base)]/80 md:backdrop-blur-md flex flex-col relative pointer-events-auto">
             <div className="p-6 border-b border-[var(--surface-raised)] select-none flex flex-row items-center justify-between">
               <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-widest flex items-center gap-2">
                 <Music className="w-4 h-4 text-[var(--accent)]" /> Live Lyrics

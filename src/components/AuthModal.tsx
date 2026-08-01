@@ -6,8 +6,19 @@ interface AuthModalProps {
   onClose: () => void;
   userProfile: { username: string; pin: string } | null;
   onSaveProfile: (profile: { username: string; pin: string } | null) => void;
+  onSyncComplete?: (data: any) => void;
   showToast: (msg: string) => void;
   onOpenSyncModal?: () => void;
+}
+
+function getDeviceName() {
+  const ua = navigator.userAgent;
+  if (/iPad|iPhone|iPod/.test(ua)) return 'iOS Device';
+  if (/android/i.test(ua)) return 'Android Device';
+  if (/Macintosh/i.test(ua)) return 'Mac';
+  if (/Windows/i.test(ua)) return 'Windows PC';
+  if (/Linux/i.test(ua)) return 'Linux PC';
+  return 'Web Browser';
 }
 
 export function AuthModal({
@@ -15,6 +26,7 @@ export function AuthModal({
   onClose,
   userProfile,
   onSaveProfile,
+  onSyncComplete,
   showToast,
   onOpenSyncModal,
 }: AuthModalProps) {
@@ -122,7 +134,7 @@ export function AuthModal({
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: cleanName, pin: loginPin }),
+        body: JSON.stringify({ username: cleanName, pin: loginPin, deviceName: getDeviceName() }),
       });
 
       let data: any = {};
@@ -137,6 +149,10 @@ export function AuthModal({
       }
 
       const signedProfile = data.userProfile || { username: cleanName, pin: loginPin };
+      onSaveProfile(signedProfile);
+      if (data.syncData && onSyncComplete) {
+        onSyncComplete({ userProfile: signedProfile, ...data.syncData });
+      }
       onSaveProfile(signedProfile);
       showToast(data.message || `Signed in as @${signedProfile.username}`);
       setLoginUsername('');

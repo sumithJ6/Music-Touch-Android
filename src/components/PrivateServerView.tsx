@@ -21,6 +21,16 @@ export interface UserServerRequestItem {
   updatedAt: number;
 }
 
+function getDeviceName() {
+  const ua = navigator.userAgent;
+  if (/iPad|iPhone|iPod/.test(ua)) return 'iOS Device';
+  if (/android/i.test(ua)) return 'Android Device';
+  if (/Macintosh/i.test(ua)) return 'Mac';
+  if (/Windows/i.test(ua)) return 'Windows PC';
+  if (/Linux/i.test(ua)) return 'Linux PC';
+  return 'Web Browser';
+}
+
 export function PrivateServerView({
   userProfile = null,
   onSaveProfile = () => {},
@@ -229,7 +239,7 @@ export function PrivateServerView({
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: cleanName, pin: loginPin }),
+        body: JSON.stringify({ username: cleanName, pin: loginPin, deviceName: getDeviceName() }),
       });
       const data = await res.json();
       if (!res.ok) {

@@ -17,6 +17,7 @@ interface SettingsViewProps {
  userProfile?: { username: string; pin: string } | null;
  onOpenAuthModal?: () => void;
  onOpenSyncModal?: () => void;
+  activeDevices?: string[];
 }
 
 export function SettingsView({
@@ -34,6 +35,7 @@ export function SettingsView({
  userProfile,
  onOpenAuthModal,
  onOpenSyncModal,
+  activeDevices = [],
 }: SettingsViewProps) {
  return (
  <div className="flex-1 overflow-y-auto px-4 py-8 pb-32">

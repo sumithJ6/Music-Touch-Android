@@ -26,3 +26,7 @@ export const isAudioCached = async (videoId: string): Promise<boolean> => {
 export const getCachedVideoIds = async (): Promise<string[]> => {
   return await audioStore.keys();
 };
+
+export const clearAudioCache = async (): Promise<void> => {
+  await audioStore.clear();
+};

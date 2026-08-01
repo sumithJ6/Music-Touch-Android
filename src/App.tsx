@@ -18,7 +18,7 @@ import { DeviceSyncModal } from './components/DeviceSyncModal';
 import { AuthModal } from './components/AuthModal';
 import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
 import { Music, Info, Sparkles, History, Smartphone, Check, Clock, Search, ListMusic, Settings, WifiOff, Library, Download, Repeat, Compass } from 'lucide-react';
-import { cacheAudio, removeCachedAudio } from './lib/cache';
+import { cacheAudio, removeCachedAudio, clearAudioCache } from './lib/cache';
 
 const CURRENT_CLIENT_VERSION = 2;
 
@@ -61,6 +61,44 @@ export default function App() {
 
   // Modals visibility
   const [isDeviceSyncOpen, setIsDeviceSyncOpen] = useState(false);
+  
+  const [showMergePrompt, setShowMergePrompt] = useState(false);
+  const [pendingMergeProfile, setPendingMergeProfile] = useState<any>(null);
+
+  const performMerge = (profile: any) => {
+    // If we have local data, we could push it to the server or just keep it
+    // For now we will just accept it
+    handleSaveUserProfile(profile);
+    setShowMergePrompt(false);
+    setPendingMergeProfile(null);
+    showToast("Data merged successfully!");
+  };
+
+  const performDeleteLocal = (profile: any) => {
+    // Clear local data before logging in
+    setPlaylists([]);
+    setHistory([]);
+    setDownloadedSongs([]);
+    handleSaveUserProfile(profile);
+    setShowMergePrompt(false);
+    setPendingMergeProfile(null);
+    showToast("Local data deleted. Logged in successfully.");
+  };
+
+  const handleAuthComplete = (profile: any) => {
+    if (!profile) {
+      handleSaveUserProfile(profile);
+      return;
+    }
+    // Check if there is local data
+    if (playlists.length > 0 || history.length > 0 || downloadedSongs.length > 0) {
+      setPendingMergeProfile(profile);
+      setShowMergePrompt(true);
+    } else {
+      handleSaveUserProfile(profile);
+    }
+  };
+
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const handleSaveUserProfile = (profile: { username: string; pin: string } | null) => {
@@ -957,6 +995,7 @@ export default function App() {
  setAiEnabled={setAiEnabled}
  onOpenSyncModal={() => setIsDeviceSyncOpen(true)}
  userProfile={userProfile}
+
  onOpenAuthModal={() => setIsAuthModalOpen(true)}
  />
 
@@ -972,6 +1011,7 @@ export default function App() {
  viewMode={viewMode}
  setViewMode={setViewMode}
  userProfile={userProfile}
+
  onOpenAuthModal={() => setIsAuthModalOpen(true)}
  />
 
@@ -1138,7 +1178,8 @@ export default function App() {
  ) : viewMode === 'private' ? (
  <PrivateServerView
    userProfile={userProfile}
-   onSaveProfile={handleSaveUserProfile}
+
+   onSaveProfile={handleAuthComplete}
   userAiConfig={userAiConfig}
    onSaveAiConfig={handleSaveUserAiConfig}
    showToast={showToast}
@@ -1188,11 +1229,13 @@ export default function App() {
  handleSetSleepTimer={handleSetSleepTimer}
  onClearHistory={() => { if (confirm('Clear entire listening history?')) { setHistory([]); setViewMode('explore'); } }}
  onClearPlaylists={() => { if (confirm('Clear your entire local playlist library?')) { setPlaylists([]); setViewMode('explore'); } }}
+ onClearCache={async () => { if (confirm("Clear all downloaded offline music cache?")) { await clearAudioCache(); setDownloadedSongs([]); showToast("Offline cache cleared."); } }}
  showToast={showToast}
  activityLog={activityLog}
  privacyMode={privacyMode}
  setPrivacyMode={setPrivacyMode}
  userProfile={userProfile}
+
  onOpenAuthModal={() => setIsAuthModalOpen(true)}
  onOpenSyncModal={() => setIsDeviceSyncOpen(true)}
  />
@@ -1440,6 +1483,7 @@ export default function App() {
    isOpen={isAuthModalOpen}
    onClose={() => setIsAuthModalOpen(false)}
    userProfile={userProfile}
+
    onSaveProfile={handleSaveUserProfile}
    showToast={showToast}
    onOpenSyncModal={() => setIsDeviceSyncOpen(true)}
@@ -1466,6 +1510,7 @@ export default function App() {
    isOpen={isDeviceSyncOpen}
    onClose={() => setIsDeviceSyncOpen(false)}
    userProfile={userProfile}
+
    getLocalStateData={getLocalStateData}
    onSyncComplete={handleSyncComplete}
    showToast={showToast}

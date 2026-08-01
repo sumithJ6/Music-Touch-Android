@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Server, Activity, Globe, Send, RefreshCw, CheckCircle2, 
   AlertCircle, ShieldCheck, Terminal, Cpu, HardDrive, Key, 
-  ArrowRight, Radio, Sparkles, Layers, Zap, User, Clock, Check, XCircle, Save
+  ArrowRight, Radio, Sparkles, Layers, Zap, User, Clock, Check, XCircle, Save, Copy
 } from 'lucide-react';
 
 interface ServerRequestLog {
@@ -30,7 +30,12 @@ export interface UserServerRequestItem {
 export interface RegisteredAccountItem {
   username: string;
   pin: string;
+  fullName?: string;
+  registrationNumber?: string;
   createdAt: number;
+  lastIp?: string;
+  lastUserAgent?: string;
+  lastLoginAt?: number;
 }
 
 interface AdminViewProps {
@@ -63,6 +68,35 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
     assignedAddress: string;
     saving: boolean;
   }>>({});
+
+  
+  const handleChangeUserPin = async (username: string) => {
+    const newPin = prompt("Enter new 4-digit PIN for @" + username + ":");
+    if (!newPin) return;
+    if (!/^\d{4}$/.test(newPin)) {
+      showToast("Invalid PIN. Must be exactly 4 digits.");
+      return;
+    }
+    
+    try {
+      const res = await fetch('/api/admin/update-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminPin: '6902', targetUsername: username, newPin })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message);
+        // We need to refresh the data after changing pin
+        // Let's just fetch everything again by re-authenticating
+        handlePinSubmit();
+      } else {
+        showToast(data.error || 'Failed to update PIN');
+      }
+    } catch (e) {
+      showToast("Network error updating PIN");
+    }
+  };
 
   const handlePinSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -639,12 +673,12 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
             </div>
             <div>
               <h2 className="text-xl font-bold text-[var(--text-primary)] tracking-tight flex items-center gap-2">
-                Database Registered User Accounts
+                Global Registered Users
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--accent)]/20 text-emerald-300 font-mono">
                   {registeredAccounts.length} Total Users
                 </span>
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">All registered account usernames and PINs stored securely in database</p>
+              <p className="text-xs text-[var(--text-secondary)]">All registered user accounts across the world, securely stored in the database</p>
             </div>
           </div>
         </div>
@@ -654,16 +688,55 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
             No registered accounts in database yet.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2">
             {registeredAccounts.map((acc, i) => (
-              <div key={i} className="bg-[var(--surface-raised)]/80 border border-[var(--border-str)] p-3 rounded-xl text-xs flex items-center justify-between">
+              <div key={i} className="bg-[var(--surface-raised)]/80 border border-[var(--border-str)] p-4 rounded-xl text-xs flex flex-col gap-2 relative group">
+                <button 
+                  onClick={() => {
+                    const info = `Registration Number: ${acc.registrationNumber || 'N/A'}\nUsername: @${acc.username}\nFull Name: ${acc.fullName || 'N/A'}\nPIN: ${acc.pin}\nLast IP: ${acc.lastIp || 'N/A'}\nLast Device: ${acc.lastUserAgent || 'N/A'}`;
+                    navigator.clipboard.writeText(info);
+                    showToast('Account info copied to clipboard');
+                  }}
+                  className="absolute top-3 right-3 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition opacity-0 group-hover:opacity-100 cursor-pointer"
+                  title="Copy Info"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
                 <div>
-                  <span className="font-bold text-[var(--text-primary)]">@{acc.username}</span>
-                  <p className="text-[10px] text-[var(--text-muted)] font-mono">PIN: •••• ({acc.pin})</p>
+                  <span className="font-bold text-[var(--text-primary)] text-sm">@{acc.username}</span>
+                  {acc.fullName && <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{acc.fullName}</p>}
                 </div>
-                <span className="text-[9px] font-mono text-[var(--accent)] bg-[var(--accent)]/10 px-2 py-0.5 rounded-full border border-[var(--accent)]/20">
-                  Saved
-                </span>
+                <div className="flex flex-col gap-1 mt-1">
+                  <p className="text-[10px] text-[var(--text-muted)] font-mono flex items-center justify-between">
+                    <span>PIN: •••• ({acc.pin})</span>
+                    {acc.registrationNumber && (
+                       <span className="text-[var(--accent)] bg-[var(--accent)]/10 px-1.5 py-0.5 rounded text-[9px]">{acc.registrationNumber}</span>
+                    )}
+                  </p>
+                  {(acc.lastIp || acc.lastUserAgent) && (
+                    <div className="text-[9px] text-[var(--text-secondary)] font-mono mt-1 border-t border-[var(--border-subtle)] pt-1">
+                      <p className="truncate" title={acc.lastUserAgent}>Device: {acc.lastUserAgent || 'Unknown'}</p>
+                      <p>IP: {acc.lastIp || 'Local'}</p>
+                    </div>
+                  )}
+                </div>
+                
+                <div className="flex items-center justify-between mt-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[9px] font-mono text-[var(--accent)] bg-[var(--accent)]/10 px-2 py-0.5 rounded-full border border-[var(--accent)]/20">
+                      Global User
+                    </span>
+                    <button onClick={() => handleChangeUserPin(acc.username)} className="text-[9px] px-2 py-0.5 rounded-full border border-[var(--border-str)] bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] transition cursor-pointer">
+                      Change PIN
+                    </button>
+                  </div>
+
+                  {acc.lastLoginAt && (
+                    <span className="text-[9px] text-[var(--text-muted)]">
+                      {new Date(acc.lastLoginAt).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>

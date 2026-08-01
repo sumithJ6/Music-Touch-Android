@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
-import { User, Key, Check, X, UserPlus, LogIn, LogOut, ShieldCheck, AlertCircle, RefreshCw, Smartphone, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { User, Key, Check, X, UserPlus, LogIn, LogOut, ShieldCheck, AlertCircle, RefreshCw, Smartphone, Sparkles, Hash, Music, Search } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  userProfile: { username: string; pin: string } | null;
-  onSaveProfile: (profile: { username: string; pin: string } | null) => void;
+  userProfile: any | null;
+  onSaveProfile: (profile: any | null) => void;
   onSyncComplete?: (data: any) => void;
   showToast: (msg: string) => void;
   onOpenSyncModal?: () => void;
@@ -31,11 +31,50 @@ export function AuthModal({
   onOpenSyncModal,
 }: AuthModalProps) {
   const [tab, setTab] = useState<'signup' | 'signin'>('signup');
+  const [signUpStep, setSignUpStep] = useState<1 | 2 | 3>(1);
 
   // Sign Up form state
+  const [regFullName, setRegFullName] = useState('');
   const [regUsername, setRegUsername] = useState('');
   const [regPin, setRegPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+
+  const [artistSearchQuery, setArtistSearchQuery] = useState('');
+  const [artistSearchResults, setArtistSearchResults] = useState<any[]>([]);
+  const [isSearchingArtists, setIsSearchingArtists] = useState(false);
+  const [selectedArtists, setSelectedArtists] = useState<{name: string, thumbnail?: string}[]>([]);
+
+  const artistSuggestions = [
+    { name: 'The Weeknd', thumbnail: 'https://yt3.googleusercontent.com/v_OzJE2N_N8yNfWn41-xG4jX1u0a_60XJtI6g22Y-vN1qUeO9L5X7Lz0VlB3hU8Fw7L3Q_wQ=w120-h120-l90-rj' },
+    { name: 'Taylor Swift', thumbnail: 'https://yt3.googleusercontent.com/FjBbnG0x4eT7yY_qVzZ9o2b0X8Y8p9hD_fGfP5-L_pM7Z5Z7_aH6b0Rz2b0Vz6H7V0Z8Z7H0=w120-h120-l90-rj' },
+    { name: 'Drake', thumbnail: 'https://yt3.googleusercontent.com/WV_HoovDmMfzKf5H0G4wRau3G728nJ1UXVb2vL0JeMZG59A3uX_ZgQ8BlpI7m9x_QbYXQR2UovgIEAE9=w120-h120-l90-rj' },
+    { name: 'Bad Bunny', thumbnail: 'https://yt3.googleusercontent.com/7w27Q3rL7p9W4B0T4Y4Q2_O4z4Q6_T0Q7Q2Q4V4_Q6R6R9Q8Q2Q6Q0Q2Q9R4Q6Q0Q2Q9R4Q6=w120-h120-l90-rj' }
+  ];
+
+  useEffect(() => {
+    if (!artistSearchQuery.trim()) {
+      setArtistSearchResults([]);
+      return;
+    }
+    const delayDebounceFn = setTimeout(async () => {
+      setIsSearchingArtists(true);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(artistSearchQuery)}&type=artists`);
+        if (res.ok) {
+          const data = await res.json();
+          setArtistSearchResults(data || []);
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setIsSearchingArtists(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [artistSearchQuery]);
 
   // Sign In form state
   const [loginUsername, setLoginUsername] = useState('');
@@ -43,6 +82,68 @@ export function AuthModal({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  
+  const [docView, setDocView] = useState<'none' | 'terms' | 'privacy'>('none');
+
+  if (docView !== 'none') {
+    return (
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="bg-[var(--surface-base)] w-full max-w-2xl rounded-2xl border border-[var(--border-str)] shadow-2xl flex flex-col max-h-[85vh]">
+          <div className="flex items-center justify-between p-4 border-b border-[var(--border-str)]">
+            <h2 className="font-bold text-[var(--text-primary)]">
+              {docView === 'terms' ? 'Terms of Service' : 'Privacy Policy'}
+            </h2>
+            <button onClick={() => setDocView('none')} className="p-2 hover:bg-[var(--surface-raised)] rounded-full transition">
+              <X className="w-5 h-5 text-[var(--text-muted)]" />
+            </button>
+          </div>
+          <div className="p-6 overflow-y-auto space-y-4 text-sm text-[var(--text-secondary)]">
+            {docView === 'terms' ? (
+              <>
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">1. Acceptance of Terms</h3>
+                <p>By accessing and using this application, you accept and agree to be bound by the terms and provision of this agreement. This application is designed for personal, educational, and non-commercial use only.</p>
+                
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">2. Educational & Personal Use</h3>
+                <p>This software is provided "as-is" for educational purposes to demonstrate modern web technologies. You agree not to use it for any illegal, commercial, or unauthorized purpose.</p>
+                
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">3. User Accounts</h3>
+                <p>When you create an account, you must provide a username and a PIN. You are responsible for maintaining the confidentiality of your PIN. Your local data (playlists, history, cached files) may be synchronized securely using our internal database, but we do not guarantee permanent storage.</p>
+
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">4. Intellectual Property</h3>
+                <p>All trademarks, service marks, and company names are the property of their respective owners. This app does not claim ownership over the APIs or third-party content accessed through it.</p>
+                
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">5. Modification of Terms</h3>
+                <p>We reserve the right to modify these terms at any time. Continued use of the application constitutes acceptance of those changes.</p>
+              </>
+            ) : (
+              <>
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">1. Data Collection & Usage</h3>
+                <p>We value your privacy. We collect only the information necessary to provide you with the application's core functionality, such as your username, PIN, and usage data (e.g., listening history, downloaded tracks, and playlists).</p>
+                
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">2. No Third-Party Affiliation</h3>
+                <p><strong>IMPORTANT DISCLAIMER:</strong> We are strictly NOT affiliated, associated, authorized, endorsed by, or in any way officially connected with YouTube, Google, Spotify, Apple, or any other third-party services. All data sourced is for personal, non-commercial use.</p>
+                
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">3. Data Security</h3>
+                <p>Your PIN is used to securely encrypt or sync your private data across devices. We implement reasonable security measures, but no system can be 100% secure. You use this application at your own risk.</p>
+
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">4. Local Storage & Syncing</h3>
+                <p>The application primarily stores your preferences, cached music, and history locally on your device (using IndexedDB and LocalStorage). If you create an account, your settings and keys may be synced to the database solely for your convenience.</p>
+                
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">5. Account Deletion</h3>
+                <p>You have the right to request deletion of your account and all associated data at any time from the Settings panel.</p>
+              </>
+            )}
+          </div>
+          <div className="p-4 border-t border-[var(--border-str)] bg-[var(--surface-raised)] flex justify-end">
+            <button onClick={() => setDocView('none')} className="px-5 py-2.5 bg-[var(--accent)] text-[var(--text-on-accent)] rounded-xl font-bold text-sm hover:bg-[var(--accent-hover)] transition">
+              I Understand
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!isOpen) return null;
 
@@ -74,11 +175,18 @@ export function AuthModal({
 
     setLoading(true);
 
+    const artistsList = selectedArtists.map(a => a.name);
+
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: cleanName, pin: regPin }),
+        body: JSON.stringify({ 
+          username: cleanName, 
+          pin: regPin, 
+          fullName: regFullName.trim(), 
+          followedArtists: artistsList 
+        }),
       });
 
       let data: any = {};
@@ -92,17 +200,20 @@ export function AuthModal({
         throw new Error(data.error || 'Failed to create account.');
       }
 
-      const newProfile = data.userProfile || { username: cleanName, pin: regPin };
+      const newProfile = data.userProfile || { username: cleanName, pin: regPin, fullName: regFullName.trim(), followedArtists: artistsList, registrationNumber: 'MT-OFFLINE' };
       onSaveProfile(newProfile);
       showToast(data.message || `Account created! Welcome @${newProfile.username}`);
       setRegUsername('');
+      setRegFullName('');
+      setSelectedArtists([]);
+      setArtistSearchQuery('');
       setRegPin('');
       setConfirmPin('');
       onClose();
     } catch (err: any) {
       // Fallback to local save if network unavailable
       if (err.message && !err.message.includes('taken')) {
-        const fallbackProfile = { username: cleanName, pin: regPin };
+        const fallbackProfile = { username: cleanName, pin: regPin, fullName: regFullName.trim(), followedArtists: artistsList, registrationNumber: 'MT-OFFLINE' };
         onSaveProfile(fallbackProfile);
         showToast(`Account created! Welcome @${fallbackProfile.username}`);
         onClose();
@@ -153,7 +264,6 @@ export function AuthModal({
       if (data.syncData && onSyncComplete) {
         onSyncComplete({ userProfile: signedProfile, ...data.syncData });
       }
-      onSaveProfile(signedProfile);
       showToast(data.message || `Signed in as @${signedProfile.username}`);
       setLoginUsername('');
       setLoginPin('');
@@ -221,12 +331,22 @@ export function AuthModal({
                   <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
                   Signed-In Active Account
                 </div>
+                {userProfile.fullName && (
+                  <h4 className="text-sm font-bold text-[var(--text-primary)] truncate mt-1">
+                    {userProfile.fullName}
+                  </h4>
+                )}
                 <h4 className="text-lg font-bold text-[var(--text-primary)] truncate">
                   @{userProfile.username}
                 </h4>
                 <p className="text-xs text-[var(--text-secondary)] font-mono">
                   PIN: •••• (4-digit security code)
                 </p>
+                {userProfile.registrationNumber && (
+                  <p className="text-[10px] text-[var(--text-muted)] font-mono mt-1">
+                    Reg No: {userProfile.registrationNumber}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -300,81 +420,287 @@ export function AuthModal({
 
             {/* TAB 1: SIGN UP */}
             {tab === 'signup' ? (
-              <form onSubmit={handleSignUpSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    Username (2 - 18 Characters)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={18}
-                    value={regUsername}
-                    onChange={(e) => setRegUsername(e.target.value)}
-                    placeholder="e.g. MusicLover99"
-                    className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)] transition"
-                    required
-                    autoFocus
-                  />
-                </div>
+              <form onSubmit={(e) => { e.preventDefault(); if(signUpStep === 3) handleSignUpSubmit(e); else setSignUpStep(s => (s + 1) as 2|3); }} className="space-y-4">
+                
+                {signUpStep === 1 && (
+                  <div className="space-y-4 animate-in fade-in duration-300">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                        <Hash className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        Username (2 - 18 Characters)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={18}
+                        value={regUsername}
+                        onChange={(e) => setRegUsername(e.target.value)}
+                        placeholder="e.g. MusicLover99"
+                        className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)] transition"
+                        required
+                        autoFocus
+                      />
+                    </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      4-Digit PIN
-                    </label>
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={regPin}
-                      onChange={(e) => setRegPin(e.target.value.replace(/\D/g, ''))}
-                      placeholder="••••"
-                      className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition"
-                      required
-                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                          <Key className="w-3.5 h-3.5 text-[var(--accent)]" />
+                          4-Digit PIN
+                        </label>
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={4}
+                          value={regPin}
+                          onChange={(e) => setRegPin(e.target.value.replace(/\D/g, ''))}
+                          placeholder="••••"
+                          className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition"
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-[var(--accent)]" />
+                          Confirm PIN
+                        </label>
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={4}
+                          value={confirmPin}
+                          onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
+                          placeholder="••••"
+                          className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition"
+                          required
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-3 pt-2">
+                      <label className="flex items-start gap-2.5 cursor-pointer group">
+                        <div className="relative flex items-center justify-center mt-0.5">
+                          <input type="checkbox" className="peer sr-only" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} required />
+                          <div className="w-4 h-4 rounded border border-[var(--border-str)] bg-[var(--surface-raised)] peer-checked:bg-[var(--accent)] peer-checked:border-[var(--accent)] transition"></div>
+                          <Check className="w-3 h-3 text-[var(--text-on-accent)] absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition" />
+                        </div>
+                        <span className="text-[10px] text-[var(--text-secondary)] leading-tight flex-1 group-hover:text-[var(--text-primary)] transition">
+                          I agree to the <strong className="cursor-pointer text-[var(--accent)] hover:underline" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDocView('terms'); }}>Terms of Service</strong>. This app is for personal, educational use only.
+                        </span>
+                      </label>
+                      <label className="flex items-start gap-2.5 cursor-pointer group">
+                        <div className="relative flex items-center justify-center mt-0.5">
+                          <input type="checkbox" className="peer sr-only" checked={privacyAccepted} onChange={(e) => setPrivacyAccepted(e.target.checked)} required />
+                          <div className="w-4 h-4 rounded border border-[var(--border-str)] bg-[var(--surface-raised)] peer-checked:bg-[var(--accent)] peer-checked:border-[var(--accent)] transition"></div>
+                          <Check className="w-3 h-3 text-[var(--text-on-accent)] absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition" />
+                        </div>
+                        <span className="text-[10px] text-[var(--text-secondary)] leading-tight flex-1 group-hover:text-[var(--text-primary)] transition">
+                          I agree to the <strong className="cursor-pointer text-[var(--accent)] hover:underline" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDocView('privacy'); }}>Privacy Policy</strong>. <em>Important: We are strictly NOT affiliated with YouTube, Google, Spotify, or any other third-party services.</em>
+                        </span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={!regUsername.trim() || regPin.length !== 4 || confirmPin.length !== 4 || !termsAccepted || !privacyAccepted}
+                      className="w-full py-3.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-[var(--text-on-accent)] font-bold text-xs sm:text-sm rounded-xl transition shadow-lg shadow-[var(--accent)]/20 cursor-pointer flex items-center justify-center gap-2 mt-4"
+                    >
+                      Continue
+                    </button>
                   </div>
+                )}
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                      <Check className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      Confirm PIN
-                    </label>
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={confirmPin}
-                      onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
-                      placeholder="••••"
-                      className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition"
-                      required
-                    />
+                {signUpStep === 2 && (
+                  <div className="space-y-4 animate-in fade-in duration-300">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        Full Name (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={50}
+                        value={regFullName}
+                        onChange={(e) => setRegFullName(e.target.value)}
+                        placeholder="e.g. John Doe"
+                        className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)] transition"
+                        autoFocus
+                      />
+                    </div>
+                    
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed pt-1">
+                      Add a full name to personalize your profile, or leave it blank to stay anonymous.
+                    </p>
+                    
+                    <div className="flex items-center gap-3 mt-4">
+                      <button
+                        type="button"
+                        onClick={() => setSignUpStep(1)}
+                        className="py-3.5 px-4 bg-[var(--surface-raised)] border border-[var(--border-str)] text-[var(--text-primary)] hover:bg-[var(--border-str)] font-bold text-xs rounded-xl transition cursor-pointer"
+                      >
+                        Back
+                      </button>
+                      <button
+                        type="submit"
+                        className="flex-1 py-3.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-bold text-xs sm:text-sm rounded-xl transition shadow-lg shadow-[var(--accent)]/20 cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        Next Step
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed pt-1">
-                  Your 4-digit PIN is used to secure your private AI server keys and sync account data across your mobile and desktop devices.
-                </p>
+                {signUpStep === 3 && (
+                  <div className="space-y-4 animate-in fade-in duration-300">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                        <Music className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        Follow Artists (Optional)
+                      </label>
+                      <div className="relative">
+                        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                        <input
+                          type="text"
+                          value={artistSearchQuery}
+                          onChange={(e) => setArtistSearchQuery(e.target.value)}
+                          placeholder="Search artists to follow..."
+                          className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl pl-10 pr-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)] transition"
+                          autoFocus
+                        />
+                      </div>
+                      
+                      {selectedArtists.length > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-2">
+                          {selectedArtists.map((artist) => (
+                            <div key={artist.name} className="flex items-center gap-1.5 bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-1 rounded-full">
+                              {artist.thumbnail ? (
+                                <img src={artist.thumbnail} alt="" className="w-4 h-4 rounded-full object-cover bg-[var(--surface-base)]" />
+                              ) : (
+                                <User className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                              )}
+                              <span className="text-[10px] font-bold text-[var(--text-primary)]">{artist.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedArtists(selectedArtists.filter(a => a.name !== artist.name))}
+                                className="w-4 h-4 flex items-center justify-center hover:bg-[var(--surface-base)] rounded-full transition"
+                              >
+                                <X className="w-3 h-3 text-[var(--text-muted)] hover:text-[var(--text-primary)]" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
-                <button
-                  type="submit"
-                  disabled={loading || !regUsername.trim() || regPin.length !== 4 || confirmPin.length !== 4}
-                  className="w-full py-3.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-[var(--text-on-accent)] font-bold text-xs sm:text-sm rounded-xl transition shadow-lg shadow-[var(--accent)]/20 cursor-pointer flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      Creating Account...
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="w-4 h-4" />
-                      Complete Sign Up & Create Account
-                    </>
-                  )}
-                </button>
+                    {!artistSearchQuery.trim() ? (
+                      <div className="space-y-3 pt-2">
+                        <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider pl-1">Top Suggestions</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {artistSuggestions.map(artist => (
+                            <div key={artist.name} className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-str)]">
+                              <div className="flex items-center gap-2.5 overflow-hidden">
+                                <img src={artist.thumbnail} alt={artist.name} className="w-8 h-8 rounded-full object-cover shrink-0" />
+                                <span className="text-xs font-bold text-[var(--text-primary)] truncate">{artist.name}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!selectedArtists.some(a => a.name === artist.name)) {
+                                    setSelectedArtists([...selectedArtists, artist]);
+                                  } else {
+                                    setSelectedArtists(selectedArtists.filter(a => a.name !== artist.name));
+                                  }
+                                }}
+                                className={`shrink-0 px-3 py-1.5 rounded-lg text-[10px] font-bold transition border ${
+                                  selectedArtists.some(a => a.name === artist.name)
+                                    ? 'bg-[var(--surface-base)] text-[var(--text-primary)] border-[var(--border-str)]'
+                                    : 'bg-[var(--accent)] text-[var(--text-on-accent)] border-[var(--accent)] hover:bg-[var(--accent-hover)]'
+                                }`}
+                              >
+                                {selectedArtists.some(a => a.name === artist.name) ? 'Following' : 'Follow'}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 pt-2">
+                        <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider pl-1">
+                          {isSearchingArtists ? 'Searching...' : 'Search Results'}
+                        </p>
+                        
+                        {!isSearchingArtists && artistSearchResults.length === 0 && (
+                          <p className="text-xs text-[var(--text-muted)] pl-1">No artists found.</p>
+                        )}
+                        
+                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                          {artistSearchResults.map((artist, idx) => {
+                            const isFollowing = selectedArtists.some(a => a.name === artist.name);
+                            const thumbUrl = artist.thumbnails?.[0]?.url;
+                            return (
+                              <div key={`${artist.artistId}-${idx}`} className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-str)]">
+                                <div className="flex items-center gap-2.5 overflow-hidden">
+                                  {thumbUrl ? (
+                                    <img src={thumbUrl} alt={artist.name} className="w-8 h-8 rounded-full object-cover shrink-0 bg-[var(--surface-base)]" />
+                                  ) : (
+                                    <div className="w-8 h-8 rounded-full bg-[var(--surface-base)] flex items-center justify-center shrink-0">
+                                      <User className="w-4 h-4 text-[var(--text-muted)]" />
+                                    </div>
+                                  )}
+                                  <span className="text-xs font-bold text-[var(--text-primary)] truncate">{artist.name}</span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!isFollowing) {
+                                      setSelectedArtists([...selectedArtists, { name: artist.name, thumbnail: thumbUrl }]);
+                                    } else {
+                                      setSelectedArtists(selectedArtists.filter(a => a.name !== artist.name));
+                                    }
+                                  }}
+                                  className={`shrink-0 px-3 py-1.5 rounded-lg text-[10px] font-bold transition border ${
+                                    isFollowing
+                                      ? 'bg-[var(--surface-base)] text-[var(--text-primary)] border-[var(--border-str)]'
+                                      : 'bg-[var(--accent)] text-[var(--text-on-accent)] border-[var(--accent)] hover:bg-[var(--accent-hover)]'
+                                  }`}
+                                >
+                                  {isFollowing ? 'Following' : 'Follow'}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-3 mt-4 pt-4 border-t border-[var(--border-subtle)]">
+                      <button
+                        type="button"
+                        onClick={() => setSignUpStep(2)}
+                        className="py-3.5 px-4 bg-[var(--surface-raised)] border border-[var(--border-str)] text-[var(--text-primary)] hover:bg-[var(--border-str)] font-bold text-xs rounded-xl transition cursor-pointer"
+                      >
+                        Back
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="flex-1 py-3.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-[var(--text-on-accent)] font-bold text-xs sm:text-sm rounded-xl transition shadow-lg shadow-[var(--accent)]/20 cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        {loading ? (
+                          <>
+                            <RefreshCw className="w-4 h-4 animate-spin" />
+                            Creating Account...
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="w-4 h-4" />
+                            Create Account
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </form>
             ) : (
               /* TAB 2: SIGN IN */

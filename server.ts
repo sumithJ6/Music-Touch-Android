@@ -15,7 +15,12 @@ const DB_FILE_PATH = path.join(process.cwd(), "data", "app_database.json");
 export interface DBUserAccount {
   username: string;
   pin: string;
+  fullName?: string;
+  registrationNumber?: string;
   createdAt: number;
+  lastIp?: string;
+  lastUserAgent?: string;
+  lastLoginAt?: number;
   playlists?: any[];
   history?: any[];
   downloadedSongs?: any[];
@@ -760,7 +765,7 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
   // USER AUTHENTICATION & ACCOUNT SIGN UP / SIGN IN ENDPOINTS
   app.post("/api/auth/register", express.json(), (req, res) => {
     try {
-      const { username, pin } = req.body;
+      const { username, pin, fullName, followedArtists } = req.body;
       if (!username || typeof username !== "string" || !username.trim()) {
         return res.status(400).json({ error: "Username is required." });
       }
@@ -781,11 +786,20 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
         return res.status(400).json({ error: `Username @${cleanUsername} is already taken in our database. Please choose a different username or Sign In.` });
       }
 
+      // Generate a registration number
+      const registrationNumber = 'MT-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+
       // Save user account to persistent database
       const newAccount: DBUserAccount = {
         username: cleanUsername,
+        fullName: fullName || "Anonymous User",
+        registrationNumber,
+        followedArtists: followedArtists || [],
         pin,
         createdAt: Date.now(),
+        lastIp: (req.ip || '127.0.0.1').replace('::ffff:', ''),
+        lastUserAgent: req.get('User-Agent') || 'Unknown Device',
+        lastLoginAt: Date.now(),
       };
       dbData.userAccounts[lookupKey] = newAccount;
       saveDatabase();
@@ -795,11 +809,75 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       res.json({
         success: true,
         message: `Account created successfully! Saved to database as @${cleanUsername}`,
-        userProfile: { username: cleanUsername, pin },
+        userProfile: { username: cleanUsername, pin, fullName, registrationNumber, followedArtists },
       });
     } catch (err) {
       console.error("Sign Up registration error:", err);
       res.status(500).json({ error: "Failed to register account in database. Please try again." });
+    }
+  });
+
+  
+    app.post("/api/auth/update", express.json(), (req, res) => {
+    try {
+      const { username, pin, newName, newPin, oldPin, newUsername } = req.body;
+      const lookupKey = (username || '').trim().toLowerCase();
+      const account = dbData.userAccounts[lookupKey];
+      if (!account || account.pin !== pin) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      if (oldPin && newPin) {
+        if (oldPin !== account.pin) {
+          return res.status(400).json({ error: "Old PIN is incorrect." });
+        }
+        if (!/^\d{4}$/.test(newPin)) {
+          return res.status(400).json({ error: "New PIN must be exactly 4 numeric digits." });
+        }
+        account.pin = newPin;
+      }
+      
+      if (newName !== undefined) {
+        account.fullName = newName || "Anonymous User";
+      }
+
+      let updatedUsername = account.username;
+      if (newUsername !== undefined) {
+        const cleanNewUsername = newUsername.trim();
+        if (cleanNewUsername.length > 18 || cleanNewUsername.length < 2) {
+            return res.status(400).json({ error: "New username must be between 2 and 18 characters." });
+        }
+        const newLookup = cleanNewUsername.toLowerCase();
+        if (newLookup !== lookupKey) {
+            if (dbData.userAccounts[newLookup]) {
+                return res.status(400).json({ error: "Username is already taken." });
+            }
+            dbData.userAccounts[newLookup] = { ...account, username: cleanNewUsername };
+            delete dbData.userAccounts[lookupKey];
+            updatedUsername = cleanNewUsername;
+        }
+      }
+      
+      saveDatabase();
+      res.json({ success: true, message: "Profile updated successfully.", userProfile: dbData.userAccounts[updatedUsername.toLowerCase()] });
+    } catch (err) {
+      res.status(500).json({ error: "Failed to update profile." });
+    }
+  });
+
+  app.post("/api/auth/delete", express.json(), (req, res) => {
+    try {
+      const { username, pin } = req.body;
+      const lookupKey = (username || '').trim().toLowerCase();
+      const account = dbData.userAccounts[lookupKey];
+      if (!account || account.pin !== pin) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      delete dbData.userAccounts[lookupKey];
+      saveDatabase();
+      res.json({ success: true, message: "Account deleted successfully." });
+    } catch (err) {
+      res.status(500).json({ error: "Failed to delete account." });
     }
   });
 
@@ -817,27 +895,19 @@ Based on all this information, recommend 5 new, distinct songs the user is highl
       const lookupKey = cleanUsername.toLowerCase();
       let account = dbData.userAccounts[lookupKey];
 
-      // If account does not exist in memory/db yet, create it or inform user
+      // If account does not exist in memory/db yet, return error
       if (!account) {
-        account = {
-          username: cleanUsername,
-          pin,
-          createdAt: Date.now(),
-        };
-        dbData.userAccounts[lookupKey] = account;
-        saveDatabase();
-        
-        recordRequestLog("POST", `/api/auth/login [NEW ACCOUNT: @${cleanUsername}]`, 200, 2, (req.ip || '127.0.0.1').replace('::ffff:', ''));
-        return res.json({
-          success: true,
-          message: `Signed in & created database account for @${cleanUsername}`,
-          userProfile: { username: cleanUsername, pin },
-        });
+        return res.status(401).json({ error: "Account not found. Please Sign Up first." });
       }
 
       if (account.pin !== pin) {
         return res.status(400).json({ error: "Incorrect 4-digit Account PIN. Please try again." });
       }
+
+      account.lastIp = (req.ip || "127.0.0.1").replace("::ffff:", "");
+      account.lastUserAgent = req.get("User-Agent") || "Unknown Device";
+      account.lastLoginAt = Date.now();
+      saveDatabase();
 
       recordRequestLog("POST", `/api/auth/login [@${account.username}]`, 200, 2, (req.ip || '127.0.0.1').replace('::ffff:', ''));
 

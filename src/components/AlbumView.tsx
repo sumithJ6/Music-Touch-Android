@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { LoadingState } from './LoadingState';
 import { Play, ArrowLeft, Heart, Loader2, Music } from 'lucide-react';
 import { TrackList } from './TrackList';
 import { YTSong } from '../types';
@@ -42,7 +43,7 @@ export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onS
  };
 
  if (loading) {
- return <div className="flex-1 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>;
+ return <LoadingState className="flex-1" />;
  }
 
  if (!album) return null;

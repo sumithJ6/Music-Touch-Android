@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { LoadingState } from './LoadingState';
 import { Search, Loader2, Music, Play } from 'lucide-react';
 import { YTSong, YTPlaylist } from '../types';
 import { TrackList } from './TrackList';
@@ -37,6 +38,8 @@ const SEARCH_TABS = [
  { id: 'albums', label: 'Albums' }
 ];
 
+const searchCache: Record<string, any[]> = {};
+
 export function SearchView({
  query, activeTab, setActiveTab, onSearch, currentTrackId, onPlay, onAddToQueue,
  onStartRadio, onMoreLikeThis, downloadedIds, onDownload,
@@ -45,11 +48,9 @@ export function SearchView({
 }: SearchViewProps) {
  const [results, setResults] = useState<any[]>([]);
  const [isLoading, setIsLoading] = useState(false);
- const [isLoadingMore, setIsLoadingMore] = useState(false);
- const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
  
- const observerTarget = useRef<HTMLDivElement>(null);
-
+ 
  useEffect(() => {
  if (!query) {
  setResults([]);
@@ -58,27 +59,87 @@ export function SearchView({
 
  let isMounted = true;
  const fetchResults = async () => {
- setIsLoading(true);
- setError(null);
- try {
- const url =`/api/search?q=${encodeURIComponent(query)}&type=${activeTab}`;
- const res = await fetch(url);
- if (!res.ok) throw new Error("Search failed");
- const data = await res.json();
- if (isMounted) {
- setResults(Array.isArray(data) ? data : []);
- }
- } catch (err: any) {
- if (isMounted) {
- console.error(err);
- setError("Failed to load results.");
- }
- } finally {
- if (isMounted) {
- setIsLoading(false);
- }
- }
- };
+    const cacheKey = `${query}-${activeTab}`;
+    if (searchCache[cacheKey]) {
+      setResults(searchCache[cacheKey]);
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const url = `/api/search?q=${encodeURIComponent(query)}&type=${activeTab}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Search failed");
+      let data = await res.json();
+      
+      if (Array.isArray(data) && data.length > 0 && (activeTab === 'all' || activeTab === 'songs')) {
+        const firstSong = data.find((r: any) => r.type === 'SONG' || r.type === 'VIDEO');
+        if (firstSong && firstSong.videoId) {
+            const cookie = localStorage.getItem('ytm_cookie') || '';
+            const fetchRelated = async (song: any) => {
+                const response = await fetch("/api/ytmusic/related-songs", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-yt-cookie': cookie },
+                    body: JSON.stringify({ currentSong: song })
+                });
+                if (response.ok) {
+                    const text = await response.text();
+                    try {
+                        const relatedData = JSON.parse(text);
+                        return relatedData.songs || relatedData || [];
+                    } catch (e) {
+                        return [];
+                    }
+                }
+                return [];
+            };
+
+            const relatedSongs1 = await fetchRelated(firstSong);
+            if (Array.isArray(relatedSongs1) && relatedSongs1.length > 0) {
+                const existingIds = new Set(data.map((p: any) => p.videoId).filter(Boolean));
+                const newItems1 = relatedSongs1.filter((d: any) => d.videoId && !existingIds.has(d.videoId));
+                data = [...data, ...newItems1];
+
+                const lastNewSong = newItems1[newItems1.length - 1];
+                if (lastNewSong && lastNewSong.videoId) {
+                    const relatedSongs2 = await fetchRelated(lastNewSong);
+                    if (Array.isArray(relatedSongs2) && relatedSongs2.length > 0) {
+                        const existingIds2 = new Set(data.map((p: any) => p.videoId).filter(Boolean));
+                        const newItems2 = relatedSongs2.filter((d: any) => d.videoId && !existingIds2.has(d.videoId));
+                        data = [...data, ...newItems2];
+                        
+                        const lastNewSong2 = newItems2[newItems2.length - 1];
+                        if (lastNewSong2 && lastNewSong2.videoId) {
+                            const relatedSongs3 = await fetchRelated(lastNewSong2);
+                            if (Array.isArray(relatedSongs3) && relatedSongs3.length > 0) {
+                                const existingIds3 = new Set(data.map((p: any) => p.videoId).filter(Boolean));
+                                const newItems3 = relatedSongs3.filter((d: any) => d.videoId && !existingIds3.has(d.videoId));
+                                data = [...data, ...newItems3];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+      }
+
+      if (isMounted) {
+        const finalData = Array.isArray(data) ? data : [];
+        setResults(finalData);
+        searchCache[cacheKey] = finalData;
+      }
+    } catch (err: any) {
+      if (isMounted) {
+        console.error(err);
+        setError("Failed to load results.");
+      }
+    } finally {
+      if (isMounted) {
+        setIsLoading(false);
+      }
+    }
+  };
 
  fetchResults();
 
@@ -87,67 +148,9 @@ export function SearchView({
  };
  }, [query, activeTab]);
 
- const loadMoreData = useCallback(async () => {
- if (isLoadingMore || isLoading || results.length === 0) return;
  
- // Find the last song
- const lastSong = results.slice().reverse().find(r => r.type === 'SONG' || (r.type as string) === 'VIDEO');
- if (!lastSong || !lastSong.videoId) return;
 
- setIsLoadingMore(true);
- try {
- // Use the 'more like this' logic implicitly to append
- const cookie = localStorage.getItem('ytm_cookie') || '';
- const response = await fetch("/api/ytmusic/related-songs", {
- method: 'POST',
- headers: { 
- 'Content-Type': 'application/json',
- 'x-yt-cookie': cookie
- },
- body: JSON.stringify({ currentSong: lastSong }),
- });
  
- const text = await response.text();
- try {
- const data = JSON.parse(text);
- if (data.songs && Array.isArray(data.songs)) {
- // Append only items not already in results
- setResults(prev => {
- const existingIds = new Set(prev.map(p => p.videoId).filter(Boolean));
- const newItems = data.songs.filter((d: any) => !existingIds.has(d.videoId));
- return [...prev, ...newItems];
- });
- } else if (Array.isArray(data)) {
- setResults(prev => {
- const existingIds = new Set(prev.map(p => p.videoId).filter(Boolean));
- const newItems = data.filter((d: any) => !existingIds.has(d.videoId));
- return [...prev, ...newItems];
- });
- }
- } catch (err) {
- console.error("Failed to parse JSON for load more:", text.substring(0, 100));
- throw err;
- }
- } catch (err) {
- console.error("Failed to load more results:", err);
- } finally {
- setIsLoadingMore(false);
- }
- }, [results, isLoading, isLoadingMore]);
-
- useEffect(() => {
- const target = observerTarget.current;
- if (!target) return;
- 
- const observer = new IntersectionObserver((entries) => {
- if (entries[0].isIntersecting) {
- loadMoreData();
- }
- }, { threshold: 0.1 });
- 
- observer.observe(target);
- return () => observer.disconnect();
- }, [loadMoreData]);
 
  const handleMoodClick = (mood: string) => {
  onSearch(mood);
@@ -156,9 +159,7 @@ export function SearchView({
  const renderContent = () => {
  if (isLoading) {
  return (
- <div className="flex-1 flex items-center justify-center py-20">
- <Loader2 className="w-8 h-8 text-[var(--accent)] animate-spin" />
- </div>
+ <LoadingState className="flex-1 py-20" />
  );
  }
 
@@ -278,12 +279,7 @@ export function SearchView({
  </div>
  )}
 
- {/* Intersection Observer Target for Infinite Scroll */}
- {results.length > 0 && !isLoading && (
- <div ref={observerTarget} className="h-20 w-full flex items-center justify-center">
- {isLoadingMore && <Loader2 className="w-6 h-6 text-[var(--text-muted)] animate-spin" />}
- </div>
- )}
+ 
  </div>
  );
  };

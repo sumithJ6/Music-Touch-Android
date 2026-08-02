@@ -38,6 +38,9 @@ export function AuthModal({
   const [regUsername, setRegUsername] = useState('');
   const [regPin, setRegPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
+  const [syncSuccess, setSyncSuccess] = useState(false);
+  const [showPinInfo, setShowPinInfo] = useState(false);
+
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
@@ -453,6 +456,7 @@ export function AuthModal({
                           maxLength={4}
                           value={regPin}
                           onChange={(e) => setRegPin(e.target.value.replace(/\D/g, ''))}
+                          onFocus={() => { if (!localStorage.getItem('hasSeenPinInfo')) setShowPinInfo(true); }}
                           placeholder="••••"
                           className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition"
                           required

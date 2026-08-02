@@ -1,41 +1,54 @@
 const fs = require('fs');
-
 let code = fs.readFileSync('src/components/Player.tsx', 'utf-8');
 
-// Add state
-const stateToAdd = `
-  const [lyricsMode, setLyricsMode] = useState<'normal' | 'minimized' | 'maximized'>('normal');
-`;
-
+// 1. Fix title click
 code = code.replace(
-  /const \[isVideoViewOpen, setIsVideoViewOpen\] = useState\(searchParams.get\('video'\) === 'true'\);/,
-  "const [isVideoViewOpen, setIsVideoViewOpen] = useState(searchParams.get('video') === 'true');" + stateToAdd
+  /onClick=\{\(\) => \{ if\(window\.innerWidth >= 768\) \{ setIsNowPlayingOpen\(true\); setIsVideoViewOpen\(false\); \} \}\}/g,
+  "onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}"
 );
 
-// Now Playing Overlay layout updates
-// 1. Artwork container
+// 2. Fix isNowPlayingOpen left panel
 code = code.replace(
-  /<div className="flex-1 border-b md:border-b-0 md:border-r border-white\/5 bg-black\/20 flex flex-col items-center justify-center p-8 relative overflow-hidden pointer-events-none">/,
-  '<div className={`border-b md:border-b-0 md:border-r border-white/5 bg-black/20 flex-col items-center justify-center p-4 md:p-8 relative overflow-hidden pointer-events-none transition-all duration-300 ${lyricsMode === \'maximized\' ? \'hidden md:flex md:flex-1\' : lyricsMode === \'minimized\' ? \'flex-[5] flex\' : \'flex-1 flex\'}`}>'
+  /<div className="flex-\[1\.2\] flex flex-col items-center justify-center p-8 md:p-12 relative z-10 min-w-0 max-h-\[100dvh\] space-y-4">/g,
+  '<div className="flex flex-col items-center justify-center p-8 md:p-12 relative z-10 min-w-0 max-h-[100dvh] space-y-4" style={{ flex: 100 - lyricsFlex, display: lyricsFlex === 100 ? "none" : "flex" }}>'
 );
 
-// 2. Lyrics container
+// 3. Fix isNowPlayingOpen right panel
 code = code.replace(
-  /<div className="flex-1 bg-black\/40 backdrop-blur-xl border-l border-white\/5 flex flex-col relative z-10 h-full">/,
-  '<div className={`bg-black/40 backdrop-blur-xl border-l border-white/5 flex-col relative z-10 transition-all duration-300 ${lyricsMode === \'maximized\' ? \'flex-1 flex h-full\' : lyricsMode === \'minimized\' ? \'h-[72px] md:h-full md:flex-[0.4] flex\' : \'flex-1 flex h-full\'}`}>'
+  /<div className="bg-black\/40 backdrop-blur-xl border-l border-white\/5 flex-col relative z-10 flex h-full" style=\{\{ flex: lyricsFlex \}\}>/g,
+  '<div className="bg-black/40 backdrop-blur-xl border-l border-white/5 flex-col relative z-10 h-full" style={{ flex: lyricsFlex, display: lyricsFlex === 0 ? "none" : "flex" }}>'
 );
 
-// Video Overlay layout updates
-// 1. Video container
+// 4. Fix isVideoViewOpen left panel
 code = code.replace(
-  /<div className="flex-1 border-b md:border-b-0 md:border-r border-\[var\(--surface-raised\)\]\/0 bg-transparent flex flex-col items-center justify-center p-8 relative overflow-hidden pointer-events-none">/,
-  '<div className={`border-b md:border-b-0 md:border-r border-[var(--surface-raised)]/0 bg-transparent flex-col items-center justify-center p-4 md:p-8 relative overflow-hidden pointer-events-none transition-all duration-300 ${lyricsMode === \'maximized\' ? \'hidden md:flex md:flex-1\' : lyricsMode === \'minimized\' ? \'flex-[5] flex\' : \'flex-1 flex\'}`}>'
+  /<div className="border-b md:border-b-0 md:border-r border-\[var\(--surface-raised\)\]\/0 bg-transparent flex-col items-center justify-center p-4 md:p-8 relative overflow-hidden pointer-events-none flex" style=\{\{ flex: 100 - lyricsFlex \}\}>/g,
+  '<div className="border-b md:border-b-0 md:border-r border-[var(--surface-raised)]/0 bg-transparent flex-col items-center justify-center p-4 md:p-8 relative overflow-hidden pointer-events-none" style={{ flex: 100 - lyricsFlex, display: lyricsFlex === 100 ? "none" : "flex" }}>'
 );
 
-// 2. Video Lyrics container
+// 5. Fix isVideoViewOpen right panel
 code = code.replace(
-  /<div className="flex-1 bg-\[var\(--surface-base\)\]\/95 md:bg-\[var\(--surface-base\)\]\/80 md:backdrop-blur-md flex flex-col relative pointer-events-auto">/,
-  '<div className={`bg-[var(--surface-base)]/95 md:bg-[var(--surface-base)]/80 md:backdrop-blur-md flex-col relative pointer-events-auto transition-all duration-300 ${lyricsMode === \'maximized\' ? \'flex-1 flex h-full\' : lyricsMode === \'minimized\' ? \'h-[72px] md:h-full md:flex-[0.4] flex\' : \'flex-1 flex h-full\'}`}>'
+  /<div className="bg-\[var\(--surface-base\)\]\/95 md:bg-\[var\(--surface-base\)\]\/80 md:backdrop-blur-md flex-col relative pointer-events-auto flex h-full" style=\{\{ flex: lyricsFlex \}\}>/g,
+  '<div className="bg-[var(--surface-base)]/95 md:bg-[var(--surface-base)]/80 md:backdrop-blur-md flex-col relative pointer-events-auto h-full" style={{ flex: lyricsFlex, display: lyricsFlex === 0 ? "none" : "flex" }}>'
+);
+
+// 6. Fix the drag handles math and add onClick
+code = code.replace(
+  /setLyricsFlex\(Math\.min\(Math\.max\(newFlex, 10\), 90\)\);/g,
+  'setLyricsFlex(Math.min(Math.max(newFlex, 0), 100));'
+);
+
+// To add onClick, we need to match the div opening tag for the drag handle.
+// We previously replaced it to end with 'touch-none pointer-events-auto"'
+code = code.replace(
+  /className="w-full h-4 md:w-4 md:h-full flex items-center justify-center cursor-ns-resize md:cursor-ew-resize bg-black\/40 hover:bg-\[var\(--accent\)\]\/50 transition-colors z-50 shrink-0 touch-none pointer-events-auto"/g,
+  `className="w-full h-4 md:w-4 md:h-full flex items-center justify-center cursor-ns-resize md:cursor-ew-resize bg-black/40 hover:bg-[var(--accent)]/50 transition-colors z-50 shrink-0 touch-none pointer-events-auto"
+            onClick={() => {
+              setLyricsFlex(prev => {
+                if (prev < 25) return 50;
+                if (prev < 75) return 100;
+                return 0;
+              });
+            }}`
 );
 
 fs.writeFileSync('src/components/Player.tsx', code);

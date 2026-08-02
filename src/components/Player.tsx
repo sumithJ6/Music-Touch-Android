@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { LoadingState } from './LoadingState';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Loader2, ListMusic, Clock, Repeat, Music, Sliders, Heart, MoreVertical, Download, Smartphone, Sparkles, SlidersHorizontal } from 'lucide-react';
 import ReactPlayer from 'react-player';
@@ -285,6 +286,13 @@ export function Player({
  container.scrollTo({ top: activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2, behavior: 'smooth' });
  }
  }
+    if (activeLyricIndex >= 0 && videoLyricsContainerRef.current) {
+      const container = videoLyricsContainerRef.current;
+      const activeEl = container.children[activeLyricIndex] as HTMLElement;
+      if (activeEl) {
+        container.scrollTo({ top: activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2, behavior: 'smooth' });
+      }
+    }
  }, [activeLyricIndex]);
 
  // Setup Media Session API and Initial Seek
@@ -566,7 +574,7 @@ export function Player({
         />
       </div>
 
-      <div className="fixed bottom-[calc(80px_+_env(safe-area-inset-bottom))] md:bottom-4 inset-x-3 md:left-1/2 md:-translate-x-1/2 w-[calc(100%_-_1.5rem)] md:w-[94%] max-w-5xl bg-[var(--surface-base)]/90 backdrop-blur-2xl border border-[var(--border-str)]/80 rounded-2xl shadow-2xl z-[60] flex flex-col p-2.5 sm:p-3 transition duration-300 overflow-hidden">
+      <div className={`fixed bottom-[calc(80px_+_env(safe-area-inset-bottom))] md:bottom-4 inset-x-3 md:left-1/2 md:-translate-x-1/2 w-[calc(100%_-_1.5rem)] md:w-[94%] max-w-5xl bg-[var(--surface-base)]/90 backdrop-blur-2xl border border-[var(--border-str)]/80 rounded-2xl shadow-2xl z-[60] flex flex-col p-2.5 sm:p-3 transition-all duration-300 overflow-hidden ${isNowPlayingOpen ? "translate-y-[200%] opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`}>
         {/* Dynamic Animated Canvas Spectrum Visualizer (Rendered in background of track container) */}
         <canvas 
           ref={canvasRef} 
@@ -578,7 +586,7 @@ export function Player({
  
  {/* Left column: Track image and identifiers */}
  <div className="flex items-center flex-1 min-w-0 max-w-[45%] sm:max-w-[35%] md:max-w-[30%]">
- <div className="relative shrink-0 cursor-pointer group w-11 h-11 sm:w-13 sm:h-13 md:cursor-pointer" onClick={() => { if(window.innerWidth >= 768) { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); } }}>
+ <div className="relative shrink-0 cursor-pointer group w-11 h-11 sm:w-13 sm:h-13 md:cursor-pointer" onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}>
  <img 
  src={currentThumbnail} 
  alt="artwork" 
@@ -589,7 +597,7 @@ export function Player({
  </div>
  </div>
  <div className="ml-2.5 sm:ml-3 flex-1 min-w-0 select-none flex items-center justify-between group/title">
- <div className="flex-1 min-w-0 md:cursor-pointer" onClick={() => { if(window.innerWidth >= 768) { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); } }}>
+ <div className="flex-1 min-w-0 md:cursor-pointer" onClick={() => { setIsNowPlayingOpen(true); setIsVideoViewOpen(false); }}>
  <h4 className="text-[var(--text-primary)] md:text-base font-bold text-xs sm:text-sm leading-tight tracking-tight hover:text-[var(--accent)] transition-colors truncate block min-w-0 pr-1" title={currentTrack.name}>
  {cleanSongTitle(currentTrack.name)}
  </h4>
@@ -950,13 +958,12 @@ export function Player({
           </div>
 
           {/* Left Side: Artwork & Track Details */}
-          <div className="flex-[1.2] flex flex-col items-center justify-center p-8 md:p-12 relative z-10 min-w-0 max-h-[100dvh] space-y-4">
-            <div className="flex-1 w-full flex items-center justify-center min-h-0">
-               <img src={currentThumbnail} alt={currentTrack.name} className="w-full max-w-[420px] aspect-square rounded-2xl shadow-2xl object-cover border border-white/10" />
-            </div>
-            <div className="text-center space-y-1 select-none max-w-lg">
-               <h2 className="text-2xl md:text-3xl font-black text-[var(--text-primary)] tracking-tight">{cleanSongTitle(currentTrack.name)}</h2>
-               <p className="text-sm md:text-base text-[var(--text-primary)] font-medium">
+          <div className="flex flex-col md:flex-row items-center justify-center p-6 md:p-12 relative z-10 min-w-0 max-h-[100dvh] gap-6 md:gap-12 w-full max-w-4xl mx-auto" style={{ flex: 100 - lyricsFlex, display: lyricsFlex === 100 ? "none" : "flex" }}>
+            <div className="flex flex-col items-center justify-center min-h-0 w-full max-w-[420px] space-y-6">
+               <img src={currentThumbnail} alt={currentTrack.name} className="w-full aspect-square rounded-2xl shadow-2xl object-cover border border-white/10" />
+               <div className="text-center space-y-1 select-none w-full">
+                 <h2 className="text-2xl md:text-3xl font-black text-[var(--text-primary)] tracking-tight">{cleanSongTitle(currentTrack.name)}</h2>
+                 <p className="text-sm md:text-base text-[var(--text-primary)] font-medium">
                  <span 
                    className="hover:underline cursor-pointer text-[var(--accent)] hover:text-[var(--accent-hover)] transition" 
                    onClick={() => {
@@ -970,11 +977,91 @@ export function Player({
                    {artistName || 'Unknown Artist'}
                  </span>
                </p>
+               </div>
+               {/* Shared Progress Bar for Overlay */}
+               <div className="w-full mt-4 group px-1 flex items-center gap-3 min-w-0">
+                 <span className="font-mono text-xs text-white/70 shadow-sm shrink-0 w-10 text-left select-none">{formatTime(played)}</span>
+                 <div className="flex-1 relative pb-0.5" 
+                      onWheel={(e) => {
+                        const delta = e.deltaY > 0 ? -5 : 5;
+                        const newTime = Math.max(0, Math.min((duration || 100), played + delta));
+                        playerRef.current?.seekTo(newTime, 'seconds');
+                        setPlayed(newTime);
+                        onPositionChange(newTime);
+                      }}
+                 >
+                   <input
+                     type="range"
+                     min={0}
+                     max={duration || 100}
+                     value={played}
+                     onPointerDown={() => setSeeking(true)}
+                     onChange={(e) => setPlayed(parseFloat(e.target.value))}
+                     onPointerUp={(e) => {
+                       setSeeking(false);
+                       const val = parseFloat(e.currentTarget.value);
+                       playerRef.current?.seekTo(val, 'seconds');
+                       onPositionChange(val);
+                     }}
+                     className="w-full h-1.5 bg-white/20 group-hover:h-2 rounded-full appearance-none cursor-pointer accent-white hover:accent-white transition-all block outline-none"
+                     style={{ WebkitAppearance: 'none' }}
+                   />
+                 </div>
+                 <span className="font-mono text-xs text-white/70 shadow-sm shrink-0 w-10 text-right select-none">{formatTime(duration)}</span>
+               </div>
+               
+               {/* Mobile Controls */}
+               <div className="flex md:hidden items-center justify-center gap-6 w-full mt-2">
+                 <button 
+                   onClick={onPrevious}
+                   className="w-12 h-12 rounded-full flex items-center justify-center hover:bg-white/10 text-white transition disabled:opacity-50"
+                   disabled={!onPrevious}
+                 >
+                   <SkipBack className="w-6 h-6 fill-current" />
+                 </button>
+                 <button 
+                   onClick={() => onSetIsPlaying(!isPlaying)}
+                   className="w-16 h-16 bg-[var(--accent)] text-white rounded-full flex items-center justify-center hover:scale-105 transition shadow-lg"
+                 >
+                   {isPlaying ? <Pause className="w-6 h-6 fill-current" /> : <Play className="w-6 h-6 fill-current translate-x-0.5" />}
+                 </button>
+                 <button 
+                   onClick={onNext}
+                   className="w-12 h-12 rounded-full flex items-center justify-center hover:bg-white/10 text-white transition disabled:opacity-50"
+                   disabled={!onNext}
+                 >
+                   <SkipForward className="w-6 h-6 fill-current" />
+                 </button>
+               </div>
+            </div>
+            
+            {/* Desktop Controls (Beside Image) */}
+            <div className="hidden md:flex flex-col items-center justify-center gap-6 shrink-0">
+              <button 
+                onClick={onPrevious}
+                className="w-14 h-14 rounded-full flex items-center justify-center hover:bg-white/10 text-white transition disabled:opacity-50"
+                disabled={!onPrevious}
+              >
+                <SkipBack className="w-6 h-6 fill-current" />
+              </button>
+              <button 
+                onClick={() => onSetIsPlaying(!isPlaying)}
+                className="w-20 h-20 bg-[var(--accent)] text-white rounded-full flex items-center justify-center hover:scale-105 transition shadow-lg"
+              >
+                {isPlaying ? <Pause className="w-8 h-8 fill-current" /> : <Play className="w-8 h-8 fill-current translate-x-0.5" />}
+              </button>
+              <button 
+                onClick={onNext}
+                className="w-14 h-14 rounded-full flex items-center justify-center hover:bg-white/10 text-white transition disabled:opacity-50"
+                disabled={!onNext}
+              >
+                <SkipForward className="w-6 h-6 fill-current" />
+              </button>
             </div>
           </div>
           {/* DRAG HANDLE */}
           <div 
-            className="w-full h-4 md:w-4 md:h-full flex items-center justify-center cursor-ns-resize md:cursor-ew-resize bg-black/40 hover:bg-[var(--accent)]/50 transition-colors z-50 shrink-0"
+            className="w-full h-4 md:w-4 md:h-full flex items-center justify-center cursor-ns-resize md:cursor-ew-resize bg-black/40 hover:bg-[var(--accent)]/50 transition-colors z-50 shrink-0 touch-none"
             onPointerDown={(e) => {
               const startY = e.clientY;
               const startX = e.clientX;
@@ -985,11 +1072,11 @@ export function Player({
                 if (isMobile) {
                   const delta = startY - moveEvent.clientY;
                   const newFlex = startFlex + (delta / window.innerHeight) * 100;
-                  setLyricsFlex(Math.min(Math.max(newFlex, 10), 90));
+                  setLyricsFlex(Math.min(Math.max(newFlex, 0), 100));
                 } else {
                   const delta = startX - moveEvent.clientX;
                   const newFlex = startFlex + (delta / window.innerWidth) * 100;
-                  setLyricsFlex(Math.min(Math.max(newFlex, 10), 90));
+                  setLyricsFlex(Math.min(Math.max(newFlex, 0), 100));
                 }
               };
               
@@ -1005,7 +1092,7 @@ export function Player({
             <div className="w-12 h-1 md:w-1 md:h-12 bg-white/30 rounded-full pointer-events-none"></div>
           </div>
 {/* Right Side: Lyrics */}
-          <div className="bg-black/40 backdrop-blur-xl border-l border-white/5 flex-col relative z-10 flex h-full" style={{ flex: lyricsFlex }}>
+          <div className="bg-black/40 backdrop-blur-xl border-l border-white/5 flex-col relative z-10 h-full" style={{ flex: lyricsFlex, display: lyricsFlex === 0 ? "none" : "flex" }}>
             <div className="p-6 border-b border-white/5 select-none flex flex-row items-center justify-between">
               <h3 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-widest flex items-center gap-2">
                 <Music className="w-4 h-4 text-[var(--text-primary)]" /> Lyrics
@@ -1024,7 +1111,7 @@ export function Player({
             </div>
             <div className="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 scrollbar-hide text-left" ref={fullScreenLyricsContainerRef}>
               {isLyricsLoading ? (
-                 <div className="h-full flex items-center justify-center text-[var(--text-muted)]"><Loader2 className="w-6 h-6 animate-spin" /></div>
+                 <LoadingState className="h-full" />
               ) : syncedLyrics ? (
                  syncedLyrics.map((lyric, idx) => {
                    const isActive = idx === activeLyricIndex;
@@ -1059,12 +1146,19 @@ export function Player({
             </button>
           </div>
           
-          <div className="border-b md:border-b-0 md:border-r border-[var(--surface-raised)]/0 bg-transparent flex-col items-center justify-center p-4 md:p-8 relative overflow-hidden pointer-events-none flex" style={{ flex: 100 - lyricsFlex }}>
+          <div className="border-b md:border-b-0 md:border-r border-[var(--surface-raised)]/0 bg-transparent flex-col items-center justify-center p-4 md:p-8 relative overflow-hidden pointer-events-none" style={{ flex: 100 - lyricsFlex, display: lyricsFlex === 100 ? "none" : "flex" }}>
             <div className="absolute inset-0 bg-[var(--accent)]/5 blur-[100px] md:blur-3xl -z-10"></div>
           </div>
           {/* DRAG HANDLE */}
           <div 
-            className="w-full h-4 md:w-4 md:h-full flex items-center justify-center cursor-ns-resize md:cursor-ew-resize bg-black/40 hover:bg-[var(--accent)]/50 transition-colors z-50 shrink-0"
+            className="w-full h-4 md:w-4 md:h-full flex items-center justify-center cursor-ns-resize md:cursor-ew-resize bg-black/40 hover:bg-[var(--accent)]/50 transition-colors z-50 shrink-0 touch-none pointer-events-auto"
+            onClick={() => {
+              setLyricsFlex(prev => {
+                if (prev < 25) return 50;
+                if (prev < 75) return 100;
+                return 0;
+              });
+            }}
             onPointerDown={(e) => {
               const startY = e.clientY;
               const startX = e.clientX;
@@ -1075,11 +1169,11 @@ export function Player({
                 if (isMobile) {
                   const delta = startY - moveEvent.clientY;
                   const newFlex = startFlex + (delta / window.innerHeight) * 100;
-                  setLyricsFlex(Math.min(Math.max(newFlex, 10), 90));
+                  setLyricsFlex(Math.min(Math.max(newFlex, 0), 100));
                 } else {
                   const delta = startX - moveEvent.clientX;
                   const newFlex = startFlex + (delta / window.innerWidth) * 100;
-                  setLyricsFlex(Math.min(Math.max(newFlex, 10), 90));
+                  setLyricsFlex(Math.min(Math.max(newFlex, 0), 100));
                 }
               };
               
@@ -1094,7 +1188,7 @@ export function Player({
           >
             <div className="w-12 h-1 md:w-1 md:h-12 bg-white/30 rounded-full pointer-events-none"></div>
           </div>
-<div className="bg-[var(--surface-base)]/95 md:bg-[var(--surface-base)]/80 md:backdrop-blur-md flex-col relative pointer-events-auto flex h-full" style={{ flex: lyricsFlex }}>
+<div className="bg-[var(--surface-base)]/95 md:bg-[var(--surface-base)]/80 md:backdrop-blur-md flex-col relative pointer-events-auto h-full" style={{ flex: lyricsFlex, display: lyricsFlex === 0 ? "none" : "flex" }}>
             <div className="p-6 border-b border-[var(--surface-raised)] select-none flex flex-row items-center justify-between">
               <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-widest flex items-center gap-2">
                 <Music className="w-4 h-4 text-[var(--accent)]" /> Live Lyrics
@@ -1113,7 +1207,7 @@ export function Player({
             </div>
             <div className="flex-1 overflow-y-auto p-6 md:p-12 space-y-6 scrollbar-hide text-left" ref={videoLyricsContainerRef}>
               {isLyricsLoading ? (
-                <div className="h-full flex items-center justify-center text-[var(--text-muted)]"><Loader2 className="w-6 h-6 animate-spin" /></div>
+                <LoadingState className="h-full" />
               ) : syncedLyrics ? (
                 syncedLyrics.map((lyric, idx) => {
                   const isActive = idx === activeLyricIndex;

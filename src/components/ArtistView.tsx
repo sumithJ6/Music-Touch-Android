@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { LoadingState } from './LoadingState';
 import { Play, ArrowLeft, Loader2, Music, Check, Plus, Share, Globe, Search, Disc } from 'lucide-react';
 import { TrackList } from './TrackList';
 import { YTSearchResult } from '../types';
@@ -205,7 +206,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
   }, [artist]);
 
   if (loading) {
-    return <div className="flex-1 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>;
+    return <LoadingState className="flex-1" />;
   }
 
   if (!artist) return null;
@@ -303,7 +304,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
             </div>
             
             {loadingSongs ? (
-              <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>
+              <LoadingState className="py-12" />
             ) : filteredSongs.length > 0 ? (
               <TrackList onArtistClick={onArtistClick} 
                 tracks={filteredSongs}
@@ -331,7 +332,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
             <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)] px-2.5 mb-6">Albums & EPs</h2>
             {(function() { const displayAlbums = albums.slice(0, albumsLimit); const hasMoreAlbums = albums.length > albumsLimit; return (<>
             {loadingAlbums ? (
-              <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>
+              <LoadingState className="py-12" />
             ) : albums.length > 0 ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 {displayAlbums.map((album: any, idx: number) => (

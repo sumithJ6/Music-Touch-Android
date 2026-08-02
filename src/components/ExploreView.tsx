@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { LoadingState } from './LoadingState';
 import { YTSong, ActivityLogItem } from '../types';
 import { Sparkles, TrendingUp, Music, Compass, Play, Plus, ListMusic, BrainCircuit } from 'lucide-react';
 import { getArtistName } from '../utils';
@@ -16,18 +17,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  const [aiRecommendations, setAiRecommendations] = useState<YTSong[]>([]);
  const [isAiLoading, setIsAiLoading] = useState(false);
  const [isLoading, setIsLoading] = useState(true);
-  const [limit, setLimit] = useState(20);
-  const observerTarget = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting) {
-        setLimit((prev) => prev + 20);
-      }
-    }, { threshold: 0.1 });
-    if (observerTarget.current) observer.observe(observerTarget.current);
-    return () => observer.disconnect();
-  }, []);
+  
 
  useEffect(() => {
  let mounted = true;
@@ -145,21 +135,11 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  )}
 
  {isAiLoading && activityLog.length >= 3 && (
- <div className="mb-10 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
-  Listen Now
- </h3>
- <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
- {[...Array(5)].map((_, i) => (
- <div key={`ai-skel-${i}`}>
- <div className="relative aspect-square mb-3 rounded-xl skeleton shadow-sm-tone"></div>
- <div className="h-3.5 skeleton rounded-md w-3/4 mb-2"></div>
- <div className="h-2.5 skeleton rounded-md w-1/2"></div>
- </div>
- ))}
- </div>
- </div>
- )}
+<div className="mb-10 px-2 md:px-0">
+<h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Listen Now</h3>
+<LoadingState className="py-12" />
+</div>
+)}
 
  {activityLog.length >= 3 && !isAiLoading && aiRecommendations.length > 0 && (
  <div className="mb-10 px-2 md:px-0 animate-in fade-in slide-in-from-bottom duration-500">
@@ -198,18 +178,10 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  </div>
  
  {isLoading ? (
+<LoadingState className="py-24" />
+) : exploreData.length > 0 ? (
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 px-2 md:px-0">
- {[...Array(10)].map((_, i) => (
- <div key={i}>
- <div className="relative aspect-square mb-3 rounded-xl skeleton shadow-sm-tone"></div>
- <div className="h-3.5 skeleton rounded-md w-3/4 mb-2"></div>
- <div className="h-2.5 skeleton rounded-md w-1/2"></div>
- </div>
- ))}
- </div>
- ) : exploreData.length > 0 ? (
- <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 px-2 md:px-0">
- {exploreData.slice(0, limit).map((track, idx) => (
+ {exploreData.map((track, idx) => (
  <div 
  key={`${track.videoId}-${idx}`} 
  className="group bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-3 md:p-4 transition cursor-pointer relative"

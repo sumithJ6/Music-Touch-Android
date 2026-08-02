@@ -20,6 +20,7 @@ interface SettingsViewProps {
  onOpenAuthModal?: () => void;
  onOpenSyncModal?: () => void;
   activeDevices?: string[];
+  onOpenPrivateServer?: () => void;
 }
 
 export function SettingsView({
@@ -40,6 +41,7 @@ export function SettingsView({
  onOpenSyncModal,
   activeDevices = [],
  onSaveProfile,
+  onOpenPrivateServer,
 }: SettingsViewProps) {
  const [streamingQuality, setStreamingQuality] = React.useState(localStorage.getItem('streamingQuality') || 'hd1080');
 
@@ -373,25 +375,34 @@ export function SettingsView({
  </div>
  </div>
 
- {/* Private Server Request */}
- <div className="pt-6 border-t border-[var(--border-subtle)]">
- <div className="flex items-center justify-between mb-2">
- <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
- <Layers className="w-5 h-5 text-[var(--accent)]" /> Request Private Server
- </h3>
- </div>
- <p className="text-sm text-[var(--text-muted)] mb-4 leading-relaxed">
- Ask for a new server and private link for yourself for free. Please note that it may take 2 to 3 working days for our team to issue your server and DNS address.
- </p>
- <button 
- onClick={() => {
-   showToast("Request submitted! Our team will contact you in 2-3 working days.");
- }}
- className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] text-sm px-6 py-3 font-bold rounded-xl transition shadow-sm-tone focus-ring"
- >
- Request Free Private Server
- </button>
- </div>
+ 
+        {/* Mobile Private Server Link */}
+        {onOpenPrivateServer && (
+          <div className="pt-6 border-t border-[var(--border-subtle)] md:hidden">
+            <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 mb-4">
+              <Sparkles className="w-5 h-5 text-[var(--accent)]" />
+              Private Server Access
+            </h3>
+            <button
+              onClick={onOpenPrivateServer}
+              className="w-full flex items-center justify-between bg-[var(--surface-raised)] hover:bg-[var(--border-str)] text-[var(--text-primary)] p-4 rounded-xl transition cursor-pointer border border-[var(--border-str)] hover:border-[var(--accent)]"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[var(--accent)]/10 flex items-center justify-center">
+                  <Sparkles className="w-5 h-5 text-[var(--accent)]" />
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-sm">Manage Private Server</p>
+                  <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">Stream without restrictions</p>
+                </div>
+              </div>
+              <div className="w-8 h-8 rounded-full bg-[var(--surface-base)] flex items-center justify-center">
+                <span className="text-[var(--text-secondary)]">→</span>
+              </div>
+            </button>
+          </div>
+        )}
+
 
  {/* Utility deletion shortcut */}
  <div className="pt-6 border-t border-[var(--border-subtle)] flex flex-col gap-2">

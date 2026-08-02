@@ -9,17 +9,6 @@ interface PrivateServerViewProps {
   showToast?: (msg: string) => void;
 }
 
-export interface UserServerRequestItem {
-  id: string;
-  username: string;
-  requestedAddress: string;
-  userNotes?: string;
-  status: 'Pending' | 'In Progress' | 'Completed' | 'Rejected';
-  adminNotes?: string;
-  assignedAddress?: string;
-  createdAt: number;
-  updatedAt: number;
-}
 
 function getDeviceName() {
   const ua = navigator.userAgent;
@@ -71,20 +60,9 @@ export function PrivateServerView({
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // User Server / Web Address Request State
-  const [namePref, setNamePref] = useState('');
-  const [reqNotesInput, setReqNotesInput] = useState('');
-  const [submittingReq, setSubmittingReq] = useState(false);
-  const [userRequestStatus, setUserRequestStatus] = useState<UserServerRequestItem | null>(null);
-  const [loadingStatus, setLoadingStatus] = useState(false);
-
+          
   // Address Availability state
-  const [availability, setAvailability] = useState<{
-    checking: boolean;
-    available?: boolean;
-    message?: string;
-    formattedAddress?: string;
-  } | null>(null);
-
+  
   // Dynamic pricing
   const [localPrice, setLocalPrice] = useState('₹150');
   const [localFuturePrice, setLocalFuturePrice] = useState('₹300');
@@ -107,146 +85,9 @@ export function PrivateServerView({
       }
     } catch(e) {}
   }, []);
-
-  // Clean slug helper
-  const cleanSlug = namePref
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/^musictouch\./, '')
-    .replace(/\.onrender\.com$/, '')
-    .replace(/[^a-z0-9-]/g, '');
-
-  const liveFormattedAddress = cleanSlug ? `musictouch.${cleanSlug}.onrender.com` : 'musictouch.<yourname>.onrender.com';
-
-  // Fetch status on mount or userProfile change + auto polling every 4s
-  const fetchUserStatus = async () => {
-    if (!userProfile?.username) return;
-    setLoadingStatus(true);
-    try {
-      const res = await fetch(`/api/user/status?username=${encodeURIComponent(userProfile.username)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.request) {
-          setUserRequestStatus(data.request);
-          // If user already requested an address, prefill input if empty
-          if (data.request.requestedAddress && !namePref) {
-            const extracted = data.request.requestedAddress
-              .replace(/^musictouch\./, '')
-              .replace(/\.onrender\.com$/, '');
-            setNamePref(extracted);
-          }
-        }
-      }
-    } catch (err) {
-      console.error("Failed to fetch user status:", err);
-    } finally {
-      setLoadingStatus(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchUserStatus();
-    if (!userProfile?.username) return;
-
-    const timer = setInterval(() => {
-      fetchUserStatus();
-    }, 4000);
-
-    return () => clearInterval(timer);
-  }, [userProfile?.username]);
-
-  // Check name preference availability in real-time
-  useEffect(() => {
-    if (!cleanSlug) {
-      setAvailability(null);
-      return;
-    }
-
-    setAvailability({ checking: true });
-    const delayTimer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/user/check-address-availability?namePreference=${encodeURIComponent(cleanSlug)}&username=${encodeURIComponent(userProfile?.username || '')}`);
-        if (res.ok) {
-          const data = await res.json();
-          setAvailability({
-            checking: false,
-            available: data.available,
-            message: data.message,
-            formattedAddress: data.formattedAddress,
-          });
-        }
-      } catch (err) {
-        setAvailability(null);
-      }
-    }, 350);
-
-    return () => clearTimeout(delayTimer);
-  }, [cleanSlug, userProfile?.username]);
-
-  const handleSubmitServerRequest = async (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userProfile?.username) {
-      showToast('Please sign in or create an account first.');
-      return;
-    }
-    if (!cleanSlug) {
-      showToast('Please enter a valid name preference (e.g. shadow, chill, myapp).');
-      return;
-    }
-    if (availability && availability.available === false) {
-      showToast(availability.message || 'This web address is already taken or applied for.');
-      return;
-    }
-
-    setSubmittingReq(true);
-    try {
-      const res = await fetch('/api/user/server-request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: userProfile.username,
-          namePreference: cleanSlug,
-          userNotes: reqNotesInput.trim(),
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to submit request');
-      }
-
-      setUserRequestStatus(data.request);
-      showToast(data.message || `Web address request "${liveFormattedAddress}" submitted!`);
-      setReqNotesInput('');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to submit request.');
-    } finally {
-      setSubmittingReq(false);
-    }
-  };
-
-  // Handle Provider preset selection
-  const handleSelectProviderPreset = (selectedProvider: string) => {
-    setProvider(selectedProvider);
-    if (selectedProvider === 'NVIDIA NIM') {
-      setBaseUrl('https://integrate.api.nvidia.com/v1');
-      setModel('z-ai/glm-5.2');
-    } else if (selectedProvider === 'OpenAI') {
-      setBaseUrl('https://api.openai.com/v1');
-      setModel('gpt-4o-mini');
-    } else if (selectedProvider === 'Gemini') {
-      setBaseUrl('https://generativelanguage.googleapis.com/v1beta');
-      setModel('gemini-2.5-flash');
-    } else {
-      setBaseUrl('');
-      setModel('');
-    }
-  };
-
-  const handleLoginAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanName = loginUsername.trim();
+    const cleanName = loginUsername.replace(/@/g, '').trim();
     if (!cleanName) {
       showToast('Username is required.');
       return;
@@ -333,6 +174,21 @@ export function PrivateServerView({
       showToast('Private AI Server unlocked.');
     } else {
       setAuthError('Incorrect 4-digit Account PIN. Please try again.');
+    }
+  };
+
+  
+  const handleSelectProviderPreset = (p: string) => {
+    setProvider(p);
+    if (p === 'NVIDIA NIM') {
+      setBaseUrl('https://integrate.api.nvidia.com/v1');
+      setModel('z-ai/glm-5.2');
+    } else if (p === 'OpenAI') {
+      setBaseUrl('https://api.openai.com/v1');
+      setModel('gpt-4o-mini');
+    } else if (p === 'Gemini') {
+      setBaseUrl('https://generativelanguage.googleapis.com/v1beta');
+      setModel('gemini-1.5-flash');
     }
   };
 
@@ -445,7 +301,7 @@ export function PrivateServerView({
         </div>
 
         {authTab === 'login' ? (
-          <form onSubmit={handleLoginAccount} className="bg-[var(--surface-base)] border border-[var(--border-str)] rounded-2xl p-6 space-y-4 text-left">
+          <form onSubmit={handleLoginSubmit} className="bg-[var(--surface-base)] border border-[var(--border-str)] rounded-2xl p-6 space-y-4 text-left">
             <div className="space-y-1">
               <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-[var(--accent)]" />
@@ -636,123 +492,7 @@ export function PrivateServerView({
         </div>
       </div>
 
-      {/* SECTION A: SERVER / WEB ADDRESS REQUEST PROGRESS TRACKER */}
-      <div className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-3xl p-6 space-y-6 shadow-2xl relative overflow-hidden">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--accent)]/20 border border-[var(--accent)]/30 text-[var(--accent)] flex items-center justify-center shrink-0">
-              <Globe className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
-                Server & Web Address Request Progress
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Track status of your requested custom web address or server instance
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={fetchUserStatus}
-            disabled={loadingStatus}
-            className="p-2 bg-[var(--surface-raised)] hover:bg-[var(--border-str)] border border-[var(--border-str)] text-[var(--text-primary)] hover:text-[var(--text-primary)] rounded-xl transition cursor-pointer"
-            title="Refresh Progress"
-          >
-            <RefreshCw className={`w-4 h-4 ${loadingStatus ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-
-        {/* Live Status Banner */}
-        {userRequestStatus ? (
-          <div className="space-y-5 bg-[var(--surface-base)]/80 border border-[var(--border-str)] p-5 rounded-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-str)]/80 pb-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Requested Address</span>
-                <p className="text-sm font-mono font-bold text-[var(--accent)] mt-0.5">{userRequestStatus.requestedAddress}</p>
-              </div>
-
-              {/* Status Pill */}
-              <div className="flex items-center gap-2">
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
-                  userRequestStatus.status === 'Completed'
-                    ? 'bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/30'
-                    : userRequestStatus.status === 'In Progress'
-                    ? 'bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/30 animate-pulse'
-                    : userRequestStatus.status === 'Rejected'
-                    ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                    : 'bg-[var(--accent)]/20 text-[var(--text-primary)] border border-[var(--accent)]/30'
-                }`}>
-                  {userRequestStatus.status === 'Completed' && <CheckCircle2 className="w-3.5 h-3.5" />}
-                  {userRequestStatus.status === 'In Progress' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                  {userRequestStatus.status === 'Pending' && <Clock className="w-3.5 h-3.5" />}
-                  {userRequestStatus.status === 'Rejected' && <XCircle className="w-3.5 h-3.5" />}
-                  <span>{userRequestStatus.status}</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Step Progress Tracker Bar */}
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)]">
-                <span className={userRequestStatus.status !== 'Rejected' ? 'text-[var(--accent)]' : ''}>1. Request Submitted</span>
-                <span className={userRequestStatus.status === 'In Progress' || userRequestStatus.status === 'Completed' ? 'text-[var(--accent)]' : ''}>2. Admin Review & Progress</span>
-                <span className={userRequestStatus.status === 'Completed' ? 'text-[var(--accent)]' : ''}>3. Completed & Online</span>
-              </div>
-              <div className="h-2 w-full bg-[var(--surface-raised)] rounded-full overflow-hidden border border-[var(--border-str)] relative">
-                <div 
-                  className={`h-full transition-all duration-500 rounded-full ${
-                    userRequestStatus.status === 'Completed'
-                      ? 'w-full bg-[var(--accent)]'
-                      : userRequestStatus.status === 'In Progress'
-                      ? 'w-2/3 bg-[var(--accent)]'
-                      : userRequestStatus.status === 'Rejected'
-                      ? 'w-full bg-red-500'
-                      : 'w-1/3 bg-[var(--accent)]'
-                  }`}
-                />
-              </div>
-            </div>
-
-            {/* Admin Notes & Assigned Address */}
-            {userRequestStatus.adminNotes && (
-              <div className="bg-[var(--surface-raised)]/40 border border-[var(--accent)]/20 p-3.5 rounded-xl text-xs space-y-1">
-                <p className="font-bold text-[var(--accent)] text-[11px] uppercase flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>Admin Notes for @{userProfile.username}</span>
-                </p>
-                <p className="text-[var(--text-primary)] leading-relaxed font-mono">{userRequestStatus.adminNotes}</p>
-              </div>
-            )}
-
-            {userRequestStatus.assignedAddress && (
-              <div className="bg-emerald-950/40 border border-[var(--accent)]/30 p-3.5 rounded-xl text-xs flex items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <span className="text-[10px] uppercase font-bold text-[var(--accent)]">Assigned Web / Gateway Address</span>
-                  <p className="font-mono font-bold text-[var(--text-primary)] text-sm">{userRequestStatus.assignedAddress}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(userRequestStatus.assignedAddress || '');
-                    showToast('Assigned web address copied!');
-                  }}
-                  className="px-3 py-1.5 bg-[var(--accent)]/30 hover:bg-[var(--accent-hover)]/50 border border-[var(--accent)]/40 text-emerald-200 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer text-xs"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy</span>
-                </button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="bg-[var(--surface-base)]/50 border border-[var(--border-str)]/80 p-4 rounded-2xl text-xs text-[var(--text-secondary)] text-center space-y-1">
-            <p className="font-bold text-[var(--text-primary)]">No active server request found for @{userProfile.username}</p>
-            <p>Use the form below to request a new web address or private server instance from Admin.</p>
-          </div>
-        )}
-
-                {/* Private Server Pricing Banner */}
+      {/* Private Server Pricing Banner */}
         <div className="mb-6 bg-[var(--accent)]/10 border border-[var(--accent)]/20 p-5 rounded-2xl relative overflow-hidden">
           <div className="absolute -right-10 -top-10 w-40 h-40 bg-[var(--accent)]/20 blur-[50px] rounded-full pointer-events-none" />
           
@@ -785,97 +525,7 @@ export function PrivateServerView({
           </div>
         </div>
 
-        {/* Submit New Request Form */}
-        <form onSubmit={handleSubmitServerRequest} className="space-y-4 pt-3 border-t border-[var(--border-str)]/80">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
-              <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span>{userRequestStatus ? 'Update Web Address Preference' : 'Apply For Custom Web Address'}</span>
-            </h4>
-            <span className="text-[10px] text-[var(--text-muted)] font-mono">Format: musictouch.[preference].onrender.com</span>
-          </div>
-
-          <div className="space-y-3">
-            {/* Custom Web Address Input Group */}
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-[var(--text-primary)]">Name Preference for Web Address</label>
-              
-              <div className="flex items-center bg-[var(--surface-base)] border border-[var(--border-str)] focus-within:border-[var(--accent)]/80 rounded-2xl overflow-hidden transition shadow-inner">
-                {/* Prefix */}
-                <span className="px-3 py-2.5 bg-[var(--surface-raised)]/90 text-[var(--accent)] font-mono font-bold text-xs select-none border-r border-[var(--border-str)]/80 shrink-0">
-                  musictouch.
-                </span>
-
-                {/* Input */}
-                <input
-                  type="text"
-                  value={namePref}
-                  onChange={(e) => setNamePref(e.target.value)}
-                  placeholder="e.g. shadow, chill, myapp, rockstar"
-                  className="w-full bg-transparent px-3 py-2.5 text-xs text-[var(--text-primary)] font-mono placeholder-[var(--text-muted)] outline-none"
-                  required
-                />
-
-                {/* Suffix */}
-                <span className="px-3 py-2.5 bg-[var(--surface-raised)]/90 text-[var(--text-secondary)] font-mono text-xs select-none border-l border-[var(--border-str)]/80 shrink-0">
-                  .onrender.com
-                </span>
-              </div>
-            </div>
-
-            {/* Live Address Preview & Availability Status Badge */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-[var(--surface-base)]/80 border border-[var(--border-str)]/80 rounded-xl text-xs">
-              <div className="flex items-center gap-2 font-mono text-[11px]">
-                <span className="text-[var(--text-muted)]">Live Preview:</span>
-                <span className="text-[var(--accent)] font-bold">{`https://${liveFormattedAddress}`}</span>
-              </div>
-
-              {/* Availability Indicator */}
-              {cleanSlug && (
-                <div>
-                  {availability?.checking ? (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent)]">
-                      <RefreshCw className="w-3 h-3 animate-spin" />
-                      <span>Checking availability...</span>
-                    </span>
-                  ) : availability?.available === true ? (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent)] bg-[var(--accent)]/10 px-2.5 py-0.5 rounded-full border border-[var(--accent)]/20">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>Address Available!</span>
-                    </span>
-                  ) : availability?.available === false ? (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-red-400 bg-red-500/10 px-2.5 py-0.5 rounded-full border border-red-500/20">
-                      <XCircle className="w-3 h-3" />
-                      <span>Already taken or applied for!</span>
-                    </span>
-                  ) : null}
-                </div>
-              )}
-            </div>
-
-            {/* User Notes */}
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-[var(--text-secondary)]">Additional User Requirements / Notes (Optional)</label>
-              <textarea
-                value={reqNotesInput}
-                onChange={(e) => setReqNotesInput(e.target.value)}
-                placeholder="Specify extra port, SSL, or hosting preferences for Admin..."
-                rows={2}
-                className="w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-xl px-4 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)] transition resize-none"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={submittingReq || !cleanSlug || (availability?.available === false)}
-            className="w-full py-3 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-[var(--text-on-accent)] font-bold text-xs rounded-xl transition shadow-lg shadow-[var(--accent)]/20 flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {submittingReq ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>Apply For Address ({liveFormattedAddress})</span>
-          </button>
-        </form>
-      </div>
+        
 
       <form onSubmit={handleSaveConfig} className="bg-[var(--surface-base)] border border-[var(--border-str)] rounded-2xl p-6 space-y-6">
         <div>

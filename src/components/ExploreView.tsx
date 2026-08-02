@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { YTSong, ActivityLogItem } from '../types';
 import { Sparkles, TrendingUp, Music, Compass, Play, Plus, ListMusic, BrainCircuit } from 'lucide-react';
 import { getArtistName } from '../utils';
@@ -16,6 +16,18 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  const [aiRecommendations, setAiRecommendations] = useState<YTSong[]>([]);
  const [isAiLoading, setIsAiLoading] = useState(false);
  const [isLoading, setIsLoading] = useState(true);
+  const [limit, setLimit] = useState(20);
+  const observerTarget = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) {
+        setLimit((prev) => prev + 20);
+      }
+    }, { threshold: 0.1 });
+    if (observerTarget.current) observer.observe(observerTarget.current);
+    return () => observer.disconnect();
+  }, []);
 
  useEffect(() => {
  let mounted = true;
@@ -197,7 +209,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  </div>
  ) : exploreData.length > 0 ? (
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 px-2 md:px-0">
- {exploreData.map((track, idx) => (
+ {exploreData.slice(0, limit).map((track, idx) => (
  <div 
  key={`${track.videoId}-${idx}`} 
  className="group bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-3 md:p-4 transition cursor-pointer relative"

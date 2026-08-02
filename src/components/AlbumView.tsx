@@ -6,6 +6,7 @@ import { YTSong } from '../types';
 export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onArtistClick, onSearch }: any) {
  const [album, setAlbum] = useState<any>(null);
  const [loading, setLoading] = useState(true);
+  
  const [isSaved, setIsSaved] = useState(() => {
  const saved = localStorage.getItem('savedAlbums');
  return saved ? JSON.parse(saved).some((a: any) => a.id === id) : false;

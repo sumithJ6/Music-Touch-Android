@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ListMusic, Plus, Play, Trash2, FolderHeart, ArrowLeft, Loader2, Library, FolderOpen, Calendar, Search, Sparkles } from 'lucide-react';
+import { ListMusic, Plus, Play, Trash2, FolderHeart, ArrowLeft, Loader2, Library, FolderOpen, Calendar, Search, Sparkles, History, Download } from 'lucide-react';
 import { YTSong, YTPlaylist } from '../types';
 import { TrackList } from './TrackList';
 
@@ -9,6 +9,7 @@ interface PlaylistsViewProps {
  onCreatePlaylist: (name: string, description?: string) => void;
   onCreatePlaylistWithTracks?: (name: string, description: string | undefined, tracks: YTSong[]) => void;
  onDeletePlaylist: (id: string) => void;
+  onUpdatePlaylist?: (id: string, updates: Partial<YTPlaylist>) => void;
  onRemoveTrackFromPlaylist: (track: YTSong, playlistId: string) => void;
  onPlayTrack: (track: YTSong, index: number, tracksContext?: YTSong[]) => void;
  onAddToQueue: (track: YTSong) => void;
@@ -22,6 +23,7 @@ interface PlaylistsViewProps {
  onImportPlaylist?: (playlist: YTPlaylist) => void;
  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
  onArtistClick?: (id: string) => void;
+  setViewMode?: (mode: string) => void;
 }
 
 export function PlaylistsView({
@@ -30,6 +32,7 @@ export function PlaylistsView({
  onCreatePlaylist,
   onCreatePlaylistWithTracks,
  onDeletePlaylist,
+  onUpdatePlaylist,
  onRemoveTrackFromPlaylist,
  onPlayTrack,
  onAddToQueue,
@@ -43,6 +46,7 @@ export function PlaylistsView({
  onImportPlaylist,
  onAlbumClick,
   onArtistClick,
+  setViewMode,
 }: PlaylistsViewProps) {
  const [selectedPlaylist, setSelectedPlaylist] = useState<YTPlaylist | null>(null);
  const [showCreateModal, setShowCreateModal] = useState(false);
@@ -187,12 +191,62 @@ export function PlaylistsView({
  setShowCreateModal(false);
  };
 
- const handleOpenPlaylist = (playlist: YTPlaylist) => {
+ 
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editPlaylistName, setEditPlaylistName] = useState('');
+  const [editPlaylistDesc, setEditPlaylistDesc] = useState('');
+
+  const handleEditSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPlaylist || !onUpdatePlaylist) return;
+    const name = editPlaylistName.trim();
+    if (name) {
+      const desc = editPlaylistDesc.trim();
+      const updated = { ...selectedPlaylist, name, description: desc };
+      setSelectedPlaylist(updated);
+      onUpdatePlaylist(updated.id, { name, description: desc });
+      setShowEditModal(false);
+    }
+  };
+
+  const openEditModal = () => {
+    if (selectedPlaylist) {
+      setEditPlaylistName(selectedPlaylist.name);
+      setEditPlaylistDesc(selectedPlaylist.description || '');
+      setShowEditModal(true);
+    }
+  };
+
+  const handleOpenPlaylist = (playlist: YTPlaylist) => {
  setSelectedPlaylist(playlist);
  setViewPlaylistsMode('detail');
  };
 
- const handlePlayFromPlaylist = (track: YTSong, index: number) => {
+ 
+  const handleMoveUp = (track: YTSong, index: number) => {
+    if (!selectedPlaylist || index === 0 || !onUpdatePlaylist) return;
+    const newSongs = [...selectedPlaylist.songs];
+    const temp = newSongs[index - 1];
+    newSongs[index - 1] = newSongs[index];
+    newSongs[index] = temp;
+    const updated = { ...selectedPlaylist, songs: newSongs };
+    setSelectedPlaylist(updated);
+    onUpdatePlaylist(updated.id, { songs: newSongs });
+  };
+
+
+  const handleMoveDown = (track: YTSong, index: number) => {
+    if (!selectedPlaylist || index === selectedPlaylist.songs.length - 1 || !onUpdatePlaylist) return;
+    const newSongs = [...selectedPlaylist.songs];
+    const temp = newSongs[index + 1];
+    newSongs[index + 1] = newSongs[index];
+    newSongs[index] = temp;
+    const updated = { ...selectedPlaylist, songs: newSongs };
+    setSelectedPlaylist(updated);
+    onUpdatePlaylist(updated.id, { songs: newSongs });
+  };
+
+  const handlePlayFromPlaylist = (track: YTSong, index: number) => {
  if (selectedPlaylist) {
  // Re-map index play to load the playlist's tracks
  onPlayTrack(track, index, selectedPlaylist.songs);
@@ -301,7 +355,54 @@ export function PlaylistsView({
  )}
 
  {/* AI Playlist Modal Popover */}
- {showAIModal && (
+ 
+      {showEditModal && (
+        <div className="fixed inset-x-0 top-0 bottom-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-6" style={{ animation: 'fadeUp 0.15s ease-out backwards' }}>
+          <form
+            onSubmit={handleEditSubmit}
+            className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-6 max-w-sm w-full shadow-lg-tone space-y-4 transform scale-100 opacity-100" style={{ animation: 'modalFadeIn 0.35s cubic-bezier(0.4, 0, 0.2, 1)' }}
+          >
+            <h3 className="text-lg font-black text-[var(--text-primary)] flex items-center gap-2">
+              <FolderOpen className="w-5 h-5 text-[var(--accent)]" />
+              Edit Playlist
+            </h3>
+            <div className="space-y-4 mt-2">
+              <input
+                type="text"
+                required
+                placeholder="Playlist Name"
+                value={editPlaylistName}
+                onChange={(e) => setEditPlaylistName(e.target.value)}
+                className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-ring shadow-sm"
+              />
+              <textarea
+                placeholder="Description (Optional)"
+                value={editPlaylistDesc}
+                onChange={(e) => setEditPlaylistDesc(e.target.value)}
+                rows={3}
+                className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-ring resize-none shadow-sm"
+              />
+            </div>
+            <div className="flex gap-3 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowEditModal(false)}
+                className="flex-1 bg-[var(--surface-elevated)] hover:bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] font-bold py-3 rounded-xl transition text-xs cursor-pointer shadow-sm hover:border-[var(--border-str)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-bold py-3 rounded-xl transition text-xs cursor-pointer shadow-sm-tone hover:-translate-y-px"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showAIModal && (
  <div className="fixed inset-x-0 top-0 bottom-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-6" style={{ animation: 'fadeUp 0.15s ease-out backwards' }}>
  <form
  onSubmit={handleCreateAIPlaylist}
@@ -565,13 +666,24 @@ export function PlaylistsView({
  <div className="text-xs text-[var(--text-muted)] italic">Add some tracks using the three-dots menu on any song!</div>
  )}
  
- {selectedPlaylist.isLocal && (
- <button
- onClick={() => {
- if (confirm('Are you sure you want to delete this playlist?')) {
- onDeletePlaylist(selectedPlaylist.id);
- }
- }}
+ 
+              {selectedPlaylist.isLocal && onUpdatePlaylist && (
+                <button
+                  onClick={openEditModal}
+                  className="flex items-center gap-1.5 p-3 text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-highlight)] border border-[var(--border-subtle)] rounded-xl cursor-pointer shadow-sm"
+                  title="Edit Playlist Details"
+                >
+                  <FolderOpen className="w-4 h-4" />
+                </button>
+              )}
+
+              {selectedPlaylist.isLocal && (
+                <button
+                  onClick={() => {
+                    if (confirm('Are you sure you want to delete this playlist?')) {
+                      onDeletePlaylist(selectedPlaylist.id);
+                    }
+                  }}
  className="flex items-center gap-1.5 p-3 text-red-400 hover:text-red-300 bg-red-500/5 hover:bg-red-500/10 border border-red-500/10 hover:border-red-500/25 rounded-xl cursor-pointer"
  title="Delete Playlist"
  >

@@ -195,7 +195,7 @@ export function Sidebar({
       </aside>
 
       {/* Mobile Bottom Tab Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[72px] bg-[var(--surface-base)]/95 backdrop-blur-xl border-t border-[var(--border-str)] flex flex-row items-center justify-around z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-2">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[72px] bg-[var(--surface-base)]/95 backdrop-blur-xl border-t border-[var(--border-str)] flex flex-row items-center justify-around z-40 px-2 pb-[calc(env(safe-area-inset-bottom)_+_8px)] pt-2">
         {mobileNavItems.map((item) => {
           const Icon = item.icon;
           const isActive = viewMode === item.id;

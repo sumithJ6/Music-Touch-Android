@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Play, ArrowLeft, Loader2, Music, Check, Plus, Share, Globe, Search, Disc } from 'lucide-react';
 import { TrackList } from './TrackList';
 import { YTSearchResult } from '../types';
@@ -17,8 +17,32 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
   const [allSongs, setAllSongs] = useState<any[]>([]);
   const [loadingSongs, setLoadingSongs] = useState(false);
   const [songSearchQuery, setSongSearchQuery] = useState('');
+  const [songsLimit, setSongsLimit] = useState(20);
+  const observerTargetSongs = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) {
+        setSongsLimit((prev) => prev + 20);
+      }
+    }, { threshold: 0.1 });
+    if (observerTargetSongs.current) observer.observe(observerTargetSongs.current);
+    return () => observer.disconnect();
+  }, []);
   
   const [albums, setAlbums] = useState<any[]>([]);
+  const [albumsLimit, setAlbumsLimit] = useState(20);
+  const observerTargetAlbums = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) {
+        setAlbumsLimit((prev) => prev + 20);
+      }
+    }, { threshold: 0.1 });
+    if (observerTargetAlbums.current) observer.observe(observerTargetAlbums.current);
+    return () => observer.disconnect();
+  }, []);
   const [loadingAlbums, setLoadingAlbums] = useState(false);
 
   const [shared, setShared] = useState(false);
@@ -112,11 +136,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
     setTimeout(() => setShared(false), 2000);
   };
 
-  const filteredSongs = useMemo(() => {
-    if (!songSearchQuery.trim()) return allSongs;
-    const lower = songSearchQuery.toLowerCase();
-    return allSongs.filter(s => s.name?.toLowerCase().includes(lower) || s.album?.name?.toLowerCase().includes(lower));
-  }, [allSongs, songSearchQuery]);
+  const filteredSongs = useMemo(() => { return allSongs.filter(s => (s.title || s.name)?.toLowerCase().includes(songSearchQuery.toLowerCase())); }, [allSongs, songSearchQuery]);
 
   const artistRank = useMemo(() => {
     if (!artist || !artist.name) return 1;
@@ -302,17 +322,19 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
                 No songs found matching "{songSearchQuery}"
               </div>
             )}
+            
           </div>
         )}
 
         {activeTab === 'albums' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
             <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)] px-2.5 mb-6">Albums & EPs</h2>
+            {(function() { const displayAlbums = albums.slice(0, albumsLimit); const hasMoreAlbums = albums.length > albumsLimit; return (<>
             {loadingAlbums ? (
               <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" /></div>
             ) : albums.length > 0 ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {albums.map((album: any, idx: number) => (
+                {displayAlbums.map((album: any, idx: number) => (
                   <div key={`${album.playlistId || album.albumId}-${idx}`} onClick={() => onAlbumClick && onAlbumClick(album.albumId || album.playlistId, album.title || album.name, artist?.name)} className="group flex flex-col bg-[var(--surface-raised)] rounded-2xl p-3 border border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)] hover:border-[var(--border-str)] transition duration-300 cursor-pointer shadow-sm hover:shadow-md-tone active:scale-[0.98]">
                     <div className="relative aspect-square rounded-xl overflow-hidden mb-3 bg-[var(--surface-elevated)] shadow-sm-tone">
                       <img 
@@ -338,6 +360,8 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
                 No albums found for this artist.
               </div>
             )}
+            {hasMoreAlbums && <div ref={observerTargetAlbums} className="col-span-full h-10"></div>}
+          </>);})()}
           </div>
         )}
       </div>

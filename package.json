@@ -29,7 +29,6 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-player": "^2.16.1",
-    "vite": "^6.2.3",
     "yt-dlp-exec": "^1.0.2",
     "ytmusic-api": "^5.3.1"
   },

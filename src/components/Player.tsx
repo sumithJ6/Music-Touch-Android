@@ -563,7 +563,7 @@ export function Player({
         />
       </div>
 
-      <div className="fixed bottom-3 sm:bottom-4 inset-x-3 sm:left-1/2 sm:-translate-x-1/2 w-[calc(100%-1.5rem)] sm:w-[94%] max-w-5xl bg-[var(--surface-base)]/90 backdrop-blur-2xl border border-[var(--border-str)]/80 rounded-2xl shadow-2xl z-[60] flex flex-col p-2.5 sm:p-3 transition duration-300 overflow-hidden">
+      <div className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-4 inset-x-3 md:left-1/2 md:-translate-x-1/2 w-[calc(100%-1.5rem)] md:w-[94%] max-w-5xl bg-[var(--surface-base)]/90 backdrop-blur-2xl border border-[var(--border-str)]/80 rounded-2xl shadow-2xl z-[60] flex flex-col p-2.5 sm:p-3 transition duration-300 overflow-hidden">
         {/* Dynamic Animated Canvas Spectrum Visualizer (Rendered in background of track container) */}
         <canvas 
           ref={canvasRef} 
@@ -633,7 +633,7 @@ export function Player({
 
  <button 
  onClick={onPrevious}
- className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition disabled:opacity-20 disabled:pointer-events-none w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center cursor-pointer focus-ring rounded-full hover:bg-[var(--surface-elevated)]"
+ className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition disabled:opacity-20 disabled:pointer-events-none min-w-[44px] min-h-[44px] w-12 h-12 flex items-center justify-center cursor-pointer focus-ring rounded-full hover:bg-[var(--surface-elevated)]"
  disabled={!onPrevious}
  title="Previous song"
  >
@@ -642,7 +642,7 @@ export function Player({
  
  <button 
  onClick={onPlayPause}
- className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] transition active:-translate-y-0 hover:-translate-y-1 hover:shadow-lg-tone cursor-pointer shadow-sm-tone focus-ring"
+ className="min-w-[48px] min-h-[48px] w-14 h-14 flex items-center justify-center rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] transition active:-translate-y-0 hover:-translate-y-1 hover:shadow-lg-tone cursor-pointer shadow-sm-tone focus-ring"
  title={isPlaying ?"Pause" :"Play"}
  >
  {isBuffering ? (
@@ -656,7 +656,7 @@ export function Player({
 
  <button 
  onClick={onNext}
- className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition disabled:opacity-20 disabled:pointer-events-none w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center cursor-pointer focus-ring rounded-full hover:bg-[var(--surface-elevated)]"
+ className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition disabled:opacity-20 disabled:pointer-events-none min-w-[44px] min-h-[44px] w-12 h-12 flex items-center justify-center cursor-pointer focus-ring rounded-full hover:bg-[var(--surface-elevated)]"
  disabled={!onNext}
  title="Next song"
  >
@@ -665,7 +665,7 @@ export function Player({
 
  <button
  onClick={() => setLoop(!loop)}
- className={`hidden md:flex transition w-8 h-8 sm:w-10 sm:h-10 items-center justify-center rounded-full border focus-ring ${loop ? 'text-[var(--accent)] bg-[var(--accent)]/10 border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] border-transparent hover:text-[var(--text-primary)]'}`}
+ className={`hidden md:flex transition min-w-[44px] min-h-[44px] w-12 h-12 items-center justify-center rounded-full border focus-ring ${loop ? 'text-[var(--accent)] bg-[var(--accent)]/10 border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] border-transparent hover:text-[var(--text-primary)]'}`}
  title={loop ?"Repeat Song: On" :"Repeat Song: Off"}
  >
  <Repeat className="w-4 h-4" />
@@ -693,7 +693,7 @@ export function Player({
  {onToggleQueue && (
  <button 
  onClick={onToggleQueue}
- className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isQueueVisible ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
+ className={`min-w-[44px] min-h-[44px] w-12 h-12 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isQueueVisible ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
  title="Show Play Queue"
  >
  <ListMusic className="w-5 h-5" />
@@ -711,7 +711,7 @@ export function Player({
               setIsVideoViewOpen(false);
             }
           }}
-          className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isVideoViewOpen ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
+          className={`min-w-[44px] min-h-[44px] w-12 h-12 flex items-center justify-center rounded-xl transition shrink-0 focus-ring ${isVideoViewOpen ? 'text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/20' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] border border-transparent'}`}
           title="Toggle Video Screen"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
@@ -721,7 +721,7 @@ export function Player({
  <div className="relative flex items-center shrink-0">
  <button 
  onClick={() => setIsOptionsModalOpen(prev => !prev)}
- className="w-8 h-8 sm:w-10 sm:h-10 flex md:hidden items-center justify-center text-[var(--accent)] hover:text-[var(--text-primary)] transition rounded-xl focus-ring cursor-pointer"
+ className="min-w-[44px] min-h-[44px] w-12 h-12 flex md:hidden items-center justify-center text-[var(--accent)] hover:text-[var(--text-primary)] transition rounded-xl focus-ring cursor-pointer"
  title="Open Track Options"
  >
  <SlidersHorizontal className="w-5 h-5" />

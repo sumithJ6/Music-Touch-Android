@@ -932,7 +932,7 @@ export default function App() {
  />
 
  {/* Main Content Pane */}
- <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300 pb-[100px] md:pb-[90px]`}>
+ <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300 pb-[180px] md:pb-[100px]`}>
  
  <SearchBar 
  currentQuery={currentSearchQuery}

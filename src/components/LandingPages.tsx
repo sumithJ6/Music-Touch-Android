@@ -93,7 +93,7 @@ export function LandingPages({ onEnterApp, onSaveProfile, showToast }: LandingPa
     const TopBar = () => (
     <div className="flex items-center justify-between p-6 sm:px-12 w-full max-w-7xl mx-auto z-50">
       <div className="flex items-center gap-2.5 cursor-pointer group" onClick={() => setRoute('landing')}>
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--accent)] to-blue-500 flex items-center justify-center shadow-lg shadow-[var(--accent)]/20 group-hover:scale-105 transition-transform">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent-hover)] flex items-center justify-center shadow-lg shadow-[var(--accent)]/20 group-hover:scale-105 transition-transform">
           <Music className="w-5 h-5 text-white" />
         </div>
         <span className="font-display font-black text-2xl tracking-tight text-[var(--text-primary)]">Music Touch</span>
@@ -181,7 +181,7 @@ export function LandingPages({ onEnterApp, onSaveProfile, showToast }: LandingPa
         <TopBar />
         <div className="flex-1 flex flex-col items-center justify-center p-6 animate-in fade-in duration-700">
           <div className="max-w-md w-full bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-3xl p-8 shadow-2xl">
-            <h2 className="text-2xl font-black text-[var(--text-primary)] mb-2 text-center">Welcome Back</h2>
+            <h2 className="text-2xl font-black text-[var(--text-primary)] mb-2 text-center">Enter Your Arena</h2>
             <p className="text-sm text-[var(--text-secondary)] text-center mb-8">Sign in to sync your music and playlists.</p>
             
             {error && (
@@ -363,8 +363,8 @@ export function LandingPages({ onEnterApp, onSaveProfile, showToast }: LandingPa
     <div className="min-h-[100dvh] bg-[var(--surface-base)] flex flex-col font-sans overflow-x-hidden relative">
       {/* Premium Background Effects */}
       <div className="absolute top-0 left-0 w-full h-[100vh] bg-gradient-to-b from-[var(--accent)]/5 via-[var(--surface-base)] to-transparent pointer-events-none" />
-      <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-[var(--accent)]/10 blur-[120px] rounded-full pointer-events-none animate-pulse" style={{ animationDuration: '8s' }} />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40vw] h-[40vw] bg-blue-500/10 blur-[150px] rounded-full pointer-events-none animate-pulse" style={{ animationDuration: '10s', animationDelay: '2s' }} />
+      <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-[var(--accent)]/5 md:bg-[var(--accent)]/10 blur-[120px] rounded-full pointer-events-none animate-pulse" style={{ animationDuration: '8s' }} />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[40vw] h-[40vw] bg-[var(--accent)]/5 md:bg-[var(--accent)]/10 blur-[150px] rounded-full pointer-events-none animate-pulse" style={{ animationDuration: '10s', animationDelay: '2s' }} />
 
       <TopBar />
       
@@ -378,7 +378,7 @@ export function LandingPages({ onEnterApp, onSaveProfile, showToast }: LandingPa
           
           <h1 className="text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black tracking-tighter text-[var(--text-primary)] mb-8 font-display leading-[1.05] text-balance">
             Your Personal <br className="hidden sm:block" />
-            <span className="text-transparent bg-clip-text bg-gradient-to-br from-[var(--accent)] to-blue-500 pb-2">Music Arena.</span>
+            <span className="text-transparent bg-clip-text bg-gradient-to-br from-[var(--accent)] to-[var(--accent-hover)] pb-2">Music Arena.</span>
           </h1>
           
           <p className="text-lg sm:text-xl md:text-2xl text-[var(--text-secondary)] max-w-3xl mx-auto mb-14 leading-relaxed text-balance">
@@ -413,7 +413,7 @@ export function LandingPages({ onEnterApp, onSaveProfile, showToast }: LandingPa
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 max-w-6xl mx-auto w-full mt-32 mb-16 animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-300 fill-mode-both">
           {[
             { icon: Music, title: "Unlimited Music", desc: "Search and play any track, album, or artist instantly. Your entire music world in one place.", color: "text-[var(--accent)]", bg: "bg-[var(--accent)]/10" },
-            { icon: RefreshCw, title: "Device Sync", desc: "Create an account to securely sync your playlists and history across all your devices in real-time.", color: "text-blue-400", bg: "bg-blue-500/10" },
+            { icon: RefreshCw, title: "Device Sync", desc: "Create an account to securely sync your playlists and history across all your devices in real-time.", color: "text-[var(--accent)]", bg: "bg-[var(--accent)]/10" },
             { icon: Lock, title: "Total Privacy", desc: "Built with privacy in mind. Cache your music locally and optionally sync securely without trackers.", color: "text-emerald-400", bg: "bg-emerald-500/10" }
           ].map((feat, i) => (
             <div key={i} className="group bg-[var(--surface-raised)] border border-[var(--border-str)] p-8 rounded-[2rem] hover:border-[var(--accent)]/40 hover:shadow-2xl hover:shadow-[var(--accent)]/5 transition-all duration-300 cursor-default flex flex-col items-start relative overflow-hidden">

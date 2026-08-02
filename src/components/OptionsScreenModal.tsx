@@ -98,7 +98,7 @@ export function OptionsScreenModal({
       <div 
         ref={menuRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full sm:w-[380px] max-h-[85vh] bg-[var(--surface-base)]/95 backdrop-blur-xl border border-[var(--border-str)]/90 rounded-t-3xl sm:rounded-3xl shadow-2xl p-4 flex flex-col animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-8 sm:zoom-in-95 duration-200 select-none pb-8 sm:pb-4"
+        className="relative w-full sm:w-[380px] max-h-[85vh] bg-[var(--surface-base)]/95 backdrop-blur-xl border border-[var(--border-str)]/90 rounded-t-3xl sm:rounded-3xl shadow-2xl p-4 flex flex-col animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-8 sm:zoom-in-95 duration-200 select-none pb-10 sm:pb-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]"
       >
         {/* Compact Track Header */}
         <div className="flex items-center gap-3 p-3 bg-[var(--surface-raised)]/80 rounded-2xl border border-[var(--border-str)]/60 mb-2">
@@ -150,7 +150,7 @@ export function OptionsScreenModal({
               onClick={(e) => { e.stopPropagation(); onMoreLikeThis(track); onClose(); }}
               className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-[var(--text-primary)] hover:bg-[var(--surface-raised)] active:scale-[0.98] transition-all font-medium cursor-pointer"
             >
-              <Sparkles className="w-5 h-5 text-purple-400 shrink-0" />
+              <Sparkles className="w-5 h-5 text-[var(--accent)] shrink-0" />
               <span className="text-sm">More Like This</span>
             </button>
           )}
@@ -234,7 +234,7 @@ export function OptionsScreenModal({
 
           <button
             onClick={handleShare}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-[var(--text-primary)] hover:bg-[var(--surface-raised)] active:scale-[0.98] transition-all font-medium cursor-pointer"
+            className="w-full flex items-center min-h-[44px] gap-3 px-4 py-3 rounded-2xl text-[var(--text-primary)] hover:bg-[var(--surface-raised)] active:scale-[0.98] transition-all font-medium cursor-pointer"
           >
             {copiedLink ? <Check className="w-5 h-5 text-[var(--accent)] shrink-0" /> : <Share2 className="w-5 h-5 text-[var(--text-secondary)] shrink-0" />}
             <span className="text-sm">{copiedLink ? 'Link Copied!' : 'Share Track'}</span>

@@ -43,7 +43,7 @@ export function TrackActionsMenu({
           e.preventDefault();
           setIsOptionsOpen((prev) => !prev);
         }}
-        className="w-8 h-8 rounded-full bg-[var(--surface-raised)]/80 hover:bg-[var(--border-str)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-str)]/80 hover:border-[var(--border-subtle)] flex items-center justify-center transition cursor-pointer shadow-sm select-none active:scale-95"
+        className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-[var(--surface-raised)]/80 hover:bg-[var(--border-str)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-str)]/80 hover:border-[var(--border-subtle)] flex items-center justify-center transition cursor-pointer shadow-sm select-none active:scale-95"
         title="More options (...)"
       >
         <MoreVertical className="w-4 h-4" />

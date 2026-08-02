@@ -404,7 +404,7 @@ export function PrivateServerView({
             </div>
             <div className="text-left">
               <h2 className="text-2xl font-black text-[var(--text-primary)] tracking-tight">Account Access</h2>
-              <p className="text-xs text-[var(--text-secondary)]">Log in or create an account to access Private AI Server</p>
+              <p className="text-xs text-[var(--text-secondary)]">Your Personal Music Arena. Log in to claim your private instance.</p>
             </div>
           </div>
 
@@ -616,7 +616,7 @@ export function PrivateServerView({
                 Active & Unlocked
               </span>
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">Linked to account @{userProfile.username}</p>
+            <p className="text-xs text-[var(--text-secondary)]">Your Personal Music Arena. Linked to @{userProfile.username}</p>
           </div>
         </div>
 
@@ -669,7 +669,7 @@ export function PrivateServerView({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-str)]/80 pb-3">
               <div>
                 <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Requested Address</span>
-                <p className="text-sm font-mono font-bold text-indigo-300 mt-0.5">{userRequestStatus.requestedAddress}</p>
+                <p className="text-sm font-mono font-bold text-[var(--accent)] mt-0.5">{userRequestStatus.requestedAddress}</p>
               </div>
 
               {/* Status Pill */}
@@ -717,7 +717,7 @@ export function PrivateServerView({
             {/* Admin Notes & Assigned Address */}
             {userRequestStatus.adminNotes && (
               <div className="bg-[var(--surface-raised)]/40 border border-[var(--accent)]/20 p-3.5 rounded-xl text-xs space-y-1">
-                <p className="font-bold text-indigo-300 text-[11px] uppercase flex items-center gap-1.5">
+                <p className="font-bold text-[var(--accent)] text-[11px] uppercase flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
                   <span>Admin Notes for @{userProfile.username}</span>
                 </p>
@@ -753,18 +753,18 @@ export function PrivateServerView({
         )}
 
                 {/* Private Server Pricing Banner */}
-        <div className="mb-6 bg-indigo-500/10 border border-indigo-500/20 p-5 rounded-2xl relative overflow-hidden">
-          <div className="absolute -right-10 -top-10 w-40 h-40 bg-indigo-500/20 blur-[50px] rounded-full pointer-events-none" />
+        <div className="mb-6 bg-[var(--accent)]/10 border border-[var(--accent)]/20 p-5 rounded-2xl relative overflow-hidden">
+          <div className="absolute -right-10 -top-10 w-40 h-40 bg-[var(--accent)]/20 blur-[50px] rounded-full pointer-events-none" />
           
-          <h4 className="text-base font-black text-indigo-300 mb-2 flex items-center gap-2 relative z-10">
-            <Sparkles className="w-5 h-5 text-indigo-400" />
+          <h4 className="text-base font-black text-[var(--accent)] mb-2 flex items-center gap-2 relative z-10">
+            <Sparkles className="w-5 h-5 text-[var(--accent)]" />
             Get Your Fully Custom Private Server
           </h4>
-          <p className="text-xs text-indigo-200/90 leading-relaxed mb-4 relative z-10 text-balance max-w-xl">
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-4 relative z-10 text-balance max-w-xl">
             Want your own dedicated instance? We offer fully customized private deployment servers where you can choose your own <strong>theme</strong>, <strong>app name</strong>, and <strong>server location</strong> for maximum speed.
           </p>
           
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between bg-[var(--surface-base)]/60 p-4 rounded-xl border border-indigo-500/20 relative z-10">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between bg-[var(--surface-base)]/60 p-4 rounded-xl border border-[var(--accent)]/20 relative z-10">
              <div className="space-y-1.5">
                 <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-md border border-emerald-400/20">
                   <CheckCircle2 className="w-3 h-3" /> Early Bird Pricing
@@ -777,7 +777,7 @@ export function PrivateServerView({
              
              <a 
                href="mailto:shadowfighter6480@gmail.com?subject=Private Server Request" 
-               className="px-5 py-3.5 bg-indigo-500 hover:bg-indigo-600 active:scale-95 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20"
+               className="px-5 py-3.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] active:scale-95 text-[var(--text-on-accent)] text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-[var(--accent)]/20"
              >
                <Send className="w-4 h-4" />
                Contact shadowfighter6480@gmail.com
@@ -827,7 +827,7 @@ export function PrivateServerView({
             <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-[var(--surface-base)]/80 border border-[var(--border-str)]/80 rounded-xl text-xs">
               <div className="flex items-center gap-2 font-mono text-[11px]">
                 <span className="text-[var(--text-muted)]">Live Preview:</span>
-                <span className="text-indigo-300 font-bold">{`https://${liveFormattedAddress}`}</span>
+                <span className="text-[var(--accent)] font-bold">{`https://${liveFormattedAddress}`}</span>
               </div>
 
               {/* Availability Indicator */}

@@ -140,11 +140,12 @@ export function SettingsView({
  <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in duration-300">
  <h2 className="text-2xl font-black text-[var(--text-primary)] flex items-center gap-3 select-none border-b border-[var(--border-subtle)] pb-4">
  <Settings className="w-6 h-6 text-[var(--accent)]" />
- Settings
- </h2>
+            Arena Configuration
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)] mb-6 mt-[-1.5rem] select-none">Your Personal Music Arena. Your rules, your privacy.</p>
 
  {/* Account & On-Device Auth Section */}
- <div className="bg-blue-950/20 border border-[var(--accent)]/20 rounded-2xl p-5 space-y-4">
+ <div className="bg-[var(--accent)]/10 border border-[var(--accent)]/20 rounded-2xl p-5 space-y-4">
    <div className="flex items-start justify-between gap-4">
      <div className="space-y-1">
        <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2">

@@ -446,9 +446,9 @@ export function PlaylistsView({
  <div>
  <h3 className="text-sm font-semibold tracking-wide text-[var(--text-muted)] uppercase flex items-center gap-2">
  <Search className="w-4 h-4 text-[var(--accent)]" />
- Explore Global Playlist Catalog
+ Explore Global Artisan Catalog
  </h3>
- <p className="text-[11px] text-[var(--text-secondary)] mt-1">Search millions of public playlists from the global music catalog curated by curators and users.</p>
+ <p className="text-[11px] text-[var(--text-secondary)] mt-1">Discover hand-crafted collections curated by global enthusiasts.</p>
  </div>
 
  <form onSubmit={handlePublicSearch} className="flex gap-2 max-w-xl">
@@ -537,7 +537,7 @@ export function PlaylistsView({
  />
  <div className="flex-1 flex flex-col justify-end text-center md:text-left min-w-0 mt-2">
  <span className="text-[10px] font-bold text-[var(--accent)] uppercase tracking-widest block bg-[var(--accent)]/10 border border-[var(--accent)]/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5 shadow-sm">
- {selectedPlaylist.isLocal ? 'Personal Collection' : 'Global Playlist Catalog'}
+ {selectedPlaylist.isLocal ? 'Personal Vault' : 'Global Artisan Catalog'}
  </span>
  <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">{selectedPlaylist.name}</h1>
  
@@ -594,7 +594,7 @@ export function PlaylistsView({
  }`}
  >
  <FolderHeart className="w-4 h-4 shrink-0" />
- <span>{hasJustImported ? 'Imported to Library' : 'Import to My Playlists'}</span>
+ <span>{hasJustImported ? 'Imported to Vault' : 'Import to Vault'}</span>
  </button>
  )}
  </div>

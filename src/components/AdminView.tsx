@@ -383,7 +383,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
         
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative z-10">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent)]/20 border border-[var(--accent)]/30 text-indigo-300 text-xs font-bold">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent)]/20 border border-[var(--accent)]/30 text-[var(--accent)] text-xs font-bold">
               <Terminal className="w-3.5 h-3.5" />
               <span>Admin & Gateway Control Panel</span>
             </div>
@@ -518,7 +518,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
             <div>
               <h2 className="text-xl font-bold text-[var(--text-primary)] tracking-tight flex items-center gap-2">
                 User Server Requests & Progress Manager
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--accent)]/20 text-indigo-300 font-mono">
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--accent)]/20 text-[var(--accent)] font-mono">
                   {userServerRequests.length} Requests
                 </span>
               </h2>
@@ -600,7 +600,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[var(--surface-base)]/60 p-3 rounded-xl border border-[var(--border-str)]/80">
                     <div>
                       <span className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Requested Address / Host</span>
-                      <p className="font-mono font-bold text-indigo-300 mt-0.5">{reqItem.requestedAddress}</p>
+                      <p className="font-mono font-bold text-[var(--accent)] mt-0.5">{reqItem.requestedAddress}</p>
                     </div>
                     <div>
                       <span className="text-[10px] font-bold uppercase text-[var(--text-muted)]">User Notes</span>

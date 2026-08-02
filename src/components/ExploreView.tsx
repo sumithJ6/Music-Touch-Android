@@ -99,12 +99,12 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
  
  <div className="mb-6 mt-8 md:mt-2 px-2 md:px-0 border-b border-[var(--border-subtle)] pb-4">
-  <h2 className="text-[34px] font-bold tracking-tight text-[var(--text-primary)] m-0 leading-none">Browse</h2>
+  <h2 className="text-[34px] font-bold tracking-tight text-[var(--text-primary)] m-0 leading-none">Your Personal Arena</h2>
   </div>
 
  {history && history.length > 0 && (
  <div className="mb-10 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Recently Played</h3>
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Recent Echoes</h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
  {history.slice(0, 5).map((track, i) => (
  <div 
@@ -182,7 +182,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  )}
 
  <div className="mb-4 mt-2 px-2 md:px-0">
- <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">Top Songs</h3>
+ <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">Global Soundscapes</h3>
  </div>
  
  {isLoading ? (

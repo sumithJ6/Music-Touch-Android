@@ -36,7 +36,7 @@ export function TrackActionsMenu({
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
 
   return (
-    <div className="relative shrink-0 z-10">
+    <div className={`relative shrink-0 ${isOptionsOpen ? 'z-[100]' : 'z-10'}`}>
       <button
         onClick={(e) => {
           e.stopPropagation();

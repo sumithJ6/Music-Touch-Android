@@ -77,9 +77,7 @@ export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onS
  onAddToQueue={onAddToQueue}
  onStartRadio={onStartRadio}
  onMoreLikeThis={onMoreLikeThis}
- downloadedIds={downloadedIds}
- onDownload={onDownload}
- playlists={playlists}
+   playlists={playlists}
  onAddToPlaylist={onAddToPlaylist}
  onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
  />

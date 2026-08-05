@@ -14,8 +14,6 @@ interface SearchViewProps {
  onAddToQueue: (track: YTSong) => void;
  onStartRadio?: (track: YTSong) => void;
  onMoreLikeThis?: (track: YTSong) => void;
- downloadedIds: string[];
- onDownload: (track: YTSong) => void;
  playlists: YTPlaylist[];
  onAddToPlaylist: (track: YTSong, playlistId: string) => void;
  onCreatePlaylistWithTrack: (track: YTSong) => void;
@@ -42,7 +40,7 @@ const searchCache: Record<string, any[]> = {};
 
 export function SearchView({
  query, activeTab, setActiveTab, onSearch, currentTrackId, onPlay, onAddToQueue,
- onStartRadio, onMoreLikeThis, downloadedIds, onDownload,
+ onStartRadio, onMoreLikeThis, 
  playlists, onAddToPlaylist, onCreatePlaylistWithTrack, hasSearched,
  onAlbumClick, onArtistClick
 }: SearchViewProps) {
@@ -270,8 +268,7 @@ export function SearchView({
  onAddToQueue={onAddToQueue}
  onStartRadio={onStartRadio}
  onMoreLikeThis={onMoreLikeThis}
- downloadedIds={downloadedIds}
- onDownload={onDownload}
+ 
  playlists={playlists}
  onAddToPlaylist={onAddToPlaylist}
  onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}

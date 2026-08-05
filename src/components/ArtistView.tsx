@@ -277,9 +277,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
                 onAddToQueue={onAddToQueue}
                 onStartRadio={onStartRadio}
                 onMoreLikeThis={onMoreLikeThis}
-                downloadedIds={downloadedIds}
-                onDownload={onDownload}
-                playlists={playlists}
+                                                playlists={playlists}
                 onAddToPlaylist={onAddToPlaylist}
                 onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
               />
@@ -312,9 +310,7 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
                 onAddToQueue={onAddToQueue}
                 onStartRadio={onStartRadio}
                 onMoreLikeThis={onMoreLikeThis}
-                downloadedIds={downloadedIds}
-                onDownload={onDownload}
-                playlists={playlists}
+                                                playlists={playlists}
                 onAddToPlaylist={onAddToPlaylist}
                 onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
               />

@@ -49,7 +49,6 @@ export function Sidebar({
         { id: 'playlists' as const, label: 'Playlists', icon: Library },
         { id: 'queue' as const, label: 'Queue', icon: Disc, badge: queueLength > 0 ? queueLength : undefined },
         { id: 'history' as const, label: 'History', icon: History },
-        { id: 'downloads' as const, label: 'Downloaded', icon: Download },
       ],
     },
     {

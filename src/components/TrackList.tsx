@@ -14,8 +14,6 @@ interface TrackListProps {
   onRemove?: (track: YTSong) => void;
   onMoveUp?: (track: YTSong, index: number) => void;
   onMoveDown?: (track: YTSong, index: number) => void;
-  downloadedIds?: string[];
-  onDownload?: (track: YTSong) => void;
   playlists?: YTPlaylist[];
   onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
   onRemoveFromPlaylist?: (track: YTSong, playlistId: string) => void;
@@ -33,8 +31,6 @@ export function TrackList({
   onRemove,
   onMoveUp,
   onMoveDown,
-  downloadedIds = [],
-  onDownload,
   playlists = [],
   onAddToPlaylist = () => {},
   onRemoveFromPlaylist,
@@ -160,8 +156,6 @@ export function TrackList({
                   onStartRadio={onStartRadio ? () => onStartRadio(track) : undefined}
                   onMoreLikeThis={onMoreLikeThis ? () => onMoreLikeThis(track) : undefined}
                   onRemove={onRemove ? () => onRemove(track) : undefined}
-                  downloadedIds={downloadedIds}
-                  onDownload={onDownload ? () => onDownload(track) : undefined}
                   playlists={playlists}
                   onAddToPlaylist={onAddToPlaylist}
                   onRemoveFromPlaylist={onRemoveFromPlaylist}

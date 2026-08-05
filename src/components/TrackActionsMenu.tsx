@@ -10,8 +10,6 @@ interface TrackActionsMenuProps {
   onStartRadio?: () => void;
   onMoreLikeThis?: () => void;
   onRemove?: () => void;
-  downloadedIds?: string[];
-  onDownload?: () => void;
   playlists: YTPlaylist[];
   onAddToPlaylist: (track: YTSong, playlistId: string) => void;
   onRemoveFromPlaylist?: (track: YTSong, playlistId: string) => void;
@@ -26,8 +24,6 @@ export function TrackActionsMenu({
   onStartRadio,
   onMoreLikeThis,
   onRemove,
-  downloadedIds = [],
-  onDownload,
   playlists,
   onAddToPlaylist,
   onRemoveFromPlaylist,
@@ -59,8 +55,6 @@ export function TrackActionsMenu({
           onStartRadio={onStartRadio ? () => onStartRadio() : undefined}
           onMoreLikeThis={onMoreLikeThis ? () => onMoreLikeThis() : undefined}
           onRemove={onRemove ? () => onRemove() : undefined}
-          downloadedIds={downloadedIds}
-          onDownload={onDownload ? () => onDownload() : undefined}
           playlists={playlists}
           onAddToPlaylist={onAddToPlaylist}
           onRemoveFromPlaylist={onRemoveFromPlaylist}

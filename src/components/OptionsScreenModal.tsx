@@ -199,19 +199,6 @@ export function OptionsScreenModal({
             </button>
           )}
 
-          {onDownload && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onDownload(track); onClose(); }}
-              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl text-[var(--text-primary)] hover:bg-[var(--surface-raised)] active:scale-[0.98] transition-all font-medium cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <Download className={`w-5 h-5 shrink-0 ${isDownloaded ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`} />
-                <span className="text-sm">{isDownloaded ? 'Remove Download' : 'Download Offline'}</span>
-              </div>
-              {isDownloaded && <span className="text-xs text-[var(--accent)] font-bold bg-[var(--accent)]/10 px-2 py-1 rounded-lg">Saved</span>}
-            </button>
-          )}
-
           {onOpenLyrics && (
             <button
               onClick={(e) => { e.stopPropagation(); onOpenLyrics(); onClose(); }}

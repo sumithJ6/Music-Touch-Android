@@ -16,8 +16,6 @@ interface PlaylistsViewProps {
  onAddToQueue: (track: YTSong) => void;
  onStartRadio?: (track: YTSong) => void;
  onMoreLikeThis?: (track: YTSong) => void;
- downloadedSongs: YTSong[];
- onDownload: (track: YTSong) => void;
  onAddToPlaylist: (track: YTSong, playlistId: string) => void;
  viewPlaylistsMode: 'list' | 'detail';
  setViewPlaylistsMode: (mode: 'list' | 'detail') => void;
@@ -39,8 +37,7 @@ export function PlaylistsView({
  onAddToQueue,
  onStartRadio,
  onMoreLikeThis,
- downloadedSongs,
- onDownload,
+ 
  onAddToPlaylist,
  viewPlaylistsMode,
  setViewPlaylistsMode,
@@ -724,8 +721,7 @@ export function PlaylistsView({
  onStartRadio={onStartRadio}
  onMoreLikeThis={onMoreLikeThis}
  onRemove={selectedPlaylist.isLocal ? (track) => onRemoveTrackFromPlaylist(track, selectedPlaylist.id) : undefined}
- downloadedIds={downloadedSongs.map(s => s.videoId)}
- onDownload={onDownload}
+ 
  playlists={playlists}
  onAddToPlaylist={onAddToPlaylist}
  />

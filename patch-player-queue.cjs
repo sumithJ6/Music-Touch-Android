@@ -1,9 +1,6 @@
 const fs = require('fs');
-let code = fs.readFileSync('src/components/Player.tsx', 'utf-8');
+let code = fs.readFileSync('src/App.tsx', 'utf8');
 
-code = code.replace(
-  /\{onToggleQueue && \(\s*<button\s*onClick=\{onToggleQueue\}[\s\S]*?<ListMusic className="w-5 h-5" \/>\s*<\/button>\s*\)\}/g,
-  ""
-);
-
-fs.writeFileSync('src/components/Player.tsx', code);
+code = code.replace(/<Player[\s\S]*?isQueueVisible=\{isQueueVisible\}/, match => match + "\n            queue={queue}");
+fs.writeFileSync('src/App.tsx', code);
+console.log("Player given queue");

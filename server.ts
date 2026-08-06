@@ -1,3 +1,4 @@
+import { GoogleGenAI } from '@google/genai';
 import ytSearch from 'yt-search';
 import express from "express";
 import path from "path";
@@ -165,10 +166,151 @@ app.get("/api/find-playable", async (req, res) => {
     res.status(500).json({ error: "Failed to find video" });
   }
 });
-app.get("/api/ytlyrics", (req, res) => {
-  res.json({ error: "Lyrics not supported" });
+
+
+app.post("/api/recommend", express.json(), async (req, res) => {
+  try {
+    const { aiEnabled, history, queue, currentTrack, recentActions } = req.body;
+    let recommendedQuery = "";
+
+    if (aiEnabled && process.env.GEMINI_API_KEY) {
+      try {
+        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        const context = recentActions.slice(0, 20).map((a: any) => {
+          if (a.type === 'play') return `Played: ${a.data.name} by ${a.data.artistName}`;
+          if (a.type === 'skip') return `Skipped: ${a.data.name} by ${a.data.artistName}`;
+          if (a.type === 'search') return `Searched: ${a.data}`;
+          if (a.type === 'tab') return `Viewed tab: ${a.data}`;
+          return null;
+        }).filter(Boolean).join("\n");
+        
+        const response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: `You are an expert music recommendation system. Based on the user's recent activity, recommend ONE single track that they would love right now.
+          
+Recent Activity:
+${context || 'No recent activity.'}
+Currently Playing: ${currentTrack ? currentTrack.name + ' by ' + (Array.isArray(currentTrack.artist) ? currentTrack.artist[0].name : currentTrack.artist.name) : 'None'}
+
+Reply with ONLY the search query for the track, in this format: "Artist Name - Track Name audio". Do not include any other text, reasoning, or quotes.`
+        });
+        recommendedQuery = response.text?.trim() || "";
+      } catch (e) {
+        console.error("AI recommendation failed:", e);
+      }
+    }
+
+    // ML/Standard fallback
+    if (!recommendedQuery) {
+       // if ML, only use the songs in Queue (or currentTrack/History if queue empty)
+       let referenceTracks = queue && queue.length > 0 ? queue : (currentTrack ? [currentTrack] : []);
+       if (referenceTracks.length === 0 && history && history.length > 0) {
+           referenceTracks = [history[0].song || history[0]];
+       }
+       
+       const recentArtist = referenceTracks?.[0]?.artist;
+       const artistName = recentArtist ? (Array.isArray(recentArtist) ? recentArtist[0].name : recentArtist.name) : "Pop";
+       recommendedQuery = `${artistName} music audio`;
+    }
+
+    const r = await ytSearch(recommendedQuery.replace(/['"]/g, ''));
+    const videos = r.videos;
+    
+    // Pick first video not in history recently
+    let selectedVideo = videos[0];
+    for (const v of videos) {
+       const isRecent = history.slice(0, 20).some((h: any) => h.videoId === v.videoId || (h.song && h.song.videoId === v.videoId));
+       if (!isRecent && (!currentTrack || currentTrack.videoId !== v.videoId)) {
+           selectedVideo = v;
+           break;
+       }
+    }
+
+    if (selectedVideo) {
+      res.json({
+        song: {
+          type: "video",
+          videoId: selectedVideo.videoId,
+          name: selectedVideo.title,
+          artist: { name: selectedVideo.author?.name || "Unknown" },
+          duration: selectedVideo.seconds,
+          thumbnails: [ { url: selectedVideo.thumbnail, width: 300, height: 300 } ]
+        }
+      });
+    } else {
+      res.status(404).json({ error: "No recommendation found" });
+    }
+  } catch (error) {
+    console.error("Error generating recommendation:", error);
+    res.status(500).json({ error: "Failed to generate recommendation" });
+  }
 });
 
+
+app.get("/api/radio", async (req, res) => {
+  try {
+    const { track, artist } = req.query;
+    if (process.env.GEMINI_API_KEY) {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: `You are an expert music recommendation system. The user is listening to "${track}" by "${artist}". Provide a list of 10 similar songs (both from this artist and similar artists) that would make a great "song radio" playlist.
+        Return ONLY a JSON array of strings, where each string is "Song Name by Artist Name". No markdown formatting, no code blocks, just a raw JSON array.`
+      });
+      let text = response.text?.trim() || "[]";
+      if (text.startsWith("```json")) {
+        text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+      } else if (text.startsWith("```")) {
+        text = text.replace(/```/g, "").trim();
+      }
+      
+      let suggestions = [];
+      try {
+        suggestions = JSON.parse(text);
+      } catch (e) {
+        console.error("Failed to parse AI radio suggestions:", text);
+      }
+      
+      const tracks = [];
+      for (const query of suggestions) {
+         try {
+            const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=1`);
+            const d = await r.json();
+            if (d.results && d.results.length > 0) {
+              tracks.push(formatItunesTrack(d.results[0]));
+            }
+         } catch (e) {}
+      }
+      return res.json({ results: tracks });
+    } else {
+      // Fallback without AI: Just search for the artist's top songs
+      const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(String(artist))}&entity=song&limit=15`);
+      const d = await r.json();
+      const results = d.results ? d.results.map(formatItunesTrack) : [];
+      return res.json({ results: results });
+    }
+  } catch (err) {
+    res.status(500).json({ error: "Radio failed" });
+  }
+});
+
+app.get("/api/ytlyrics", async (req, res) => {
+  try {
+    const q = req.query.q;
+    if (process.env.GEMINI_API_KEY) {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: `Return ONLY the lyrics for the song: "${q}". Format the lyrics exactly as an LRC file with timestamps like [mm:ss.xx] for each line. No intro, no outro, no additional text.`
+      });
+      res.json({ lyrics: response.text?.trim() });
+    } else {
+      res.json({ lyrics: "AI not enabled for lyrics." });
+    }
+  } catch (e) {
+    res.json({ error: "Lyrics failed" });
+  }
+});
 app.get("/api/version", (req, res) => {
   res.json({ version: 3 });
 });
@@ -188,6 +330,35 @@ async function startServer() {
       res.sendFile(path.join(distPath, "index.html"));
     });
   }
+
+  
+const activeSyncs = new Map();
+
+app.post("/api/sync/create", express.json({limit: '10mb'}), (req, res) => {
+  const data = req.body.data;
+  if (!data) return res.status(400).json({ error: "No data provided" });
+  let pin = "";
+  for (let i = 0; i < 4; i++) {
+    pin += Math.floor(Math.random() * 10).toString();
+  }
+  activeSyncs.set(pin, data);
+  setTimeout(() => {
+    activeSyncs.delete(pin);
+  }, 5 * 60 * 1000); // 5 minute expiry
+  res.json({ pin });
+});
+
+app.post("/api/sync/fetch", express.json(), (req, res) => {
+  const pin = req.body.pin;
+  if (!pin) return res.status(400).json({ error: "No PIN provided" });
+  const data = activeSyncs.get(pin);
+  if (!data) {
+    return res.status(404).json({ error: "Sync session not found or expired" });
+  }
+  // Optional: delete after fetching once
+  // activeSyncs.delete(pin);
+  res.json({ data });
+});
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);

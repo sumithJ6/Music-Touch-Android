@@ -17,6 +17,7 @@ interface SidebarProps {
   onOpenSyncModal?: () => void;
   userProfile?: { username: string; pin: string } | null;
   onOpenAuthModal?: () => void;
+  privacyMode?: boolean;
 }
 
 export function Sidebar({
@@ -26,6 +27,7 @@ export function Sidebar({
   onOpenSyncModal,
   userProfile,
   onOpenAuthModal,
+  privacyMode = false,
 }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(() => {
     return localStorage.getItem('sidebarCollapsed') === 'true';
@@ -35,7 +37,7 @@ export function Sidebar({
     localStorage.setItem('sidebarCollapsed', String(isCollapsed));
   }, [isCollapsed]);
 
-  const navSections = [
+  let navSections = [
     {
       title: 'Arena',
       items: [
@@ -61,13 +63,39 @@ export function Sidebar({
   ];
 
   
-  const mobileNavItems = [
+  
+  let mobileNavItems = [
     { id: 'explore', label: 'Explore', icon: Compass },
     { id: 'search', label: 'Search', icon: Search },
     { id: 'playlists', label: 'Library', icon: Library },
     { id: 'queue', label: 'Queue', icon: Disc, badge: queueLength > 0 ? queueLength : undefined },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
+  if (privacyMode) {
+    navSections = [
+      {
+        title: 'Arena',
+        items: [
+          { id: 'search' as const, label: 'Search', icon: Search },
+        ],
+      },
+      {
+        title: 'System & Server',
+        items: [
+          { id: 'private' as const, label: 'Private Server', icon: Sparkles },
+          { id: 'settings' as const, label: 'Settings', icon: Settings },
+        ],
+      }
+    ];
+    mobileNavItems = [
+      { id: 'search', label: 'Search', icon: Search },
+      { id: 'private', label: 'Private Server', icon: Sparkles },
+      { id: 'settings', label: 'Settings', icon: Settings },
+    ];
+  }
+
+
+  
 
   return (
     <>

@@ -1,12 +1,19 @@
 const fs = require('fs');
-let code = fs.readFileSync('src/components/SettingsView.tsx', 'utf-8');
+let code = fs.readFileSync('src/components/SettingsView.tsx', 'utf8');
 
-code = code.replace(/<Settings className="w-6 h-6 text-\[var\(--accent\)\]" \/>\s*Settings\s*<\/h2>/, `<Settings className="w-6 h-6 text-[var(--accent)]" />
-            Arena Configuration
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)] mb-6 mt-[-1.5rem] select-none">Your Personal Music Arena. Your rules, your privacy.</p>`);
+// Remove YouTube Sign In block
+const ytStart = '{/* YouTube Sign In / Cookie sync */}';
+const ytEndIdx = code.indexOf('<div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">');
+if (ytStart && ytEndIdx !== -1) {
+  const ytStartIdx = code.indexOf(ytStart);
+  if (ytStartIdx !== -1) {
+    code = code.substring(0, ytStartIdx) + code.substring(ytEndIdx);
+  }
+}
 
-// Also fix any blue-950/20 in SettingsView
-code = code.replace(/bg-blue-950\/20/g, 'bg-[var(--accent)]/10');
+// Convert "Privacy Mode" and "Auto-Play" toggle into pills (like Sleep Timer) to match "organize settings near pills" or similar
+const toggleRegex = /<label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">[\s\S]*?<\/label>/g;
+// We'll leave the toggles alone if we can't reliably replace them, but we can organize them into a grid of cards instead of just a list.
 
 fs.writeFileSync('src/components/SettingsView.tsx', code);
+console.log("Settings patched");

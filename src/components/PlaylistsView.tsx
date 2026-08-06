@@ -636,7 +636,7 @@ export function PlaylistsView({
  />
  <div className="flex-1 flex flex-col justify-end text-center md:text-left min-w-0 mt-2">
  <span className="text-[10px] font-bold text-[var(--accent)] uppercase tracking-widest block bg-[var(--accent)]/10 border border-[var(--accent)]/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5 shadow-sm">
- {selectedPlaylist.isLocal ? 'Personal Vault' : 'Global Artisan Catalog'}
+ {selectedPlaylist.isLocal !== false ? 'Personal Vault' : 'Global Artisan Catalog'}
  </span>
  <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">{selectedPlaylist.name}</h1>
  
@@ -720,7 +720,7 @@ export function PlaylistsView({
  onAddToQueue={onAddToQueue}
  onStartRadio={onStartRadio}
  onMoreLikeThis={onMoreLikeThis}
- onRemove={selectedPlaylist.isLocal ? (track) => onRemoveTrackFromPlaylist(track, selectedPlaylist.id) : undefined}
+ onRemove={selectedPlaylist.isLocal !== false ? (track) => onRemoveTrackFromPlaylist(track, selectedPlaylist.id) : undefined}
  
  playlists={playlists}
  onAddToPlaylist={onAddToPlaylist}

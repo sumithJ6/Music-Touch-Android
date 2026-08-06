@@ -23,26 +23,9 @@ interface SettingsViewProps {
   onOpenPrivateServer?: () => void;
 }
 
-export function SettingsView({
- aiEnabled,
- setAiEnabled,
- sleepSecondsLeft,
- sleepTimerOption,
- handleSetSleepTimer,
- onClearHistory,
- onClearPlaylists,
- onClearCache,
- showToast,
- activityLog,
- privacyMode = false,
- setPrivacyMode = () => {},
- userProfile,
- onOpenAuthModal,
- onOpenSyncModal,
-  activeDevices = [],
- onSaveProfile,
-  onOpenPrivateServer,
-}: SettingsViewProps) {
+export function SettingsView({ aiEnabled, setAiEnabled, sleepSecondsLeft, sleepTimerOption, handleSetSleepTimer, onClearHistory, onClearPlaylists, onClearCache, showToast, activityLog, privacyMode, setPrivacyMode, userProfile, onSaveProfile, onOpenAuthModal, onOpenSyncModal, activeDevices, onOpenPrivateServer }: SettingsViewProps) {
+  const [showCustomTimerInput, setShowCustomTimerInput] = React.useState(false);
+  const [customTimerValue, setCustomTimerValue] = React.useState('');
  
   const [cacheSize, setCacheSize] = React.useState<string>('0 MB');
   const [cachedTracks, setCachedTracks] = React.useState<number>(0);
@@ -186,7 +169,7 @@ export function SettingsView({
 
  {/* Account & On-Device Auth Section */}
  <div className="bg-[var(--accent)]/10 border border-[var(--accent)]/20 rounded-2xl p-5 space-y-4">
-   <div className="flex items-start justify-between gap-4">
+   <div className="flex items-start justify-between gap-4 bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl">
      <div className="space-y-1">
        <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2">
          <User className="w-5 h-5 text-[var(--accent)]" />
@@ -284,10 +267,10 @@ export function SettingsView({
         )}
 
  {/* Privacy Mode */}
- <div className="flex items-start justify-between gap-4">
+ <div className="flex items-start justify-between gap-4 bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl">
  <div className="min-w-0 pr-4">
  <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><CheckCircle2 className="w-5 h-5 text-[var(--accent)]" /> Privacy Mode</h3>
- <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">When active, no listening history will be sent to any server or saved locally on your device.</p>
+ <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">Turn off all tracking and just listen to songs without taking any phone storage. No history, no queues, no playlists saved.</p>
  </div>
  <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
  <input type="checkbox" checked={privacyMode} onChange={(e) => {
@@ -299,7 +282,7 @@ export function SettingsView({
  </div>
 
  {/* Auto play state checkable */}
- <div className="flex items-start justify-between gap-4 border-t border-[var(--border-subtle)] pt-6">
+ <div className="flex items-start justify-between gap-4 bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl">
  <div className="min-w-0 pr-4">
  <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><Repeat className="w-5 h-5 text-[var(--accent)]" /> Auto-Play</h3>
  <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">Automatically appends tailored recommended songs to your play queue after finishing.</p>
@@ -314,7 +297,7 @@ export function SettingsView({
  </div>
 
  {/* Bedtime Sleep countdown trigger */}
- <div className="pt-6 border-t border-[var(--border-subtle)]">
+ <div className="bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl">
  <div className="flex items-center justify-between mb-3">
  <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
  <Clock className="w-5 h-5 text-[var(--accent)]" /> Sleep Timer
@@ -327,29 +310,8 @@ export function SettingsView({
  </div>
  <p className="text-sm text-[var(--text-muted)] mb-5">Set a countdown timer to shut off audio stream automatically for bedtime listening.</p>
  
- <div className="grid grid-cols-4 gap-3">
- {[0, 15, 30, 60].map((mins) => (
- <button
- key={mins}
- onClick={() => {
- handleSetSleepTimer(mins);
- if (mins === 0) showToast("Sleep timer turned off");
- else showToast(`Sleep timer set for ${mins} minutes`);
- }}
- className={`py-3 text-sm rounded-xl font-bold border transition text-center cursor-pointer ${
- (mins === 0 && sleepSecondsLeft === null) || (mins > 0 && sleepTimerOption === mins)
- ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-primary)] shadow-md-tone'
- : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] focus-ring'
- }`}
- >
- {mins === 0 ? 'Off' :`${mins}m`}
- </button>
- ))}
- </div>
- </div>
-
- {/* Streaming Quality */}
- <div className="pt-6 border-t border-[var(--border-subtle)]">
+ <div className="grid grid-cols-5 gap-3"> {[0, 15, 30, 60, -1].map((mins) => ( <button key={mins} onClick={() => { if (mins === -1) { setShowCustomTimerInput(true); return; } setShowCustomTimerInput(false); handleSetSleepTimer(mins); if (mins === 0) showToast("Sleep timer turned off"); else showToast(`Sleep timer set for ${mins} minutes`); }} className={`py-3 text-sm rounded-xl font-bold border transition text-center cursor-pointer ${ (mins === 0 && sleepSecondsLeft === null && !showCustomTimerInput) || (mins > 0 && sleepTimerOption === mins && !showCustomTimerInput) || (mins === -1 && (showCustomTimerInput || (sleepTimerOption !== 0 && ![15,30,60].includes(sleepTimerOption)))) ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-primary)] shadow-md-tone' : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)] focus-ring' }`} > {mins === 0 ? 'Off' : mins === -1 ? (sleepTimerOption !== 0 && ![15,30,60].includes(sleepTimerOption) && !showCustomTimerInput ? `${sleepTimerOption}m` : 'Custom') : `${mins}m`} </button> ))} </div> {showCustomTimerInput && <div className="mt-4 flex gap-2 items-center"> <input type="number" min="1" max="1440" placeholder="Minutes" value={customTimerValue} onChange={(e) => setCustomTimerValue(e.target.value)} className="bg-[var(--surface-base)] border border-[var(--border-str)] rounded-xl px-4 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] flex-1" /> <button onClick={() => { const val = parseInt(customTimerValue); if (!isNaN(val) && val > 0) { handleSetSleepTimer(val); showToast(`Sleep timer set for ${val} minutes`); setShowCustomTimerInput(false); } else { showToast("Enter a valid number"); } }} className="px-4 py-2 bg-[var(--accent)] text-[var(--text-primary)] rounded-xl text-sm font-bold">Set</button> </div>} </div> {/* Streaming Quality */}
+ <div className="bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl">
  <div className="flex items-center justify-between mb-2">
  <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
  <Sliders className="w-5 h-5 text-[var(--accent)]" /> Audio & Video Quality
@@ -378,73 +340,7 @@ export function SettingsView({
  </div>
  </div>
 
- {/* YouTube Sign In / Cookie sync */}
- <div className="pt-6 border-t border-[var(--border-subtle)]">
- <div className="flex items-center justify-between mb-2">
- <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
- <Sparkles className="w-5 h-5 text-[var(--accent)]" /> Sync YouTube Music
- </h3>
- </div>
- <p className="text-sm text-[var(--text-muted)] mb-4 leading-relaxed">
- Authenticate your personal account to unlock exclusive personalized playlists and sync your real YouTube data. Paste your generated OAuth cookie string below:
- </p>
- <div className="flex gap-2">
- <input
- type="password"
- placeholder="x-yt-cookie string..."
- className="flex-1 bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-ring transition shadow-sm"
- onKeyDown={(e) => {
- if (e.key === 'Enter') {
- const val = (e.currentTarget as HTMLInputElement).value;
- if (val) {
- localStorage.setItem('ytm_cookie', val);
- (e.currentTarget as HTMLInputElement).value = '';
- showToast("YouTube Music Authenticated");
- }
- }
- }}
- />
- <button 
- onClick={() => showToast("Please paste cookie into the input and press Enter.")}
- className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] text-[var(--text-primary)] text-sm px-6 font-bold rounded-xl border border-[var(--border-subtle)] transition shadow-sm-tone focus-ring"
- >
- Save
- </button>
- </div>
- </div>
-
- 
-        {/* Mobile Private Server Link */}
-        {onOpenPrivateServer && (
-          <div className="pt-6 border-t border-[var(--border-subtle)] md:hidden">
-            <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 mb-4">
-              <Sparkles className="w-5 h-5 text-[var(--accent)]" />
-              Private Server Access
-            </h3>
-            <button
-              onClick={onOpenPrivateServer}
-              className="w-full flex items-center justify-between bg-[var(--surface-raised)] hover:bg-[var(--border-str)] text-[var(--text-primary)] p-4 rounded-xl transition cursor-pointer border border-[var(--border-str)] hover:border-[var(--accent)]"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[var(--accent)]/10 flex items-center justify-center">
-                  <Sparkles className="w-5 h-5 text-[var(--accent)]" />
-                </div>
-                <div className="text-left">
-                  <p className="font-bold text-sm">Manage Private Server</p>
-                  <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">Stream without restrictions</p>
-                </div>
-              </div>
-              <div className="w-8 h-8 rounded-full bg-[var(--surface-base)] flex items-center justify-center">
-                <span className="text-[var(--text-secondary)]">→</span>
-              </div>
-            </button>
-          </div>
-        )}
-
-
- 
-        {/* Privacy & Local Data Dashboard */}
-        <div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">
+ <div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">
           <h3 className="text-[var(--text-primary)] font-bold text-xl flex items-center gap-2 select-none mb-2 tracking-tight">
             <Shield className="w-6 h-6 text-[var(--accent)]" /> 
             Privacy & Data Dashboard
@@ -562,7 +458,7 @@ export function SettingsView({
  )}
  </div>
  <div className="min-w-0 flex-1 flex flex-col gap-1">
- <div className="flex items-start justify-between gap-4"><div className="font-bold text-[var(--text-primary)] text-sm truncate flex-1">{log.song.name}</div><div className="text-[10px] text-[var(--text-muted)] font-mono shrink-0 whitespace-nowrap">{new Date(log.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div></div><div className="text-xs text-[var(--text-secondary)] font-medium truncate">{log.song.artist?.name || 'Unknown Artist'}</div>
+ <div className="flex items-start justify-between gap-4 bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl"><div className="font-bold text-[var(--text-primary)] text-sm truncate flex-1">{log.song.name}</div><div className="text-[10px] text-[var(--text-muted)] font-mono shrink-0 whitespace-nowrap">{new Date(log.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div></div><div className="text-xs text-[var(--text-secondary)] font-medium truncate">{log.song.artist?.name || 'Unknown Artist'}</div>
  <div className="text-[10px] flex items-center gap-2 mt-1">
  <span className="bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-0.5 rounded text-[var(--text-secondary)] font-mono">
  Duration: {Math.round(log.playedDuration)}s / {Math.round(log.totalDuration)}s

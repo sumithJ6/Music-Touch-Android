@@ -1,15 +1,17 @@
 const fs = require('fs');
-let code = fs.readFileSync('src/components/Sidebar.tsx', 'utf-8');
+let code = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
 
-code = code.replace(/<div className="w-8 h-8 rounded-xl bg-\[var\(--accent\)\] flex items-center justify-center text-\[var\(--text-on-accent\)\] font-bold shadow-md shadow-\[var\(--accent\)\]\/30 shrink-0">\s*M\s*<\/div>/, `<div className="w-8 h-8 rounded-xl bg-[var(--accent)] flex items-center justify-center text-[var(--text-on-accent)] font-bold shadow-md shadow-[var(--accent)]/30 shrink-0 relative overflow-hidden">
-            <Disc className="w-5 h-5 animate-[spin_12s_linear_infinite]" />
-            <div className="absolute inset-0 bg-gradient-to-tr from-transparent to-black/20" />
-            <div className="absolute inset-1.5 border border-white/20 rounded-full" />
-            <div className="absolute w-2 h-2 bg-[var(--text-on-accent)] rounded-full shadow-inner" />
-          </div>`);
+// Move let mobileNavItems up
+code = code.replace(/let mobileNavItems = \[\n    \{ id: 'explore', label: 'Explore', icon: Compass \},\n    \{ id: 'search', label: 'Search', icon: Search \},\n    \{ id: 'playlists', label: 'Library', icon: Library \},\n    \{ id: 'queue', label: 'Queue', icon: Disc, badge: queueLength > 0 \? queueLength : undefined \},\n    \{ id: 'settings', label: 'Settings', icon: Settings \},\n  \];/g, '');
 
-code = code.replace(/title: 'Discover',/g, "title: 'Arena',");
-code = code.replace(/label: 'Browse',/g, "label: 'Explore',");
-code = code.replace(/title: 'Your Music',/g, "title: 'Your Collection',");
+const insertBefore = '  if (privacyMode) {';
+code = code.replace(insertBefore, `  let mobileNavItems = [
+    { id: 'explore', label: 'Explore', icon: Compass },
+    { id: 'search', label: 'Search', icon: Search },
+    { id: 'playlists', label: 'Library', icon: Library },
+    { id: 'queue', label: 'Queue', icon: Disc, badge: queueLength > 0 ? queueLength : undefined },
+    { id: 'settings', label: 'Settings', icon: Settings },
+  ];\n` + insertBefore);
 
 fs.writeFileSync('src/components/Sidebar.tsx', code);
+console.log("Sidebar patched");

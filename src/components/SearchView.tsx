@@ -10,7 +10,7 @@ interface SearchViewProps {
  setActiveTab: (tab: string) => void;
  onSearch: (q: string) => void;
  currentTrackId?: string;
- onPlay: (track: YTSong, index?: number) => void;
+ onPlay: (track: YTSong, remaining?: YTSong[]) => void;
  onAddToQueue: (track: YTSong) => void;
  onStartRadio?: (track: YTSong) => void;
  onMoreLikeThis?: (track: YTSong) => void;
@@ -264,7 +264,7 @@ export function SearchView({
  <TrackList onArtistClick={onArtistClick} 
  tracks={displaySongs} 
  currentTrackId={currentTrackId}
- onPlay={onPlay} 
+ onPlay={(t, idx) => { onPlay(t, displaySongs.slice(idx + 1)); }} 
  onAddToQueue={onAddToQueue}
  onStartRadio={onStartRadio}
  onMoreLikeThis={onMoreLikeThis}

@@ -209,7 +209,16 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
     return <LoadingState className="flex-1" />;
   }
 
-  if (!artist) return null;
+  if (!artist) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center">
+        <div className="text-[var(--text-muted)] mb-4">Artist not found or failed to load.</div>
+        <button onClick={onBack} className="text-[var(--accent)] text-sm font-bold flex items-center gap-2 hover:opacity-80 transition cursor-pointer">
+          <ArrowLeft className="w-4 h-4" /> Go Back
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 overflow-y-auto pb-32">

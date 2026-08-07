@@ -11,13 +11,14 @@ interface TrackListProps {
   onAddToQueue: (track: YTSong) => void;
   onStartRadio?: (track: YTSong) => void;
   onMoreLikeThis?: (track: YTSong) => void;
+  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
+  onArtistClick?: (id: string) => void;
   onRemove?: (track: YTSong) => void;
   onMoveUp?: (track: YTSong, index: number) => void;
   onMoveDown?: (track: YTSong, index: number) => void;
   playlists?: YTPlaylist[];
   onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
   onRemoveFromPlaylist?: (track: YTSong, playlistId: string) => void;
-  onArtistClick?: (id: string) => void;
   onCreatePlaylistWithTrack?: (track: YTSong) => void;
 }
 

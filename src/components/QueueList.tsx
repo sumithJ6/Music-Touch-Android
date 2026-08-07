@@ -30,6 +30,8 @@ interface QueueListProps {
   onRemove: (index: number) => void;
   onStartRadio?: (track: YTSong) => void;
   onMoreLikeThis?: (track: YTSong) => void;
+  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
+  onArtistClick?: (id: string) => void;
   onShuffle?: () => void;
   playlists?: YTPlaylist[];
   onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
@@ -45,6 +47,8 @@ interface SortableItemProps { key?: React.Key;
   onRemove: (idx: number) => void;
   onStartRadio?: (track: YTSong) => void;
   onMoreLikeThis?: (track: YTSong) => void;
+  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
+  onArtistClick?: (id: string) => void;
   playlists?: YTPlaylist[];
   onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
   onCreatePlaylistWithTrack?: (track: YTSong) => void;

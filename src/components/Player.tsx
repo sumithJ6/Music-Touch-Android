@@ -1,6 +1,6 @@
 import { logAction } from '../tracking';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Maximize2, Minimize2, Heart, AlignLeft, List, Expand } from 'lucide-react';
+import { GripHorizontal, X, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Maximize2, Minimize2, Heart, AlignLeft, List, Expand } from 'lucide-react';
 import { YTSong } from '../types';
 import { getArtistName } from '../utils';
 import { YouTubeEmbed } from './YouTubeEmbed';
@@ -9,6 +9,7 @@ interface PlayerProps {
   currentTrack: YTSong | null;
   isPlaying: boolean;
   onPlayPause: () => void;
+  onPlayStateChange?: (isPlaying: boolean) => void;
   onSetIsPlaying: (state: boolean) => void;
   onNext?: () => void;
   onPrevious?: () => void;
@@ -30,6 +31,7 @@ export function Player({
    isPlaying, 
    onPlayPause, 
    onSetIsPlaying,
+  onPlayStateChange,
   onNext, 
    onPrevious, 
    onToggleQueue,
@@ -85,7 +87,7 @@ export function Player({
     if (activeLyricIndex !== -1 && lyricContainerRef.current) {
        const activeEl = lyricContainerRef.current.querySelector(`[data-index="${activeLyricIndex}"]`);
        if (activeEl) {
-          activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          lyricContainerRef.current.scrollTo({ top: activeEl.offsetTop - lyricContainerRef.current.clientHeight / 2 + activeEl.clientHeight / 2, behavior: 'smooth' });
        }
     }
   }, [activeLyricIndex]);
@@ -132,21 +134,60 @@ export function Player({
     setTimeout(() => setSeekTo(undefined), 100);
   };
 
+    const [miniPos, setMiniPos] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef<{ startX: number, startY: number, initialX: number, initialY: number } | null>(null);
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (isNowPlayingOpen) return;
+    setIsDragging(true);
+    dragRef.current = { startX: e.clientX, startY: e.clientY, initialX: miniPos.x, initialY: miniPos.y };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isDragging || !dragRef.current) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    setMiniPos({ x: dragRef.current.initialX + dx, y: dragRef.current.initialY + dy });
+  };
+  const handlePointerUp = (e: React.PointerEvent) => {
+    setIsDragging(false);
+    e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+  const [isVideoHidden, setIsVideoHidden] = useState(false);
+
   const albumArtUrl = currentTrack.thumbnails?.[1]?.url || currentTrack.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&q=80&w=100&h=100';
 
   return (
     <>
       {/* PERSISTENT YOUTUBE EMBED CONTAINER */}
       {/* Handled dynamically depending on view states */}
-      <div className={`fixed z-[51] transition-all duration-300 ${
+      <div 
+        className={`fixed z-[51] transition-all ${isDragging ? 'duration-0' : 'duration-300'} ${
          isNowPlayingOpen
-           ? (activeTab === 'video' 
-               ? (isVideoFullscreen 
-                   ? 'inset-0 w-full h-full z-[60] bg-black' 
-                   : 'top-20 left-1/2 -translate-x-1/2 w-[90%] md:w-[60%] max-w-4xl aspect-video rounded-xl shadow-2xl opacity-100')
+           ? (activeTab === 'video'
+                ? (isVideoFullscreen
+                    ? 'inset-0 w-full h-full z-[60] bg-black'
+                    : 'top-20 left-1/2 -translate-x-1/2 w-[90%] md:w-[60%] max-w-4xl aspect-video rounded-xl shadow-2xl opacity-100')
                : 'opacity-0 pointer-events-none w-0 h-0')
-           : 'bottom-24 right-4 w-56 md:w-72 aspect-video rounded-lg shadow-xl opacity-100 pointer-events-auto border border-[var(--border-str)] bg-black overflow-hidden'
-      }`}>
+           : (isVideoHidden ? 'opacity-0 pointer-events-none w-0 h-0' : 'bottom-40 md:bottom-28 right-4 w-56 md:w-72 aspect-video rounded-lg shadow-xl opacity-100 pointer-events-auto border border-[var(--border-str)] bg-black overflow-hidden')
+        }`}
+        style={!isNowPlayingOpen && !isVideoHidden ? { transform: `translate(${miniPos.x}px, ${miniPos.y}px)`, touchAction: 'none' } : {}}
+      >
+        {!isNowPlayingOpen && !isVideoHidden && (
+           <div 
+             className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-black/80 to-transparent z-[62] flex items-center justify-between px-2 cursor-move group/drag"
+             onPointerDown={handlePointerDown}
+             onPointerMove={handlePointerMove}
+             onPointerUp={handlePointerUp}
+             onPointerCancel={handlePointerUp}
+           >
+              <GripHorizontal className="w-4 h-4 text-white/50 group-hover/drag:text-white mx-auto" />
+              <button onClick={() => setIsVideoHidden(true)} className="absolute right-1 p-1 text-white/50 hover:text-white rounded-full bg-black/20 hover:bg-black/50">
+                <X className="w-3 h-3" />
+              </button>
+           </div>
+        )}
         <YouTubeEmbed 
            query={`${getArtistName(currentTrack.artist)} ${currentTrack.name} audio`} 
            isPlaying={isPlaying} 
@@ -154,7 +195,8 @@ export function Player({
            onEnded={() => onNext && onNext()} 
            onDurationChange={setDuration} 
            onProgress={setPlayed} 
-           seekTo={seekTo} 
+           seekTo={seekTo}
+            onPlayStateChange={onPlayStateChange} 
          />
          {isNowPlayingOpen && activeTab === 'video' && (
             <button 
@@ -276,13 +318,13 @@ export function Player({
       )}
 
       {/* BOTTOM BAR (When minimized) */}
-      <div className="h-16 md:h-20 bg-[var(--surface-raised)]/95 backdrop-blur-lg md:bg-[var(--surface-raised)] border border-[var(--border-str)] md:border-l-0 md:border-r-0 md:border-b-0 flex items-center px-2 md:px-4 justify-between fixed md:relative bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-auto left-2 right-2 md:left-auto md:right-auto z-[45] rounded-xl md:rounded-none shadow-2xl md:shadow-none overflow-hidden">
+      <div className="h-16 md:h-20 bg-[var(--surface-raised)]/95 backdrop-blur-lg md:bg-[var(--surface-raised)] border border-[var(--border-str)] md:border-l-0 md:border-r-0 md:border-b-0 flex items-center px-2 md:px-4 justify-between fixed md:relative bottom-[calc(92px+env(safe-area-inset-bottom))] md:bottom-auto left-2 right-2 md:left-auto md:right-auto z-[45] rounded-xl md:rounded-none shadow-2xl md:shadow-none overflow-hidden">
         <div className="absolute top-0 left-0 w-full h-0.5 bg-[var(--border-subtle)]">
           <div className="h-full bg-[var(--accent)] relative" style={{ width: `${duration ? (played / duration) * 100 : 0}%` }} />
         </div>
         
         <div className="flex items-center gap-3 md:gap-4 w-1/3 min-w-[200px]">
-          <div className="relative group cursor-pointer" onClick={() => setIsNowPlayingOpen(true)}>
+          <div className="relative group cursor-pointer" onClick={() => { if (isVideoHidden) { setIsVideoHidden(false); } else { setIsNowPlayingOpen(true); } }}>
             <img src={albumArtUrl} alt="Album Art" className={`w-12 h-12 md:w-14 md:h-14 rounded-lg object-cover shadow-sm transition-all ${isNowPlayingOpen ? 'opacity-0' : 'opacity-100 group-hover:brightness-50'}`} />
             {!isNowPlayingOpen && (
               <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">

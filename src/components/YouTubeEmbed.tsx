@@ -15,9 +15,10 @@ interface YouTubeEmbedProps {
   onDurationChange: (duration: number) => void;
   onProgress: (progress: number) => void;
   seekTo?: number;
+  onPlayStateChange?: (isPlaying: boolean) => void;
 }
 
-export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChange, onProgress, seekTo }: YouTubeEmbedProps) {
+export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChange, onProgress, seekTo, onPlayStateChange }: YouTubeEmbedProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
   const [apiReady, setApiReady] = useState(false);
@@ -104,10 +105,15 @@ export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChan
         onStateChange: (event: any) => {
           if (event.data === window.YT.PlayerState.ENDED) {
             onEnded();
+            if (onPlayStateChange) onPlayStateChange(false);
           }
           if (event.data === window.YT.PlayerState.PLAYING) {
             onDurationChange(event.target.getDuration());
             setErrorMsg(null);
+            if (onPlayStateChange) onPlayStateChange(true);
+          }
+          if (event.data === window.YT.PlayerState.PAUSED) {
+            if (onPlayStateChange) onPlayStateChange(false);
           }
         },
         onError: (event: any) => {

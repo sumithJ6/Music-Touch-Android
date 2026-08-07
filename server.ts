@@ -45,8 +45,8 @@ function formatItunesRssTrack(entry: any) {
     type: 'SONG',
     videoId: trackId,
     name: entry['im:name'].label,
-    artist: { name: entry['im:artist'].label, artistId: entry['im:artist'].attributes?.href?.split('id=')[1] },
-    album: { name: entry['im:collection']?.['im:name']?.label || '', browseId: entry['im:collection']?.['im:id'] || '' },
+    artist: { name: entry['im:artist'].label, artistId: entry['im:artist'].attributes?.href?.match(/\/([0-9]+)(\?|$)/)?.[1] },
+    album: { name: entry['im:collection']?.['im:name']?.label || '', browseId: entry['im:collection']?.link?.attributes?.href?.match(/\/([0-9]+)(\?|$)/)?.[1] || '' },
     duration: 0,
     thumbnails: [
       { url: artworkUrl, width: 170, height: 170 },
@@ -59,8 +59,52 @@ app.get("/api/search", async (req, res) => {
   try {
     const query = req.query.q as string;
     if (!query) return res.json([]);
-    const results = await fetchItunesSearch(query);
-    res.json(results);
+    
+    const [songsRes, albumsRes, artistsRes] = await Promise.all([
+      fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=30`),
+      fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=10`),
+      fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=musicArtist&limit=10`)
+    ]);
+    
+    const [songsData, albumsData, artistsData] = await Promise.all([
+      songsRes.json(), albumsRes.json(), artistsRes.json()
+    ]);
+    
+    const songs = songsData.results ? songsData.results.map(formatItunesTrack) : [];
+    const albums = albumsData.results ? albumsData.results.map((a: any) => ({
+      type: 'ALBUM',
+      albumId: a.collectionId.toString(),
+      name: a.collectionName,
+      artist: { name: a.artistName, artistId: a.artistId?.toString() },
+      thumbnails: [{ url: a.artworkUrl100?.replace('100x100bb', '300x300bb') || a.artworkUrl100, width: 300, height: 300 }]
+    })) : [];
+    
+    const artistsPromises = (artistsData.results || []).map(async (a: any) => {
+      let thumbnailUrl = '';
+      try {
+        const deezerRes = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(a.artistName)}&limit=1`).then(r => r.json());
+        if (deezerRes.data && deezerRes.data.length > 0 && deezerRes.data[0].picture_medium) {
+           thumbnailUrl = deezerRes.data[0].picture_medium;
+        } else {
+           const lookup = await fetch(`https://itunes.apple.com/lookup?id=${a.artistId}&entity=album&limit=1`).then(r => r.json());
+           const album = lookup.results?.find((r: any) => r.wrapperType === 'collection');
+           if (album && album.artworkUrl100) {
+              thumbnailUrl = album.artworkUrl100.replace('100x100bb', '300x300bb');
+           }
+        }
+      } catch(e) {}
+      
+      return {
+        type: 'ARTIST',
+        artistId: a.artistId.toString(),
+        name: a.artistName,
+        thumbnails: thumbnailUrl ? [{ url: thumbnailUrl, width: 300, height: 300 }] : []
+      };
+    });
+    
+    const artists = await Promise.all(artistsPromises);
+    
+    res.json([...songs, ...albums, ...artists]);
   } catch (err) {
     res.status(500).json({ error: "Search failed" });
   }
@@ -117,10 +161,24 @@ app.get("/api/artist/:id", async (req, res) => {
     const artistInfo = data.results[0];
     if (!artistInfo) return res.status(404).json({ error: "Artist not found" });
     
+    let thumbnailUrl = '';
+    try {
+       const deezerRes = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artistInfo.artistName)}&limit=1`).then(r => r.json());
+       if (deezerRes.data && deezerRes.data.length > 0 && deezerRes.data[0].picture_medium) {
+          thumbnailUrl = deezerRes.data[0].picture_medium;
+       } else {
+         const lookup = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=album&limit=1`).then(r => r.json());
+         const album = lookup.results?.find((r: any) => r.wrapperType === 'collection');
+         if (album && album.artworkUrl100) {
+            thumbnailUrl = album.artworkUrl100.replace('100x100bb', '300x300bb');
+         }
+       }
+    } catch(e) {}
+    
     res.json({
       name: artistInfo.artistName,
       artistId: artistInfo.artistId.toString(),
-      thumbnails: [{ url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=300&auto=format&fit=crop', width: 300, height: 300 }] // iTunes doesn't return artist images
+      thumbnails: thumbnailUrl ? [{ url: thumbnailUrl, width: 300, height: 300 }] : []
     });
   } catch (err) {
     res.status(500).json({ error: "Artist failed" });
@@ -151,6 +209,22 @@ app.get("/api/album/:id", async (req, res) => {
   }
 });
 
+
+
+app.get("/api/song/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}`);
+    const data = await resItunes.json();
+    if (data.results && data.results.length > 0) {
+      res.json(formatItunesTrack(data.results[0]));
+    } else {
+      res.status(404).json({ error: "Song not found" });
+    }
+  } catch (error) {
+    res.status(500).json({ error: "Failed to fetch song" });
+  }
+});
 
 app.get("/api/find-playable", async (req, res) => {
   try {
@@ -254,7 +328,7 @@ app.get("/api/radio", async (req, res) => {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
-        contents: `You are an expert music recommendation system. The user is listening to "${track}" by "${artist}". Provide a list of 10 similar songs (both from this artist and similar artists) that would make a great "song radio" playlist.
+        contents: `You are an expert music recommendation system. The user is listening to "${track}" by "${artist}". Provide a list of 25 similar songs (both from this artist and similar artists) that would make a great "song radio" playlist.
         Return ONLY a JSON array of strings, where each string is "Song Name by Artist Name". No markdown formatting, no code blocks, just a raw JSON array.`
       });
       let text = response.text?.trim() || "[]";

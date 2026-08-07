@@ -1,7 +1,8 @@
+import { Toast } from "./components/Toast";
 import { getArtistName } from './utils';
 import { logAction, getActions } from './tracking';
 import { TrackList } from './components/TrackList';
-import { Disc, History, Sparkles } from 'lucide-react';
+import { Disc, History, Sparkles, Heart } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { Sidebar } from './components/Sidebar';
@@ -26,11 +27,35 @@ export default function App() {
   const [enteredApp, setEnteredApp] = useState(false);
   const [userProfile, setUserProfile] = useState<{ username: string; pin: string } | null>(null);
 
-  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin'>('explore');
+  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'liked' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin'>('explore');
   const [currentTrack, setCurrentTrack] = useState<YTSong | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [queue, setQueue] = useState<YTSong[]>([]);
   const [history, setHistory] = useState<ActivityLogItem[]>([]);
+  const [likedSongsMeta, setLikedSongsMeta] = useState<{name: string, description: string}>(() => {
+    try { return JSON.parse(localStorage.getItem('likedSongsMeta') || '{"name":"Liked Songs","description":"Your favorite tracks"}'); } catch { return {name:"Liked Songs",description:"Your favorite tracks"}; }
+  });
+  const [likedSongs, setLikedSongs] = useState<YTSong[]>(() => {
+    try {
+      const saved = localStorage.getItem('likedSongs');
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const handleToggleLike = (track: YTSong) => {
+    setLikedSongs(prev => {
+      const isLiked = prev.some(t => t.videoId === track.videoId);
+      let next;
+      if (isLiked) {
+        next = prev.filter(t => t.videoId !== track.videoId);
+        showToast("Removed from Liked Songs");
+      } else {
+        next = [track, ...prev];
+        showToast("Added to Liked Songs");
+      }
+      localStorage.setItem('likedSongs', JSON.stringify(next));
+      return next;
+    });
+  };
   const [privacyMode, setPrivacyMode] = useState(false);
   const [downloadedIds, setDownloadedIds] = useState<string[]>([]);
   const [playlists, setPlaylists] = useState<YTPlaylist[]>([]);
@@ -40,6 +65,9 @@ export default function App() {
   const [sleepTimerOption, setSleepTimerOption] = useState<number>(0);
   const [aiEnabled, setAiEnabled] = useState(false);
   
+  
+  
+
   useEffect(() => {
     let interval: any;
     if (sleepSecondsLeft !== null && sleepSecondsLeft > 0) {
@@ -192,14 +220,106 @@ useEffect(() => {
     }
   };
 
+  // --- URL Sync Logic ---
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    
+    let initialView = params.get('view');
+    if (initialView) setViewMode(initialView as any);
+    
+    const urlArtist = params.get('artist');
+    if (urlArtist) { setSelectedArtistId(urlArtist); setViewMode('artist'); }
+    
+    const urlAlbum = params.get('album');
+    if (urlAlbum) { setSelectedAlbumId(urlAlbum); setViewMode('album'); }
+    
+    const urlSong = params.get('play');
+    if (urlSong) {
+      fetch(`/api/song/${urlSong}`).then(r => r.json()).then(data => {
+        if (!data.error) {
+          handlePlayTrack(data);
+        }
+      }).catch(console.error);
+    }
+
+    const urlSearch = params.get('q');
+    if (urlSearch) { setSearchQuery(urlSearch); setViewMode('search'); }
+    
+    const handlePopState = () => {
+      const p = new URLSearchParams(window.location.search);
+      const v = p.get('view') || 'explore';
+      setViewMode(v as any);
+      
+      const a = p.get('artist');
+      if (a) { setSelectedArtistId(a); setViewMode('artist'); }
+      
+      const al = p.get('album');
+      if (al) { setSelectedAlbumId(al); setViewMode('album'); }
+      
+      const sq = p.get('q');
+      if (sq) { setSearchQuery(sq); setViewMode('search'); }
+    };
+    
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (viewMode !== 'explore' && viewMode !== 'artist' && viewMode !== 'album' && viewMode !== 'search') {
+      params.set('view', viewMode);
+    }
+    
+    if (viewMode === 'artist' && selectedArtistId) {
+      params.set('artist', selectedArtistId);
+    } else if (viewMode === 'album' && selectedAlbumId) {
+      params.set('album', selectedAlbumId);
+    } else if (viewMode === 'search') {
+      params.set('view', 'search');
+      if (searchQuery) params.set('q', searchQuery);
+    }
+
+    if (currentTrack) {
+      params.set('play', currentTrack.videoId);
+    }
+    
+    const newUrl = `${window.location.pathname}?${params.toString()}`;
+    // Prevent infinite loop by checking if it actually changed
+    if (window.location.search !== `?${params.toString()}` && params.toString() !== '') {
+      window.history.replaceState(null, '', newUrl); // replaceState is smoother than pushState for rapid changes
+    } else if (params.toString() === '' && window.location.search !== '') {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [viewMode, selectedArtistId, selectedAlbumId, currentTrack, searchQuery]);
+  // --- End URL Sync Logic ---
+
+  const [toastMsg, setToastMsg] = useState('');
   const showToast = (msg: string) => {
-    console.log("Toast:", msg);
+    setToastMsg(msg);
   };
 
-  const handlePlayTrack = (track: YTSong) => {
+  const handlePlayTrack = (track: YTSong, autoQueue: boolean = true) => {
     logAction('play', { name: track.name, artistName: getArtistName(track.artist), videoId: track.videoId });
     setCurrentTrack(track);
     setIsPlaying(true);
+    
+    // Auto-queue next 20-30 songs if queue is empty
+    if (autoQueue) {
+      setQueue(prevQueue => {
+         if (prevQueue.length === 0) {
+             const artistName = Array.isArray(track.artist) ? track.artist[0]?.name : track.artist?.name || 'Unknown Artist';
+             fetch(`/api/radio?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artistName)}`)
+             .then(r => r.json())
+             .then(data => {
+                if (data.results && data.results.length > 0) {
+                   setQueue(currentQ => currentQ.length === 0 ? data.results : currentQ);
+                }
+             })
+             .catch(e => console.error("Auto queue failed", e));
+         }
+         return prevQueue;
+      });
+    }
     
     // Add to history
     if (!privacyMode) {
@@ -242,11 +362,40 @@ useEffect(() => {
 
   
   
+    const [isFetchingRadio, setIsFetchingRadio] = useState(false);
+
   const handleNext = async () => {
     if (queue.length > 0) {
       const next = queue[0];
       setQueue(prev => prev.slice(1));
       handlePlayTrack(next);
+    } else if (currentTrack) {
+      if (isFetchingRadio) return;
+      setIsFetchingRadio(true);
+      showToast("Auto-queuing similar tracks...");
+      try {
+        const artistName = Array.isArray(currentTrack.artist) 
+            ? currentTrack.artist[0]?.name 
+            : currentTrack.artist?.name || 'Unknown Artist';
+            
+        const res = await fetch(`/api/radio?track=${encodeURIComponent(currentTrack.name)}&artist=${encodeURIComponent(artistName)}`);
+        const data = await res.json();
+        if (data.results && data.results.length > 0) {
+          const next = data.results[0];
+          setQueue(data.results.slice(1));
+          handlePlayTrack(next);
+          showToast(`Autoplaying: ${next.name}`);
+        } else {
+          showToast("No similar tracks found to autoplay.");
+          setIsPlaying(false);
+        }
+      } catch (err) {
+        showToast("Error finding next track.");
+        setIsPlaying(false);
+      }
+      setIsFetchingRadio(false);
+    } else {
+        setIsPlaying(false);
     }
   };
 
@@ -261,7 +410,17 @@ useEffect(() => {
     }
   };
   
+  const handleAlbumClick = (id: string) => {
+    setSelectedAlbumId(id);
+    setViewMode('album');
+  };
+
   const handleArtistClick = (id: string) => {
+    if (!/^\d+$/.test(id) && !id.startsWith('U')) {
+      setSearchQuery(id);
+      setViewMode('search');
+      return;
+    }
     setSelectedArtistId(id);
     setViewMode('artist');
   };
@@ -271,7 +430,7 @@ useEffect(() => {
   }
 
   return (
-    <div className="flex h-screen bg-[var(--surface-base)] text-[var(--text-primary)] font-sans overflow-hidden">
+    <div className="flex h-[100dvh] bg-[var(--surface-base)] text-[var(--text-primary)] font-sans overflow-hidden">
       <Sidebar privacyMode={privacyMode} 
         viewMode={viewMode}
         setViewMode={setViewMode}
@@ -340,6 +499,8 @@ useEffect(() => {
               onAddToQueue={handleAddToQueue}
               onStartRadio={handleStartRadio}
               onMoreLikeThis={handleMoreLikeThis}
+              onAlbumClick={handleAlbumClick}
+              onArtistClick={handleArtistClick}
               playlists={playlists}
               onAddToPlaylist={(t, pId) => {
                 setPlaylists(prev => prev.map(p => {
@@ -359,22 +520,65 @@ useEffect(() => {
             <PlaylistsView
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis}
-               playlists={playlists}
+              onAlbumClick={handleAlbumClick}
+              onArtistClick={handleArtistClick}
+               playlists={[
+                {
+                  id: 'liked_songs',
+                  name: likedSongsMeta.name,
+                  songs: likedSongs,
+                  createdAt: 0,
+                  isLocal: true,
+                  description: likedSongsMeta.description
+                },
+                ...playlists
+              ]}
                onPlayPlaylist={(p) => { if (p.songs.length) handlePlayTrack(p.songs[0]); }}
                onAddToQueue={handleAddToQueue}
                onCreatePlaylist={(name) => { setPlaylists(prev => [...prev, {id: 'local_' + Date.now().toString(), name, songs: [], createdAt: Date.now(), isLocal: true}]); showToast('Playlist created'); }}
                onDeletePlaylist={(id) => setPlaylists(prev => prev.filter(p => p.id !== id))}
-               onRemoveTrackFromPlaylist={(t, pId) => setPlaylists(prev => prev.map(p => {
-                 if (p.id === pId) return { ...p, songs: p.songs.filter(s => s.videoId !== t.videoId) };
-                 return p;
-               }))}
+               onRemoveTrackFromPlaylist={(t, pId) => {
+                 if (pId === 'liked_songs') {
+                   handleToggleLike(t);
+                   return;
+                 }
+                 setPlaylists(prev => prev.map(p => {
+                   if (p.id === pId) return { ...p, songs: p.songs.filter(s => s.videoId !== t.videoId) };
+                   return p;
+                 }));
+               }}
                onPlayTrack={(t) => handlePlayTrack(t)}
                onAddToPlaylist={(t, pId) => {
+                 if (pId === 'liked_songs') {
+                   if (!likedSongs.some(l => l.videoId === t.videoId)) handleToggleLike(t);
+                   else showToast('Already in Liked Songs');
+                   return;
+                 }
                  setPlaylists(prev => prev.map(p => {
                    if (p.id === pId) return { ...p, songs: [...p.songs, t] };
                    return p;
                  }));
                  showToast('Added to playlist');
+               }}
+               onUpdatePlaylist={(id, updates) => {
+                 if (id === 'liked_songs') {
+                   if (updates.songs) {
+                     setLikedSongs(updates.songs);
+                     localStorage.setItem('likedSongs', JSON.stringify(updates.songs));
+                   }
+                   if (updates.name || updates.description) {
+                     setLikedSongsMeta(prev => {
+                       const next = { ...prev, ...updates } as any;
+                       localStorage.setItem('likedSongsMeta', JSON.stringify(next));
+                       return next;
+                     });
+                   }
+                   return;
+                 }
+                 setPlaylists(prev => prev.map(p => {
+                   if (p.id === id) return { ...p, ...updates };
+                   return p;
+                 }));
                }}
                viewPlaylistsMode={viewPlaylistsMode}
                setViewPlaylistsMode={setViewPlaylistsMode}
@@ -421,6 +625,8 @@ useEffect(() => {
                    <QueueList
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis} 
+              onAlbumClick={handleAlbumClick}
+              onArtistClick={handleArtistClick}
                      queue={queue}
                      currentTrackIndex={null}
                      onPlay={(i) => {
@@ -443,7 +649,54 @@ useEffect(() => {
                )}
              </div>
           )}
-{viewMode === 'history' && (
+
+          {viewMode === 'liked' && (
+            <div className="p-4 sm:p-8 pb-32 animate-in fade-in duration-300">
+              <div className="flex items-center gap-4 mb-8">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-br from-[var(--accent)] to-[#818cf8] rounded-2xl flex items-center justify-center shadow-lg-tone text-white">
+                  <Heart className="w-8 h-8 sm:w-10 sm:h-10 fill-current" />
+                </div>
+                <div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">Liked Songs</h2>
+                  <p className="text-sm font-medium text-[var(--text-secondary)] mt-1">{likedSongs.length} songs</p>
+                </div>
+              </div>
+              
+              {likedSongs.length > 0 ? (
+                <TrackList
+                  tracks={likedSongs}
+                  onPlay={(track, idx) => {
+                    handlePlayTrack(track);
+                    setQueue(likedSongs.slice(idx + 1));
+                  }}
+                  onAddToQueue={handleAddToQueue}
+                  onStartRadio={handleStartRadio}
+                  onMoreLikeThis={handleMoreLikeThis}
+                  playlists={playlists}
+                  onAddToPlaylist={(t, pId) => {
+                    setPlaylists(prev => prev.map(p => {
+                      if (p.id === pId) return { ...p, songs: [...p.songs, t] };
+                      return p;
+                    }));
+                    showToast("Added to playlist");
+                  }}
+                  onCreatePlaylistWithTrack={(t) => {
+                    const id = Date.now().toString();
+                    setPlaylists(prev => [...prev, { id, name: 'New Playlist', songs: [t], createdAt: Date.now() }]);
+                    showToast("Created playlist");
+                  }}
+                  onAlbumClick={handleAlbumClick}
+                  onArtistClick={handleArtistClick}
+                />
+              ) : (
+                <div className="text-center py-20 text-[var(--text-muted)] font-bold">
+                  No liked songs yet.
+                </div>
+              )}
+            </div>
+          )}
+
+          {viewMode === 'history' && (
              <div className="max-w-4xl mx-auto pb-24">
                <div className="flex items-center justify-between mb-8">
                  <h2 className="text-3xl font-black text-[var(--text-primary)]">History</h2>
@@ -458,6 +711,8 @@ useEffect(() => {
                    <TrackList
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis} 
+              onAlbumClick={handleAlbumClick}
+              onArtistClick={handleArtistClick}
                      tracks={history.map(h => h.song)}
                      currentTrackId={currentTrack?.videoId}
                      onPlay={(track) => handlePlayTrack(track)}
@@ -496,12 +751,13 @@ useEffect(() => {
             <ArtistView
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis} 
-               artistId={selectedArtistId}
+              onAlbumClick={handleAlbumClick}
+              onArtistClick={handleArtistClick}
+               id={selectedArtistId}
                onPlay={(t) => handlePlayTrack(t)}
                onAddToQueue={handleAddToQueue}
                currentTrackId={currentTrack?.videoId}
                onBack={() => setViewMode('explore')}
-               onAlbumClick={(id) => { setSelectedAlbumId(id); setViewMode('album'); }}
             />
           )}
 
@@ -509,21 +765,26 @@ useEffect(() => {
             <AlbumView
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis} 
-               albumId={selectedAlbumId}
+              onAlbumClick={handleAlbumClick}
+              onArtistClick={handleArtistClick}
+               id={selectedAlbumId}
                onPlay={(t) => handlePlayTrack(t)}
                onAddToQueue={handleAddToQueue}
                currentTrackId={currentTrack?.videoId}
                onBack={() => setViewMode('explore')}
-               onArtistClick={handleArtistClick}
             />
           )}
           
         </main>
         
+        {toastMsg && <Toast message={toastMsg} onClose={() => setToastMsg('')} />}
         {currentTrack && (
           <Player 
+            onToggleLike={() => handleToggleLike(currentTrack)}
+            isLiked={likedSongs.some(t => t.videoId === currentTrack.videoId)}
             currentTrack={currentTrack}
             isPlaying={isPlaying}
+            onPlayStateChange={setIsPlaying}
             onPlayPause={() => setIsPlaying(!isPlaying)}
             onSetIsPlaying={setIsPlaying}
             onNext={handleNext}
@@ -546,6 +807,8 @@ useEffect(() => {
              <QueueList
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis} 
+              onAlbumClick={handleAlbumClick}
+              onArtistClick={handleArtistClick}
                 queue={queue}
                 currentTrackIndex={null}
                 onPlay={(i) => {

@@ -457,7 +457,7 @@ export function PlaylistsView({
  ) : (
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
  {playlists.map((playlist, idx) => {
- const firstImage = playlist.songs[0]?.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop';
+ const firstImage = playlist.id === 'liked_songs' ? '/icon.svg' : playlist.songs[0]?.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop';
  return (
  <div
  key={`${playlist.id}-${idx}`}
@@ -476,16 +476,18 @@ export function PlaylistsView({
  <p className="text-[var(--text-secondary)] text-[10px] leading-tight mt-1">{playlist.description}</p>
  )}
  </div>
- <button
- onClick={(e) => {
- e.stopPropagation();
- onDeletePlaylist(playlist.id);
- }}
- className="absolute right-3 top-3 opacity-0 group-hover:opacity-100 p-2 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-500/10 rounded-full transition-all cursor-pointer"
- title="Delete Playlist"
- >
- <Trash2 className="w-4 h-4" />
- </button>
+ {playlist.id !== 'liked_songs' && (
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        onDeletePlaylist(playlist.id);
+      }}
+      className="absolute right-3 top-3 opacity-0 group-hover:opacity-100 p-2 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-500/10 rounded-full transition-all cursor-pointer"
+      title="Delete Playlist"
+    >
+      <Trash2 className="w-4 h-4" />
+    </button>
+  )}
  </div>
  );
  })}
@@ -630,7 +632,7 @@ export function PlaylistsView({
  <div className="absolute top-0 right-0 w-48 h-48 bg-[var(--accent)]/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
  
  <img
- src={selectedPlaylist.songs?.[0]?.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'}
+ src={selectedPlaylist.id === 'liked_songs' ? '/icon.svg' : selectedPlaylist.songs?.[0]?.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'}
  alt={selectedPlaylist.name}
  className="w-40 h-40 sm:w-48 sm:h-48 object-cover rounded-2xl shadow-2xl shadow-black/80"
  />
@@ -675,7 +677,7 @@ export function PlaylistsView({
                 </button>
               )}
 
-              {selectedPlaylist.isLocal && (
+              {selectedPlaylist.isLocal && selectedPlaylist.id !== 'liked_songs' && (
                 <button
                   onClick={() => {
                     if (confirm('Are you sure you want to delete this playlist?')) {

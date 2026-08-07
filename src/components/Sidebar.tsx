@@ -1,12 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Search, History, Settings, Sparkles, Download, Library, Disc, 
-  Compass, PanelLeftClose, PanelLeftOpen, Smartphone, User 
-} from 'lucide-react';
+import { Search, History, Settings, Sparkles, Download, Library, Disc, Compass, PanelLeftClose, PanelLeftOpen, Smartphone, User, Heart } from 'lucide-react';
 
 interface SidebarProps {
-  viewMode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private';
-  setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private') => void;
+  viewMode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private';
+  setViewMode: (mode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private') => void;
   queueLength: number;
   onOpenSettings: () => void;
   sleepSecondsLeft: number | null;
@@ -109,9 +106,7 @@ export function Sidebar({
           >
             <div className="w-8 h-8 rounded-xl bg-[var(--accent)] flex items-center justify-center text-[var(--text-on-accent)] font-bold shadow-md shadow-[var(--accent)]/30 shrink-0 relative overflow-hidden">
               <Disc className="w-5 h-5 animate-[spin_12s_linear_infinite]" />
-              <div className="absolute inset-0 bg-gradient-to-tr from-transparent to-black/20" />
-              <div className="absolute inset-1.5 border border-white/20 rounded-full" />
-              <div className="absolute w-2 h-2 bg-[var(--text-on-accent)] rounded-full shadow-inner" />
+              <img src="/icon.svg" alt="App Logo" className="w-full h-full object-contain drop-shadow-md" />
             </div>
             <div className={`min-w-0 ${isCollapsed ? 'hidden' : 'block'}`}>
               <h1 className="text-base font-extrabold text-[var(--text-primary)] tracking-tight leading-tight transition whitespace-nowrap">Music Touch</h1>

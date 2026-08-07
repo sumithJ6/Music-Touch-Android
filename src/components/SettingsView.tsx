@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Database, Trash2, ShieldCheck, PieChart, Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit, User, Smartphone, Sliders } from 'lucide-react';
+import { Shield, Database, Trash2, ShieldCheck, PieChart, Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit, User, Smartphone, Sliders, RefreshCw } from 'lucide-react';
 import { PlayActivityInfo } from '../types';
 
 interface SettingsViewProps {
@@ -34,17 +34,14 @@ export function SettingsView({ aiEnabled, setAiEnabled, sleepSecondsLeft, sleepT
     localStorage.getItem('analytics_enabled') !== 'false'
   );
 
-  React.useEffect(() => {
-    // Estimate cache usage
+    const fetchStorageData = () => {
     if (navigator.storage && navigator.storage.estimate) {
       navigator.storage.estimate().then(estimate => {
-        if (estimate.usage) {
+        if (estimate.usage !== undefined) {
           setCacheSize((estimate.usage / (1024 * 1024)).toFixed(1) + ' MB');
         }
       });
     }
-    
-    // Count cached tracks
     if ('caches' in window) {
       caches.open('audio-cache').then(cache => {
         cache.keys().then(keys => {
@@ -52,9 +49,11 @@ export function SettingsView({ aiEnabled, setAiEnabled, sleepSecondsLeft, sleepT
         });
       });
     }
-
-    // Estimate synced devices based on localStorage
     setSyncedDevices(activeDevices && activeDevices.length > 0 ? activeDevices.length : 1);
+  };
+
+  React.useEffect(() => {
+    fetchStorageData();
   }, [activeDevices]);
 
   const toggleAnalytics = () => {
@@ -341,10 +340,15 @@ export function SettingsView({ aiEnabled, setAiEnabled, sleepSecondsLeft, sleepT
  </div>
 
  <div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">
-          <h3 className="text-[var(--text-primary)] font-bold text-xl flex items-center gap-2 select-none mb-2 tracking-tight">
-            <Shield className="w-6 h-6 text-[var(--accent)]" /> 
-            Privacy & Data Dashboard
-          </h3>
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-[var(--text-primary)] font-bold text-xl flex items-center gap-2 select-none tracking-tight">
+              <Shield className="w-6 h-6 text-[var(--accent)]" /> 
+              Privacy & Data Dashboard
+            </h3>
+            <button onClick={() => { fetchStorageData(); showToast("Data refreshed"); }} className="flex items-center gap-2 text-sm font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-raised)] px-3 py-1.5 rounded-full border border-[var(--border-subtle)] hover:border-[var(--border-str)] transition">
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            </button>
+          </div>
           <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
             Monitor what is stored on this device and control what data leaves your browser.
           </p>

@@ -48,6 +48,7 @@ export function PlaylistsView({
 }: PlaylistsViewProps) {
  const [selectedPlaylist, setSelectedPlaylist] = useState<YTPlaylist | null>(null);
  const [showCreateModal, setShowCreateModal] = useState(false);
+ const [isEditing, setIsEditing] = useState(false);
  const [newPlaylistName, setNewPlaylistName] = useState('');
  const [newPlaylistDesc, setNewPlaylistDesc] = useState('');
  const [hasJustImported, setHasJustImported] = useState(false);
@@ -216,11 +217,23 @@ export function PlaylistsView({
   };
 
   const handleOpenPlaylist = (playlist: YTPlaylist) => {
- setSelectedPlaylist(playlist);
- setViewPlaylistsMode('detail');
- };
+    setSelectedPlaylist(playlist);
+    setViewPlaylistsMode('detail');
+    setIsEditing(false);
+  };
 
  
+  
+  const handleReorder = (oldIndex: number, newIndex: number) => {
+    if (!selectedPlaylist || !onUpdatePlaylist) return;
+    const newSongs = [...selectedPlaylist.songs];
+    const [removed] = newSongs.splice(oldIndex, 1);
+    newSongs.splice(newIndex, 0, removed);
+    const updated = { ...selectedPlaylist, songs: newSongs };
+    setSelectedPlaylist(updated);
+    onUpdatePlaylist(updated.id, { songs: newSongs });
+  };
+
   const handleMoveUp = (track: YTSong, index: number) => {
     if (!selectedPlaylist || index === 0 || !onUpdatePlaylist) return;
     const newSongs = [...selectedPlaylist.songs];
@@ -477,17 +490,32 @@ export function PlaylistsView({
  )}
  </div>
  {playlist.id !== 'liked_songs' && (
-    <button
-      onClick={(e) => {
-        e.stopPropagation();
-        onDeletePlaylist(playlist.id);
-      }}
-      className="absolute right-3 top-3 opacity-0 group-hover:opacity-100 p-2 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-500/10 rounded-full transition-all cursor-pointer"
-      title="Delete Playlist"
-    >
-      <Trash2 className="w-4 h-4" />
-    </button>
-  )}
+      <div className="absolute right-3 top-3 opacity-0 group-hover:opacity-100 flex gap-1">
+         <button
+           onClick={(e) => {
+             e.stopPropagation();
+             handleOpenPlaylist(playlist);
+             setIsEditing(true);
+             setEditPlaylistName(playlist.name);
+             setEditPlaylistDesc(playlist.description || '');
+           }}
+           className="p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-highlight)] rounded-full transition-all cursor-pointer"
+           title="Edit Playlist"
+         >
+           <FolderOpen className="w-4 h-4" />
+         </button>
+         <button
+           onClick={(e) => {
+             e.stopPropagation();
+             onDeletePlaylist(playlist.id);
+           }}
+           className="p-2 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-500/10 rounded-full transition-all cursor-pointer"
+           title="Delete Playlist"
+         >
+           <Trash2 className="w-4 h-4" />
+         </button>
+      </div>
+    )}
  </div>
  );
  })}
@@ -640,11 +668,38 @@ export function PlaylistsView({
  <span className="text-[10px] font-bold text-[var(--accent)] uppercase tracking-widest block bg-[var(--accent)]/10 border border-[var(--accent)]/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5 shadow-sm">
  {selectedPlaylist.isLocal !== false ? 'Personal Vault' : 'Global Artisan Catalog'}
  </span>
- <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">{selectedPlaylist.name}</h1>
  
- {selectedPlaylist.description && (
- <p className="text-[var(--text-secondary)] text-xs sm:text-sm mt-2 leading-relaxed font-normal">{selectedPlaylist.description}</p>
- )}
+  {isEditing ? (
+    <div className="flex-1 flex flex-col justify-end text-center md:text-left min-w-0 mt-2 space-y-3 w-full max-w-xl">
+        <input 
+            type="text" 
+            value={editPlaylistName} 
+            onChange={e => setEditPlaylistName(e.target.value)} 
+            className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-2 text-xl font-black text-[var(--text-primary)]" 
+            placeholder="Playlist Name"
+        />
+        <textarea 
+            value={editPlaylistDesc} 
+            onChange={e => setEditPlaylistDesc(e.target.value)} 
+            className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl px-4 py-2 text-sm text-[var(--text-secondary)] resize-none" 
+            rows={2} 
+            placeholder="Description"
+        />
+        <div className="flex gap-2 justify-center md:justify-start">
+            <button onClick={() => { setIsEditing(false); setEditPlaylistName(selectedPlaylist.name); setEditPlaylistDesc(selectedPlaylist.description || ''); }} className="px-4 py-2 text-xs font-bold bg-[var(--surface-elevated)] rounded-xl border border-[var(--border-subtle)] cursor-pointer">Cancel</button>
+            <button onClick={(e) => { handleEditSubmit(e as any); setIsEditing(false); }} className="px-4 py-2 text-xs font-bold bg-[var(--accent)] text-white rounded-xl cursor-pointer">Save Changes</button>
+        </div>
+    </div>
+  ) : (
+    <>
+      <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">{selectedPlaylist.name}</h1>
+      
+      {selectedPlaylist.description && (
+      <p className="text-[var(--text-secondary)] text-xs sm:text-sm mt-2 leading-relaxed font-normal">{selectedPlaylist.description}</p>
+      )}
+    </>
+  )}
+
  
  <div className="flex items-center justify-center md:justify-start gap-4 text-xs font-mono text-[var(--text-muted)] mt-4 flex-wrap">
  <span className="flex items-center"><Calendar className="w-3.5 h-3.5 mr-1" /> {new Date(selectedPlaylist.createdAt).toLocaleDateString()}</span>
@@ -669,11 +724,12 @@ export function PlaylistsView({
  
               {selectedPlaylist.isLocal && onUpdatePlaylist && (
                 <button
-                  onClick={openEditModal}
-                  className="flex items-center gap-1.5 p-3 text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-highlight)] border border-[var(--border-subtle)] rounded-xl cursor-pointer shadow-sm"
-                  title="Edit Playlist Details"
+                  onClick={() => { setIsEditing(!isEditing); if(!isEditing) { setEditPlaylistName(selectedPlaylist.name); setEditPlaylistDesc(selectedPlaylist.description || ''); } }}
+                  className={`flex items-center gap-1.5 px-4 py-3 ${isEditing ? 'bg-[var(--accent)] text-white shadow-lg' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-highlight)]'} border border-[var(--border-subtle)] rounded-xl cursor-pointer transition-all`}
+                  title={isEditing ? "Finish Editing" : "Edit Playlist"}
                 >
-                  <FolderOpen className="w-4 h-4" />
+                  <FolderOpen className={`w-4 h-4 ${isEditing ? 'text-white' : ''}`} />
+                  <span className="font-bold text-xs">{isEditing ? "Done" : ""}</span>
                 </button>
               )}
 
@@ -722,7 +778,8 @@ export function PlaylistsView({
  onAddToQueue={onAddToQueue}
  onStartRadio={onStartRadio}
  onMoreLikeThis={onMoreLikeThis}
- onRemove={selectedPlaylist.isLocal !== false ? (track) => onRemoveTrackFromPlaylist(track, selectedPlaylist.id) : undefined}
+ onRemove={isEditing && selectedPlaylist.isLocal !== false ? (track) => onRemoveTrackFromPlaylist(track, selectedPlaylist.id) : undefined}
+ onReorder={isEditing && selectedPlaylist.isLocal !== false ? handleReorder : undefined}
  
  playlists={playlists}
  onAddToPlaylist={onAddToPlaylist}

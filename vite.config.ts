@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'Music Touch',
           short_name: 'MusicTouch',
           description: 'A beautiful YouTube Music client',
-          theme_color: '#000000', display: 'standalone', orientation: 'any',
+          theme_color: '#5e7a67', background_color: '#1e1d1a', display: 'standalone', orientation: 'any',
           icons: [
             {
               src: 'icon.svg',

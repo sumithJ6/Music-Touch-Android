@@ -82,15 +82,10 @@ app.get("/api/search", async (req, res) => {
     const artistsPromises = (artistsData.results || []).map(async (a: any) => {
       let thumbnailUrl = '';
       try {
-        const deezerRes = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(a.artistName)}&limit=1`).then(r => r.json());
-        if (deezerRes.data && deezerRes.data.length > 0 && deezerRes.data[0].picture_medium) {
-           thumbnailUrl = deezerRes.data[0].picture_medium;
-        } else {
-           const lookup = await fetch(`https://itunes.apple.com/lookup?id=${a.artistId}&entity=album&limit=1`).then(r => r.json());
-           const album = lookup.results?.find((r: any) => r.wrapperType === 'collection');
-           if (album && album.artworkUrl100) {
-              thumbnailUrl = album.artworkUrl100.replace('100x100bb', '300x300bb');
-           }
+        const lookup = await fetch(`https://itunes.apple.com/lookup?id=${a.artistId}&entity=album&limit=1`).then(r => r.json());
+        const album = lookup.results?.find((r: any) => r.wrapperType === 'collection');
+        if (album && album.artworkUrl100) {
+           thumbnailUrl = album.artworkUrl100.replace('100x100bb', '300x300bb');
         }
       } catch(e) {}
       
@@ -163,16 +158,11 @@ app.get("/api/artist/:id", async (req, res) => {
     
     let thumbnailUrl = '';
     try {
-       const deezerRes = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artistInfo.artistName)}&limit=1`).then(r => r.json());
-       if (deezerRes.data && deezerRes.data.length > 0 && deezerRes.data[0].picture_medium) {
-          thumbnailUrl = deezerRes.data[0].picture_medium;
-       } else {
-         const lookup = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=album&limit=1`).then(r => r.json());
+       const lookup = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=album&limit=1`).then(r => r.json());
          const album = lookup.results?.find((r: any) => r.wrapperType === 'collection');
          if (album && album.artworkUrl100) {
             thumbnailUrl = album.artworkUrl100.replace('100x100bb', '300x300bb');
          }
-       }
     } catch(e) {}
     
     res.json({
@@ -370,8 +360,26 @@ app.get("/api/radio", async (req, res) => {
 
 app.get("/api/ytlyrics", async (req, res) => {
   try {
-    const q = req.query.q;
+    const q = (req.query.q || '') + '';
+    const trackName = (req.query.track || '') + '';
+    const artistName = (req.query.artist || '') + '';
+    
+    try {
+       const url = `https://lrclib.net/api/search?track_name=${encodeURIComponent(trackName || q)}&artist_name=${encodeURIComponent(artistName)}`;
+       const response = await fetch(url);
+       const data = await response.json();
+       if (data && data.length > 0) {
+           const synced = data.find((t) => t.syncedLyrics);
+           if (synced && synced.syncedLyrics) {
+               return res.json({ lyrics: synced.syncedLyrics });
+           } else if (data[0].plainLyrics) {
+               return res.json({ lyrics: data[0].plainLyrics });
+           }
+       }
+    } catch (e) {}
+
     if (process.env.GEMINI_API_KEY) {
+      const { GoogleGenAI } = require("@google/genai");
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
@@ -379,7 +387,7 @@ app.get("/api/ytlyrics", async (req, res) => {
       });
       res.json({ lyrics: response.text?.trim() });
     } else {
-      res.json({ lyrics: "AI not enabled for lyrics." });
+      res.json({ lyrics: "No lyrics found." });
     }
   } catch (e) {
     res.json({ error: "Lyrics failed" });

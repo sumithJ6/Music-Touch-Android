@@ -1,6 +1,6 @@
 {
   "short_name": "Music Touch",
-  "name": "Music Touch - Premium Portal",
+  "name": "Music Touch",
   "icons": [
     {
       "src": "icon.svg",
@@ -10,8 +10,8 @@
     }
   ],
   "start_url": "/",
-  "background_color": "#09090b",
-  "theme_color": "#2563eb",
+  "background_color": "#1e1d1a",
+  "theme_color": "#5e7a67",
   "display": "standalone",
   "orientation": "portrait"
 }

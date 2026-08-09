@@ -328,7 +328,7 @@ export function LandingPages({ onEnterApp, onSaveProfile, showToast }: LandingPa
                     <Check className="w-3 h-3 text-[var(--text-on-accent)] absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition" />
                   </div>
                   <span className="text-xs text-[var(--text-secondary)] leading-tight flex-1 group-hover:text-[var(--text-primary)] transition">
-                    I agree to the <strong className="text-[var(--accent)] hover:underline" onClick={(e) => { e.preventDefault(); setRoute('terms'); }}>Terms of Service</strong>. This app is for personal, educational use only.
+                    I agree to the <strong className="text-[var(--accent)] hover:underline" onClick={(e) => { e.preventDefault(); window.location.href = '/terms'; }}>Terms of Service</strong>. This app is for personal, educational use only.
                   </span>
                 </label>
                 <label className="flex items-start gap-2.5 cursor-pointer group">
@@ -338,7 +338,7 @@ export function LandingPages({ onEnterApp, onSaveProfile, showToast }: LandingPa
                     <Check className="w-3 h-3 text-[var(--text-on-accent)] absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition" />
                   </div>
                   <span className="text-xs text-[var(--text-secondary)] leading-tight flex-1 group-hover:text-[var(--text-primary)] transition">
-                    I agree to the <strong className="text-[var(--accent)] hover:underline" onClick={(e) => { e.preventDefault(); setRoute('privacy'); }}>Privacy Policy</strong>.
+                    I agree to the <strong className="text-[var(--accent)] hover:underline" onClick={(e) => { e.preventDefault(); window.location.href = '/privacy'; }}>Privacy Policy</strong>.
                   </span>
                 </label>
               </div>

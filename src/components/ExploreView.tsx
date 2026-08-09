@@ -5,6 +5,7 @@ import { Sparkles, TrendingUp, Music, Compass, Play, Plus, ListMusic, BrainCircu
 import { getArtistName } from '../utils';
 
 interface ExploreViewProps {
+  config?: { isBlank: boolean, bgUrl: string, bgColor: string, showRecommendations: boolean };
  onPlayTrack: (track: YTSong) => void;
  onAddToQueue: (track: YTSong) => void;
   onArtistClick?: (id: string) => void;
@@ -12,7 +13,7 @@ interface ExploreViewProps {
  activityLog: ActivityLogItem[];
 }
 
-export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, onArtistClick }: ExploreViewProps) {
+export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, onArtistClick, config }: ExploreViewProps) {
  const [exploreData, setExploreData] = useState<YTSong[]>([]);
  const [aiRecommendations, setAiRecommendations] = useState<YTSong[]>([]);
  const [isAiLoading, setIsAiLoading] = useState(false);

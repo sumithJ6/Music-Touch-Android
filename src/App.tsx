@@ -17,6 +17,7 @@ import { ArtistView } from './components/ArtistView';
 import { ShareDialog } from './components/ShareDialog';
 import { PrivateServerView } from './components/PrivateServerView';
 import { AdminView } from './components/AdminView';
+import { PrivacyPolicyView, TermsView } from './components/LegalViews';
 import { EntrancePolicyModal } from './components/EntrancePolicyModal';
 import { DeviceSyncModal } from './components/DeviceSyncModal';
 import { AuthModal } from './components/AuthModal';
@@ -64,6 +65,17 @@ export default function App() {
   const [sleepSecondsLeft, setSleepSecondsLeft] = useState<number | null>(null);
   const [sleepTimerOption, setSleepTimerOption] = useState<number>(0);
   const [aiEnabled, setAiEnabled] = useState(false);
+  const [exploreConfig, setExploreConfig] = useState<{ isBlank: boolean, bgUrl: string, bgColor: string, showRecommendations: boolean }>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('explore_config') || '{"isBlank":false,"bgUrl":"","bgColor":"","showRecommendations":true}');
+    } catch {
+      return { isBlank: false, bgUrl: '', bgColor: '', showRecommendations: true };
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem('explore_config', JSON.stringify(exploreConfig));
+  }, [exploreConfig]);
   
   
   
@@ -425,6 +437,13 @@ useEffect(() => {
     setViewMode('artist');
   };
 
+  if (window.location.pathname === '/privacy') {
+    return <PrivacyPolicyView />;
+  }
+  if (window.location.pathname === '/terms') {
+    return <TermsView />;
+  }
+
   if (!enteredApp) {
     return <LandingPages onEnterApp={handleEnterApp} onSaveProfile={handleSaveProfile} showToast={showToast} />;
   }
@@ -481,6 +500,7 @@ useEffect(() => {
               history={history.map(h => h.song)}
               activityLog={history}
               onArtistClick={handleArtistClick}
+              config={exploreConfig}
             />
           )}
           

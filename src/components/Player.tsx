@@ -97,7 +97,48 @@ export function Player({
   useEffect(() => {
     setPlayed(0);
     setLyrics('');
-  }, [currentTrack?.videoId]);
+
+    if ('mediaSession' in navigator && currentTrack) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: currentTrack.name,
+        artist: getArtistName(currentTrack.artist),
+        album: currentTrack.album?.name || '',
+        artwork: currentTrack.thumbnails?.map(t => ({
+          src: t.url,
+          sizes: `${t.width}x${t.height}`,
+          type: 'image/jpeg'
+        })) || []
+      });
+    }
+  }, [currentTrack]);
+
+  useEffect(() => {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.setActionHandler('play', () => onSetIsPlaying(true));
+      navigator.mediaSession.setActionHandler('pause', () => onSetIsPlaying(false));
+      navigator.mediaSession.setActionHandler('previoustrack', onPrevious || null);
+      navigator.mediaSession.setActionHandler('nexttrack', onNext || null);
+      navigator.mediaSession.setActionHandler('seekto', (details) => {
+        if (details.seekTime !== undefined) {
+           setPlayed(details.seekTime);
+           setSeekTo(details.seekTime);
+           onPositionChange(details.seekTime);
+           setTimeout(() => setSeekTo(undefined), 100);
+        }
+      });
+    }
+    
+    // Cleanup
+    return () => {
+      if ('mediaSession' in navigator) {
+         navigator.mediaSession.setActionHandler('play', null);
+         navigator.mediaSession.setActionHandler('pause', null);
+         navigator.mediaSession.setActionHandler('previoustrack', null);
+         navigator.mediaSession.setActionHandler('nexttrack', null);
+         navigator.mediaSession.setActionHandler('seekto', null);
+      }
+    };
+  }, [onSetIsPlaying, onPrevious, onNext]);
 
   useEffect(() => {
     if (activeTab === 'lyrics' && !lyrics && currentTrack) {
@@ -169,8 +210,8 @@ export function Player({
                 ? (isVideoFullscreen
                     ? 'inset-0 w-full h-full z-[60] bg-black'
                     : 'top-20 left-1/2 -translate-x-1/2 w-[90%] md:w-[60%] max-w-4xl aspect-video rounded-xl shadow-2xl opacity-100')
-               : 'opacity-0 pointer-events-none w-0 h-0')
-           : (isVideoHidden ? 'opacity-0 pointer-events-none w-0 h-0' : 'bottom-40 md:bottom-28 right-4 w-56 md:w-72 aspect-video rounded-lg shadow-xl opacity-100 pointer-events-auto border border-[var(--border-str)] bg-black overflow-hidden')
+               : 'opacity-0 pointer-events-none fixed -left-[9999px] w-[300px] aspect-video')
+           : (isVideoHidden ? 'opacity-0 pointer-events-none fixed -left-[9999px] w-[300px] aspect-video' : 'bottom-40 md:bottom-28 right-4 w-56 md:w-72 aspect-video rounded-lg shadow-xl opacity-100 pointer-events-auto border border-[var(--border-str)] bg-black overflow-hidden')
         }`}
         style={!isNowPlayingOpen && !isVideoHidden ? { transform: `translate(${miniPos.x}px, ${miniPos.y}px)`, touchAction: 'none' } : {}}
       >

@@ -95,6 +95,7 @@ export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChan
         disablekb: 1,
         fs: 0,
         rel: 0,
+        playsinline: 1,
         origin: window.location.origin
       },
       events: {

@@ -295,9 +295,11 @@ useEffect(() => {
       params.set('play', currentTrack.videoId);
     }
     
-    const newUrl = `${window.location.pathname}?${params.toString()}`;
+    const searchString = params.toString();
+    const newUrl = searchString ? `${window.location.pathname}?${searchString}` : window.location.pathname;
+    
     // Prevent infinite loop by checking if it actually changed
-    if (window.location.search !== `?${params.toString()}` && params.toString() !== '') {
+    if (window.location.search !== `?${searchString}` && !(window.location.search === '' && searchString === '')) {
       window.history.replaceState(null, '', newUrl); // replaceState is smoother than pushState for rapid changes
     } else if (params.toString() === '' && window.location.search !== '') {
       window.history.replaceState(null, '', window.location.pathname);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Database, Trash2, ShieldCheck, PieChart, Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit, User, Smartphone, Sliders, RefreshCw } from 'lucide-react';
+import { Compass, Shield, Database, Trash2, ShieldCheck, PieChart, Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit, User, Smartphone, Sliders, RefreshCw } from 'lucide-react';
 import { PlayActivityInfo } from '../types';
 
 interface SettingsViewProps {

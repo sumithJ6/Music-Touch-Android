@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Smartphone, RefreshCw, Check, AlertCircle, Key, ArrowRight, X, Copy, FileText, Download } from 'lucide-react';
+import { Smartphone, RefreshCw, Check, AlertCircle, Key, ArrowRight, X, Copy, FileText } from 'lucide-react';
 
 interface DeviceSyncModalProps {
   isOpen: boolean;
@@ -368,7 +368,6 @@ export function DeviceSyncModal({
             {/* Import Section */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
                 Option B: Paste JSON String from Other Device
               </label>
               <textarea

@@ -6,6 +6,7 @@ import { TrackList } from './TrackList';
 
 interface PlaylistsViewProps {
  onOpenHistory?: () => void;
+ onOpenRadio?: () => void;
  playlists: YTPlaylist[];
  onPlayPlaylist: (playlist: YTPlaylist) => void;
  onCreatePlaylist: (name: string, description?: string) => void;
@@ -28,6 +29,7 @@ interface PlaylistsViewProps {
 
 export function PlaylistsView({
  onOpenHistory,
+ onOpenRadio,
  playlists,
  onPlayPlaylist,
  onCreatePlaylist,
@@ -482,6 +484,39 @@ export function PlaylistsView({
  </div>
  ) : (
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+ 
+ {/* History Card */}
+ {onOpenHistory && (
+ <div
+ onClick={onOpenHistory}
+ className="group bg-[var(--surface-raised)]/60 hover:bg-[var(--border-str)]/80 border border-[var(--border-str)] rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-[var(--accent)]/20 shadow-md hover:shadow-[var(--accent)]/2 transition-all duration-300 relative overflow-hidden"
+ >
+ <div className="w-16 h-16 rounded-xl shadow group-hover:scale-105 transition-transform duration-300 bg-[var(--accent)]/20 flex items-center justify-center shrink-0">
+ <History className="w-8 h-8 text-[var(--accent)]" />
+ </div>
+ <div className="flex-1 min-w-0">
+ <h4 className="text-[var(--text-primary)] text-sm font-bold leading-tight group-hover:text-[var(--accent)] transition-colors">History</h4>
+ <p className="text-[var(--text-muted)] text-xs mt-0.5">Your recently played tracks</p>
+ </div>
+ </div>
+ )}
+
+ {/* Song Radio Card */}
+ {onOpenRadio && (
+ <div
+ onClick={onOpenRadio}
+ className="group bg-[var(--surface-raised)]/60 hover:bg-[var(--border-str)]/80 border border-[var(--border-str)] rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-[var(--accent)]/20 shadow-md hover:shadow-[var(--accent)]/2 transition-all duration-300 relative overflow-hidden"
+ >
+ <div className="w-16 h-16 rounded-xl shadow group-hover:scale-105 transition-transform duration-300 bg-[var(--accent)]/20 flex items-center justify-center shrink-0">
+ <Sparkles className="w-8 h-8 text-[var(--accent)]" />
+ </div>
+ <div className="flex-1 min-w-0">
+ <h4 className="text-[var(--text-primary)] text-sm font-bold leading-tight group-hover:text-[var(--accent)] transition-colors">Song Radio</h4>
+ <p className="text-[var(--text-muted)] text-xs mt-0.5">Your AI-generated stations</p>
+ </div>
+ </div>
+ )}
+
  {playlists.map((playlist, idx) => {
  const firstImage = playlist.id === 'liked_songs' ? '/icon.svg' : playlist.songs[0]?.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop';
  return (

@@ -10,10 +10,13 @@ interface ExploreViewProps {
  onAddToQueue: (track: YTSong) => void;
   onArtistClick?: (id: string) => void;
  history: YTSong[];
+  playlists?: any[];
+  onAddToPlaylist?: (track: any, playlistId: string) => void;
+  onCreatePlaylistWithTrack?: (track: any) => void;
  activityLog: ActivityLogItem[];
 }
 
-export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, onArtistClick, config }: ExploreViewProps) {
+export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, onArtistClick, config, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: ExploreViewProps) {
  const [exploreData, setExploreData] = useState<YTSong[]>([]);
  const [aiRecommendations, setAiRecommendations] = useState<YTSong[]>([]);
  const [isAiLoading, setIsAiLoading] = useState(false);

@@ -122,7 +122,7 @@ export function AuthModal({
             ) : (
               <>
                 <h3 className="text-lg font-bold text-[var(--text-primary)]">1. Data Collection & Usage</h3>
-                <p>We value your privacy. We collect only the information necessary to provide you with the application's core functionality, such as your username, PIN, and usage data (e.g., listening history, downloaded tracks, and playlists).</p>
+                <p>We value your privacy. We collect only the information necessary to provide you with the application's core functionality, such as your username, PIN, and usage data (e.g., listening history, and playlists).</p>
                 
                 <h3 className="text-lg font-bold text-[var(--text-primary)]">2. No Third-Party Affiliation</h3>
                 <p><strong>IMPORTANT DISCLAIMER:</strong> We are strictly NOT affiliated, associated, authorized, endorsed by, or in any way officially connected with YouTube, Google, Spotify, Apple, or any other third-party services. All data sourced is for personal, non-commercial use.</p>

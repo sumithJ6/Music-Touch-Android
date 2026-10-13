@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Search, History, Settings, Sparkles, Download, Library, Disc, Compass, PanelLeftClose, PanelLeftOpen, Smartphone, User, Heart } from 'lucide-react';
+import { Search, History, Settings, Sparkles, Library, Disc, Compass, PanelLeftClose, PanelLeftOpen, Smartphone, User, Heart } from 'lucide-react';
 
 interface SidebarProps {
-  viewMode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private';
-  setViewMode: (mode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private') => void;
+  viewMode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'private';
+  setViewMode: (mode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'private') => void;
   queueLength: number;
   onOpenSettings: () => void;
   sleepSecondsLeft: number | null;

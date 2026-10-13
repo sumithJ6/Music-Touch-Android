@@ -14,7 +14,7 @@ export function PrivacyPolicyView() {
         </h1>
         <div className="space-y-4 text-[var(--text-secondary)] leading-relaxed">
           <h3 className="text-lg font-bold text-[var(--text-primary)] mt-6">1. Data Collection & Usage</h3>
-          <p>We value your privacy. We collect only the information necessary to provide you with the application's core functionality, such as your username, PIN, and usage data (e.g., listening history, downloaded tracks, and playlists).</p>
+          <p>We value your privacy. We collect only the information necessary to provide you with the application's core functionality, such as your username, PIN, and usage data (e.g., listening history, and playlists).</p>
           
           <h3 className="text-lg font-bold text-[var(--text-primary)] mt-6">2. Data Storage</h3>
           <p>Your data is primarily stored locally on your device using IndexedDB and LocalStorage. When using the "Private Server" feature, data is synchronized securely with your configured remote database.</p>

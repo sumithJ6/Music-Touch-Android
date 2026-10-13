@@ -28,8 +28,24 @@ export default function App() {
   const [enteredApp, setEnteredApp] = useState(false);
   const [userProfile, setUserProfile] = useState<{ username: string; pin: string } | null>(null);
 
-  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'liked' | 'queue' | 'history' | 'downloads' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin'>('explore');
-  const [currentTrack, setCurrentTrack] = useState<YTSong | null>(null);
+    const [radioTracks, setRadioTracks] = useState<{ title: string; tracks: YTSong[] } | null>(null);
+  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin'>('explore');
+  const [currentTrack, setCurrentTrack] = useState<YTSong | null>(() => {
+    try {
+      const stored = localStorage.getItem('last_played_track');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [initialPosition] = useState<number>(() => {
+    try {
+      return parseFloat(localStorage.getItem('last_playback_position') || '0');
+    } catch {
+      return 0;
+    }
+  });
   const [isPlaying, setIsPlaying] = useState(false);
   const [queue, setQueue] = useState<YTSong[]>([]);
   const [history, setHistory] = useState<ActivityLogItem[]>([]);
@@ -58,8 +74,8 @@ export default function App() {
     });
   };
   const [privacyMode, setPrivacyMode] = useState(false);
-  const [downloadedIds, setDownloadedIds] = useState<string[]>([]);
   const [playlists, setPlaylists] = useState<YTPlaylist[]>([]);
+  const [createPlaylistTrack, setCreatePlaylistTrack] = useState<YTSong | null>(null);
   const [isQueueVisible, setIsQueueVisible] = useState(false);
   const [volume, setVolume] = useState(1);
   const [sleepSecondsLeft, setSleepSecondsLeft] = useState<number | null>(null);
@@ -120,6 +136,12 @@ export default function App() {
 
   
   useEffect(() => {
+    if (currentTrack) {
+      localStorage.setItem('last_played_track', JSON.stringify(currentTrack));
+    }
+  }, [currentTrack]);
+
+  useEffect(() => {
     let active = true;
     const fetchAutoQueue = async () => {
       if (queue.length < 2 && currentTrack) {
@@ -175,8 +197,6 @@ useEffect(() => {
       if (stH) setHistory(JSON.parse(stH));
       const stP = localStorage.getItem('music_playlists');
       if (stP) setPlaylists(JSON.parse(stP));
-      const stD = localStorage.getItem('music_downloadedIds');
-      if (stD) setDownloadedIds(JSON.parse(stD));
     } catch (e) {}
   }, []);
 
@@ -312,6 +332,24 @@ useEffect(() => {
     setToastMsg(msg);
   };
 
+      const handleCreatePlaylistWithTrack = (t: YTSong) => {
+    setCreatePlaylistTrack(t);
+  };
+
+  const submitCreatePlaylistWithTrack = (name: string, description?: string) => {
+    if (!createPlaylistTrack) return;
+    const id = 'local_' + Date.now().toString();
+    setPlaylists(prev => [...prev, { id, name: name || 'New Playlist', description, songs: [createPlaylistTrack], createdAt: Date.now(), isLocal: true }]);
+    showToast(`Playlist "${name}" created with ${createPlaylistTrack.name}`);
+    setCreatePlaylistTrack(null);
+  };
+
+  const handleCreatePlaylistWithTracks = (name: string, description: string | undefined, tracks: YTSong[]) => {
+    const id = Date.now().toString();
+    setPlaylists(prev => [...prev, { id, name, description, songs: tracks, createdAt: Date.now() }]);
+    showToast(`Created playlist: ${name}`);
+  };
+
   const handlePlayTrack = (track: YTSong, autoQueue: boolean = true) => {
     logAction('play', { name: track.name, artistName: getArtistName(track.artist), videoId: track.videoId });
     setCurrentTrack(track);
@@ -352,13 +390,13 @@ useEffect(() => {
   const handleStartRadio = async (track: YTSong) => {
     showToast('Starting radio for ' + track.name + '...');
     try {
-      const artistName = getArtistName(track.artist);
+      const artistName = Array.isArray(track.artist) ? track.artist[0]?.name : track.artist?.name || 'Unknown Artist';
       const res = await fetch(`/api/radio?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artistName)}`);
       const data = await res.json();
       if (data.results && data.results.length > 0) {
-        setQueue(data.results);
-        handlePlayTrack(track); // Start playing the track, the queue acts as "Up Next"
-        showToast('Radio started');
+        setRadioTracks({ title: `${track.name} Radio`, tracks: data.results });
+        setViewMode('radio');
+        showToast('Radio generated');
       } else {
         showToast('Could not find radio tracks');
       }
@@ -367,11 +405,22 @@ useEffect(() => {
     }
   };
 
-  const handleMoreLikeThis = (track: YTSong) => {
-    const artistName = getArtistName(track.artist);
-    setSearchQuery(artistName);
-    setViewMode('search');
-    showToast(`Finding more from ${artistName}`);
+  const handleMoreLikeThis = async (track: YTSong) => {
+    showToast('Finding similar tracks to ' + track.name + '...');
+    try {
+      const artistName = Array.isArray(track.artist) ? track.artist[0]?.name : track.artist?.name || 'Unknown Artist';
+      const res = await fetch(`/api/radio?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artistName)}`);
+      const data = await res.json();
+      if (data.results && data.results.length > 0) {
+        setRadioTracks({ title: `More Like ${track.name}`, tracks: data.results });
+        setViewMode('radio');
+        showToast('Found similar tracks');
+      } else {
+        showToast('Could not find similar tracks');
+      }
+    } catch (e) {
+      showToast('Failed to find similar tracks');
+    }
   };
 
   
@@ -533,7 +582,7 @@ useEffect(() => {
                 }));
                 showToast(`Added to playlist`);
               }}
-              onCreatePlaylistWithTrack={(t) => showToast('Created playlist with ' + t.name)}
+              onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
               hasSearched={true}
             />
           )}
@@ -650,6 +699,12 @@ useEffect(() => {
               onAlbumClick={handleAlbumClick}
               onArtistClick={handleArtistClick}
                      queue={queue}
+                     playlists={playlists}
+                     onAddToPlaylist={(t, pId) => {
+                       setPlaylists(prev => prev.map(p => p.id === pId ? { ...p, songs: [...p.songs, t] } : p));
+                       showToast("Added to playlist");
+                     }}
+                     onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
                      currentTrackIndex={null}
                      onPlay={(i) => {
                        const track = queue[i];
@@ -658,14 +713,7 @@ useEffect(() => {
                      }}
                      onReorder={setQueue}
                      onRemove={(i) => setQueue(prev => prev.filter((_, idx) => idx !== i))}
-                     playlists={playlists}
-                     onAddToPlaylist={(t, pId) => {
-                        setPlaylists(prev => prev.map(p => {
-                          if (p.id === pId) return { ...p, songs: [...p.songs, t] };
-                          return p;
-                        }));
-                        showToast('Added to playlist');
-                     }}
+
                    />
                  </div>
                )}
@@ -702,11 +750,7 @@ useEffect(() => {
                     }));
                     showToast("Added to playlist");
                   }}
-                  onCreatePlaylistWithTrack={(t) => {
-                    const id = Date.now().toString();
-                    setPlaylists(prev => [...prev, { id, name: 'New Playlist', songs: [t], createdAt: Date.now() }]);
-                    showToast("Created playlist");
-                  }}
+                  onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
                   onAlbumClick={handleAlbumClick}
                   onArtistClick={handleArtistClick}
                 />
@@ -716,6 +760,36 @@ useEffect(() => {
                 </div>
               )}
             </div>
+          )}
+
+                    {viewMode === 'radio' && (
+             <div className="max-w-4xl mx-auto pb-24">
+               <div className="flex items-center justify-between mb-8">
+                 <h2 className="text-3xl font-black text-[var(--text-primary)]">{radioTracks?.title || 'Song Radio'}</h2>
+               </div>
+               {!radioTracks || radioTracks.tracks.length === 0 ? (
+                 <div className="text-center py-20 bg-[var(--surface-raised)] rounded-2xl border border-[var(--border-str)]">
+                   <div className="text-[var(--text-muted)]">No radio session active. Start a radio from any track!</div>
+                 </div>
+               ) : (
+                 <div className="bg-[var(--surface-raised)] rounded-2xl border border-[var(--border-str)] overflow-hidden">
+                   <TrackList
+                     tracks={radioTracks.tracks}
+                     currentTrackId={currentTrack?.videoId}
+                     onPlay={(track, idx) => {
+                       handlePlayTrack(track);
+                       setQueue(radioTracks.tracks.slice(idx + 1));
+                     }}
+                     onAddToQueue={handleAddToQueue}
+                     onStartRadio={handleStartRadio}
+                     onMoreLikeThis={handleMoreLikeThis}
+
+                     onAlbumClick={handleAlbumClick}
+                     onArtistClick={handleArtistClick}
+                   />
+                 </div>
+               )}
+             </div>
           )}
 
           {viewMode === 'history' && (
@@ -816,7 +890,10 @@ useEffect(() => {
             queue={queue}
             volume={volume}
             onVolumeChange={(vol) => setVolume(vol)}
-            onPositionChange={(time) => {}}
+            onPositionChange={(time) => {
+              localStorage.setItem('last_playback_position', time.toString());
+            }}
+            initialPosition={initialPosition}
             onArtistClick={handleArtistClick}
           />
         )}
@@ -832,6 +909,12 @@ useEffect(() => {
               onAlbumClick={handleAlbumClick}
               onArtistClick={handleArtistClick}
                 queue={queue}
+                     playlists={playlists}
+                     onAddToPlaylist={(t, pId) => {
+                       setPlaylists(prev => prev.map(p => p.id === pId ? { ...p, songs: [...p.songs, t] } : p));
+                       showToast("Added to playlist");
+                     }}
+                     onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
                 currentTrackIndex={null}
                 onPlay={(i) => {
                   const track = queue[i];

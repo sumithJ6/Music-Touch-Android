@@ -42,16 +42,22 @@ export function Player({
   onArtistClick,
   onToggleLike,
   isLiked,
-  queue = []
+  queue = [],
+  initialPosition
 }: PlayerProps) {
-  const [played, setPlayed] = useState(0);
+  const [played, setPlayed] = useState(initialPosition || 0);
+  const isFirstMount = useRef(true);
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
-  const [seekTo, setSeekTo] = useState<number | undefined>(undefined);
+  const [seekTo, setSeekTo] = useState<number | undefined>(initialPosition);
   const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'video' | 'upnext' | 'lyrics'>('video');
   const [lyrics, setLyrics] = useState<string>('');
   const [lyricsLoading, setLyricsLoading] = useState(false);
+
+  useEffect(() => {
+    onPositionChange(played);
+  }, [played, onPositionChange]);
 
   const parsedLyrics = useMemo(() => {
     if (!lyrics) return [];
@@ -95,7 +101,18 @@ export function Player({
   const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
 
   useEffect(() => {
-    setPlayed(0);
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      if (initialPosition) {
+         setPlayed(initialPosition);
+         setSeekTo(initialPosition);
+         setTimeout(() => setSeekTo(undefined), 500);
+      }
+    } else {
+      setPlayed(0);
+      setSeekTo(0);
+      setTimeout(() => setSeekTo(undefined), 500);
+    }
     setLyrics('');
 
     if ('mediaSession' in navigator && currentTrack) {
@@ -195,8 +212,7 @@ export function Player({
     setIsDragging(false);
     e.currentTarget.releasePointerCapture(e.pointerId);
   };
-  const [isVideoHidden, setIsVideoHidden] = useState(false);
-
+  
   const albumArtUrl = currentTrack.thumbnails?.[1]?.url || currentTrack.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&q=80&w=100&h=100';
 
   return (
@@ -211,11 +227,11 @@ export function Player({
                     ? 'inset-0 w-full h-full z-[60] bg-black'
                     : 'top-20 left-1/2 -translate-x-1/2 w-[90%] md:w-[60%] max-w-4xl aspect-video rounded-xl shadow-2xl opacity-100')
                : 'opacity-0 pointer-events-none fixed -left-[9999px] w-[300px] aspect-video')
-           : (isVideoHidden ? 'opacity-0 pointer-events-none fixed -left-[9999px] w-[300px] aspect-video' : 'bottom-40 md:bottom-28 right-4 w-56 md:w-72 aspect-video rounded-lg shadow-xl opacity-100 pointer-events-auto border border-[var(--border-str)] bg-black overflow-hidden')
+           : 'bottom-40 md:bottom-28 right-4 w-[360px] max-w-[calc(100vw-32px)] aspect-video min-h-[200px] rounded-lg shadow-xl opacity-100 pointer-events-auto border border-[var(--border-str)] bg-black overflow-hidden'
         }`}
-        style={!isNowPlayingOpen && !isVideoHidden ? { transform: `translate(${miniPos.x}px, ${miniPos.y}px)`, touchAction: 'none' } : {}}
+        style={!isNowPlayingOpen ? { transform: `translate(${miniPos.x}px, ${miniPos.y}px)`, touchAction: 'none' } : {}}
       >
-        {!isNowPlayingOpen && !isVideoHidden && (
+        {!isNowPlayingOpen && (
            <div 
              className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-black/80 to-transparent z-[62] flex items-center justify-between px-2 cursor-move group/drag"
              onPointerDown={handlePointerDown}
@@ -224,9 +240,7 @@ export function Player({
              onPointerCancel={handlePointerUp}
            >
               <GripHorizontal className="w-4 h-4 text-white/50 group-hover/drag:text-white mx-auto" />
-              <button onClick={() => setIsVideoHidden(true)} className="absolute right-1 p-1 text-white/50 hover:text-white rounded-full bg-black/20 hover:bg-black/50">
-                <X className="w-3 h-3" />
-              </button>
+              
            </div>
         )}
         <YouTubeEmbed 
@@ -365,7 +379,7 @@ export function Player({
         </div>
         
         <div className="flex items-center gap-3 md:gap-4 w-1/3 min-w-[200px]">
-          <div className="relative group cursor-pointer" onClick={() => { if (isVideoHidden) { setIsVideoHidden(false); } else { setIsNowPlayingOpen(true); } }}>
+          <div className="relative group cursor-pointer" onClick={() => setIsNowPlayingOpen(true)}>
             <img src={albumArtUrl} alt="Album Art" className={`w-12 h-12 md:w-14 md:h-14 rounded-lg object-cover shadow-sm transition-all ${isNowPlayingOpen ? 'opacity-0' : 'opacity-100 group-hover:brightness-50'}`} />
             {!isNowPlayingOpen && (
               <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">

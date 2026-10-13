@@ -17,8 +17,6 @@ interface OptionsScreenModalProps {
   onStartRadio?: (track: YTSong) => void;
   onMoreLikeThis?: (track: YTSong) => void;
   onRemove?: (track: YTSong) => void;
-  downloadedIds?: string[];
-  onDownload?: (track: YTSong) => void;
   playlists?: YTPlaylist[];
   onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
   onRemoveFromPlaylist?: (track: YTSong, playlistId: string) => void;
@@ -38,8 +36,6 @@ export function OptionsScreenModal({
   onStartRadio,
   onMoreLikeThis,
   onRemove,
-  downloadedIds = [],
-  onDownload,
   playlists = [],
   onAddToPlaylist,
   onRemoveFromPlaylist,
@@ -77,7 +73,6 @@ export function OptionsScreenModal({
   const thumbnail = track.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=300&auto=format&fit=crop';
   const artistName = getArtistName(track.artist);
   const songTitle = cleanSongTitle(track.name);
-  const isDownloaded = downloadedIds.includes(track.videoId);
 
   const handleShare = (e: React.MouseEvent) => {
     e.stopPropagation();

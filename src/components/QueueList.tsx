@@ -17,14 +17,15 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Play, GripVertical, Shuffle } from 'lucide-react';
+import { Play, GripVertical, Shuffle, Music, Radio } from 'lucide-react';
 import { YTSong, YTPlaylist } from '../types';
 import { TrackActionsMenu } from './TrackActionsMenu';
 import { getArtistName, cleanSongTitle } from '../utils';
 
 interface QueueListProps {
   queue: YTSong[];
-  currentTrackIndex: number | null;
+  currentTrack?: YTSong | null;
+  currentTrackIndex?: number | null;
   onPlay: (index: number) => void;
   onReorder: (newQueue: YTSong[]) => void;
   onRemove: (index: number) => void;
@@ -38,7 +39,8 @@ interface QueueListProps {
   onCreatePlaylistWithTrack?: (track: YTSong) => void;
 }
 
-interface SortableItemProps { key?: React.Key;
+interface SortableItemProps {
+  key?: React.Key;
   id: string;
   track: YTSong;
   idx: number;
@@ -138,10 +140,12 @@ function SortableItem({
               <Play className="w-4 h-4 text-[var(--text-muted)]" />
             </div>
           )}
+
           {/* Subtle overlay on hover with play icon */}
           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[1px]">
             <Play className="w-5 h-5 fill-white text-[var(--text-primary)] drop-shadow-md" />
           </div>
+
           {/* Small mobile EQ if current track */}
           {isCurrent && (
             <div className="absolute inset-0 bg-black/50 sm:hidden flex items-center justify-center">
@@ -153,6 +157,7 @@ function SortableItem({
             </div>
           )}
         </div>
+
         <div className="flex-1 min-w-0 pr-2">
           <h4 className={`text-sm sm:text-base font-bold truncate tracking-tight ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)] transition'}`} title={track.name}>
             {cleanSongTitle(track.name)}
@@ -185,12 +190,15 @@ function SortableItem({
 
 export function QueueList({
   queue,
+  currentTrack,
   currentTrackIndex,
   onPlay,
   onReorder,
   onRemove,
   onStartRadio,
   onMoreLikeThis,
+  onAlbumClick,
+  onArtistClick,
   onShuffle,
   playlists = [],
   onAddToPlaylist = () => {},
@@ -213,9 +221,15 @@ export function QueueList({
     })
   );
 
+  const formatTime = (seconds?: number) => {
+    if (!seconds) return '--:--';
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
-
     if (over && active.id !== over.id) {
       const oldIndex = queue.findIndex((t, i) => `${t.videoId}-${i}` === active.id);
       const newIndex = queue.findIndex((t, i) => `${t.videoId}-${i}` === over.id);
@@ -227,10 +241,12 @@ export function QueueList({
     }
   };
 
-  if (queue.length === 0) {
+  if (!currentTrack && queue.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-[var(--text-muted)] flex-1">
-        <p>The queue is currently empty.</p>
+        <Music className="w-10 h-10 mb-3 opacity-30" />
+        <p className="font-semibold text-sm">The queue is currently empty.</p>
+        <p className="text-xs text-[var(--text-secondary)] mt-1">Play an album, playlist, or song to start listening.</p>
       </div>
     );
   }
@@ -240,53 +256,139 @@ export function QueueList({
 
   return (
     <div className="px-1 sm:px-6 py-4 flex-1 overflow-y-auto pb-32 select-none">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
-          <h2 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">Play Queue</h2>
-          {onShuffle && queue.length > 1 && (
-            <button
-              onClick={onShuffle}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)] bg-[var(--accent)]/10 hover:bg-[var(--accent-hover)]/15 border border-[var(--accent)]/15 hover:border-[var(--accent)]/30 rounded-xl transition cursor-pointer shadow-sm active:scale-[0.98]"
-              title="Shuffle all tracks in the queue while preserving the playing track"
+      <div className="max-w-5xl mx-auto space-y-6">
+
+        {/* NOW PLAYING CARD */}
+        {currentTrack && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)] flex items-center gap-2">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--accent)]"></span>
+                </span>
+                Now Playing
+              </span>
+            </div>
+
+            <div className="group flex items-center p-3 rounded-2xl bg-[var(--surface-elevated)] border border-[var(--accent)]/30 shadow-md">
+              {/* Artwork + EQ animation */}
+              <div className="relative mr-3.5 shrink-0 overflow-hidden rounded-xl w-12 h-12 bg-black/40 shadow-sm">
+                {currentTrack.thumbnails?.[0]?.url ? (
+                  <img src={currentTrack.thumbnails[0].url} alt={currentTrack.name} className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <Music className="w-5 h-5 text-[var(--text-muted)]" />
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
+                  <div className="flex items-end space-x-0.5 h-4">
+                    <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                    <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                    <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Title & Artist */}
+              <div className="flex-1 min-w-0 pr-3">
+                <h4 className="text-sm sm:text-base font-bold text-[var(--accent)] truncate tracking-tight" title={currentTrack.name}>
+                  {cleanSongTitle(currentTrack.name)}
+                </h4>
+                <p 
+                  className={`text-xs sm:text-sm text-[var(--text-secondary)] font-medium truncate mt-0.5 ${onArtistClick ? 'hover:underline cursor-pointer' : ''}`}
+                  onClick={() => {
+                    if (onArtistClick && currentTrack.artist) {
+                      const aId = Array.isArray(currentTrack.artist) ? currentTrack.artist[0]?.artistId : currentTrack.artist?.artistId;
+                      if (aId) onArtistClick(aId);
+                    }
+                  }}
+                >
+                  {getArtistName(currentTrack.artist) || 'Unknown Artist'}
+                </p>
+              </div>
+
+              {/* Actions & Duration */}
+              <div className="flex items-center space-x-2 pr-1 shrink-0">
+                <TrackActionsMenu
+                  track={currentTrack}
+                  onStartRadio={onStartRadio ? () => onStartRadio(currentTrack) : undefined}
+                  onMoreLikeThis={onMoreLikeThis ? () => onMoreLikeThis(currentTrack) : undefined}
+                  playlists={playlists}
+                  onAddToPlaylist={onAddToPlaylist}
+                  onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
+                  isQueueRow={true}
+                />
+                <div className="w-9 sm:w-12 text-right text-[var(--text-secondary)] text-xs font-mono">
+                  {formatTime(currentTrack.duration)}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* UP NEXT / QUEUED SONGS */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[var(--border-subtle)]">
+            <h3 className="text-sm font-bold text-[var(--text-primary)] tracking-tight">
+              Next in Queue {queue.length > 0 ? `(${queue.length})` : ''}
+            </h3>
+            {onShuffle && queue.length > 1 && (
+              <button
+                onClick={onShuffle}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)] bg-[var(--accent)]/10 hover:bg-[var(--accent-hover)]/15 border border-[var(--accent)]/15 hover:border-[var(--accent)]/30 rounded-xl transition cursor-pointer shadow-sm active:scale-[0.98]"
+                title="Shuffle all upcoming tracks in the queue"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                <span>Shuffle Queue</span>
+              </button>
+            )}
+          </div>
+
+          {queue.length === 0 ? (
+            <div className="text-center py-8 px-4 text-[var(--text-muted)] text-xs bg-[var(--surface-raised)] rounded-2xl border border-[var(--border-str)]">
+              <Radio className="w-6 h-6 mx-auto mb-2 text-[var(--accent)]/60" />
+              <p className="font-semibold text-[var(--text-secondary)]">No more songs queued.</p>
+              <p className="mt-1">Autoplay will find similar tracks when the current song finishes.</p>
+            </div>
+          ) : (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
             >
-              <Shuffle className="w-3.5 h-3.5" />
-              <span>Shuffle Queue</span>
-            </button>
+              <SortableContext
+                items={items}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="space-y-2">
+                  {queue.map((track, idx) => {
+                    const id = `${track.videoId}-${idx}`;
+                    return (
+                      <SortableItem
+                        key={id}
+                        id={id}
+                        track={track}
+                        idx={idx}
+                        isCurrent={false}
+                        onPlay={onPlay}
+                        onRemove={onRemove}
+                        onStartRadio={onStartRadio}
+                        onMoreLikeThis={onMoreLikeThis}
+                        onAlbumClick={onAlbumClick}
+                        onArtistClick={onArtistClick}
+                        playlists={playlists}
+                        onAddToPlaylist={onAddToPlaylist}
+                        onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
+                      />
+                    );
+                  })}
+                </div>
+              </SortableContext>
+            </DndContext>
           )}
         </div>
 
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={items}
-            strategy={verticalListSortingStrategy}
-          >
-            <div className="space-y-2">
-              {queue.map((track, idx) => {
-                const id = `${track.videoId}-${idx}`;
-                return (
-                  <SortableItem
-                    key={id}
-                    id={id}
-                    track={track}
-                    idx={idx}
-                    isCurrent={idx === currentTrackIndex}
-                    onPlay={onPlay}
-                    onRemove={onRemove}
-                    onStartRadio={onStartRadio}
-                    onMoreLikeThis={onMoreLikeThis}
-                    playlists={playlists}
-                    onAddToPlaylist={onAddToPlaylist}
-                    onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
-                  />
-                );
-              })}
-            </div>
-          </SortableContext>
-        </DndContext>
       </div>
     </div>
   );

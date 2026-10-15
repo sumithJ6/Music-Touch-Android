@@ -105,9 +105,9 @@ export function PlaylistsView({
  }, [selectedPlaylist?.id]);
  
  // Public playlists states
- const [playlistSearchQuery, setPlaylistSearchQuery] = useState('');
- const [publicPlaylists, setPublicPlaylists] = useState<any[]>([]);
- const [isSearchingPublic, setIsSearchingPublic] = useState(false);
+ 
+ 
+ 
  const [isLoadingSongs, setIsLoadingSongs] = useState(false);
  
  const [savedAlbums, setSavedAlbums] = useState<any[]>([]);
@@ -127,63 +127,7 @@ export function PlaylistsView({
  };
  }, []);
 
- // Search public playlists from YTMusic API
- const handlePublicSearch = async (e: React.FormEvent) => {
- e.preventDefault();
- if (!playlistSearchQuery.trim()) return;
- setIsSearchingPublic(true);
- try {
- const res = await fetch(`/api/search/playlists?q=${encodeURIComponent(playlistSearchQuery.trim())}`);
- if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
- const data = await res.json();
- setPublicPlaylists(data);
- }
- } catch (e) {
- console.error('Failed to search public playlists:', e);
- } finally {
- setIsSearchingPublic(false);
- }
- };
-
- // Fetch songs of a public YTMusic playlist and open detail
- const handleSelectPublicPlaylist = async (pubPlaylist: any) => {
- setIsLoadingSongs(true);
- setViewPlaylistsMode('detail');
- try {
- const res = await fetch(`/api/playlist/${pubPlaylist.playlistId}/songs`);
- if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
- const videos = await res.json();
  
- // Convert VideoDetailed objects into YTSong structure
- const mappedSongs: YTSong[] = videos.map((v: any) => {
- const artistObj = v.artist ? { name: v.artist.name, browseId: v.artist.artistId || undefined } : { name: 'Unknown Artist' };
- return {
- type: 'SONG',
- videoId: v.videoId,
- name: v.name,
- artist: artistObj,
- duration: v.duration || 0,
- thumbnails: v.thumbnails || []
- };
- });
-
- setSelectedPlaylist({
- id: pubPlaylist.playlistId,
- name: pubPlaylist.name,
- description:`Global Music Catalog collection by ${pubPlaylist.artist?.name || 'Premium Catalog'}`,
- songs: mappedSongs,
- createdAt: Date.now(),
- isLocal: false,
- thumbnails: pubPlaylist.thumbnails,
- artistName: pubPlaylist.artist?.name || 'Curated'
- });
- }
- } catch (e) {
- console.error('Failed to fetch public playlist songs:', e);
- } finally {
- setIsLoadingSongs(false);
- }
- };
 
  const handleCreateSubmit = (e: React.FormEvent) => {
  e.preventDefault();
@@ -618,72 +562,10 @@ export function PlaylistsView({
  </div>
  )}
 
- {/* Discover Public Playlists from YouTube/Catalog section */}
- <div className="pt-8 border-t border-[var(--surface-raised)] space-y-4">
- <div>
- <h3 className="text-sm font-semibold tracking-wide text-[var(--text-muted)] uppercase flex items-center gap-2">
- <Search className="w-4 h-4 text-[var(--accent)]" />
- Explore Global Artisan Catalog
- </h3>
- <p className="text-[11px] text-[var(--text-secondary)] mt-1">Discover hand-crafted collections curated by global enthusiasts.</p>
- </div>
-
- <form onSubmit={handlePublicSearch} className="flex gap-2 max-w-xl">
- <input
- type="text"
- placeholder="E.g., acoustic morning, synthwave chill, jazz study..."
- value={playlistSearchQuery}
- onChange={(e) => setPlaylistSearchQuery(e.target.value)}
- className="flex-1 bg-[var(--surface-base)] border border-[var(--border-str)] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] transition-all font-medium"
- />
- <button
- type="submit"
- disabled={isSearchingPublic}
- className="flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-[var(--text-on-accent)] font-bold text-xs px-4 rounded-xl transition cursor-pointer shrink-0"
- >
- {isSearchingPublic ? (
- <Loader2 className="w-3.5 h-3.5 animate-spin" />
- ) : (
- <Search className="w-3.5 h-3.5" />
- )}
- <span>Search Catalog</span>
- </button>
- </form>
-
- {publicPlaylists.length > 0 ? (
- <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
- {publicPlaylists.map((pubPlaylist, idx) => {
- const fallbackImg = pubPlaylist.thumbnails?.[1]?.url || pubPlaylist.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop';
- return (
- <div
- key={`${pubPlaylist.playlistId}-${idx}`}
- onClick={() => handleSelectPublicPlaylist(pubPlaylist)}
- className="group bg-[var(--surface-raised)]/40 hover:bg-[var(--border-str)]/60 border border-[var(--border-str)] rounded-2xl p-4 flex gap-4 items-center cursor-pointer hover:border-[var(--accent)]/20 shadow-sm hover:shadow-[var(--accent)]/1 transition-all duration-300 text-left"
- >
- <img
- src={fallbackImg}
- alt={pubPlaylist.name}
- className="w-13 h-13 object-cover rounded-xl shadow group-hover:scale-105 transition-transform duration-300 shrink-0"
- referrerPolicy="no-referrer"
- />
- <div className="flex-1 min-w-0">
- <h4 className="text-[var(--text-primary)] text-xs sm:text-sm font-bold leading-tight group-hover:text-[var(--accent)] transition-colors">{pubPlaylist.name}</h4>
- <p className="text-[var(--text-muted)] text-[10px] sm:text-xs leading-tight font-medium mt-0.5">By {pubPlaylist.artist?.name || 'Curators'}</p>
- </div>
- </div>
- );
- })}
- </div>
- ) : (
- playlistSearchQuery && !isSearchingPublic && (
- <p className="text-xs text-[var(--text-muted)] italic">No search results shown. Try entering other terms above.</p>
- )
- )}
- </div>
-
- </div>
- ) : (
- /* PLAYLIST VIEW MODE: DETAIL VIEW */
+ 
+</div>
+) : (
+/* PLAYLIST VIEW MODE: DETAIL VIEW */
  <div className="space-y-6 animate-in fade-in zoom-in-99 duration-200">
  {/* Back button */}
  <button
@@ -697,7 +579,7 @@ export function PlaylistsView({
  {isLoadingSongs ? (
  <div className="flex flex-col items-center justify-center p-32 space-y-3">
  <Loader2 className="w-8 h-8 text-[var(--accent)] animate-spin" />
- <p className="text-xs text-[var(--text-secondary)] font-medium">Loading tracks from Global Music Catalog...</p>
+ <p className="text-xs text-[var(--text-secondary)] font-medium">Loading tracks...</p>
  </div>
  ) : selectedPlaylist ? (
  <div className="space-y-6">
@@ -714,7 +596,7 @@ export function PlaylistsView({
  />
  <div className="flex-1 flex flex-col justify-end text-center md:text-left min-w-0 mt-2">
  <span className="text-[10px] font-bold text-[var(--accent)] uppercase tracking-widest block bg-[var(--accent)]/10 border border-[var(--accent)]/15 py-0.5 px-2 rounded-full self-center md:self-start mb-2.5 shadow-sm">
- {selectedPlaylist.isLocal !== false ? 'Personal Vault' : 'Global Artisan Catalog'}
+ 'Personal Vault'
  </span>
  
   {isEditing ? (

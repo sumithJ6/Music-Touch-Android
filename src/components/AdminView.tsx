@@ -40,10 +40,10 @@ export interface RegisteredAccountItem {
 
 interface AdminViewProps {
   showToast: (msg: string) => void;
-  onOpenPrivateServer?: () => void;
+  
 }
 
-export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
+export function AdminView({ showToast }: AdminViewProps) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
@@ -396,15 +396,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {onOpenPrivateServer && (
-              <button
-                onClick={onOpenPrivateServer}
-                className="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-bold text-xs rounded-2xl transition shadow-lg shadow-[var(--accent)]/20 flex items-center gap-2 cursor-pointer"
-              >
-                <Key className="w-4 h-4" />
-                <span>Private AI Server</span>
-              </button>
-            )}
+            
             <button
               onClick={fetchAdminData}
               className="p-2.5 bg-[var(--surface-raised)] hover:bg-[var(--border-str)] border border-[var(--border-str)] text-[var(--text-primary)] hover:text-[var(--text-primary)] rounded-2xl transition cursor-pointer"
@@ -542,7 +534,7 @@ export function AdminView({ showToast, onOpenPrivateServer }: AdminViewProps) {
             <Server className="w-8 h-8 mx-auto opacity-40 text-[var(--accent)]" />
             <p className="font-bold text-[var(--text-primary)]">No user server requests submitted yet</p>
             <p className="max-w-md mx-auto text-[var(--text-muted)]">
-              When users submit a private server or web address request from their Private Server tab, it will appear here for you to manage, assign addresses, and provide notes.
+              When users submit a private server or web address request for private access, it will appear here for you to manage, assign addresses, and provide notes.
             </p>
           </div>
         ) : (

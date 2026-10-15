@@ -18,7 +18,16 @@ interface YouTubeEmbedProps {
   onPlayStateChange?: (isPlaying: boolean) => void;
 }
 
-export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChange, onProgress, seekTo, onPlayStateChange }: YouTubeEmbedProps) {
+export function YouTubeEmbed({
+  query,
+  isPlaying,
+  volume,
+  onEnded,
+  onDurationChange,
+  onProgress,
+  seekTo,
+  onPlayStateChange
+}: YouTubeEmbedProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
   const [apiReady, setApiReady] = useState(false);
@@ -27,6 +36,27 @@ export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChan
   const [videoIds, setVideoIds] = useState<string[]>([]);
   const [currentVideoIndex, setCurrentVideoIndex] = useState(-1);
   const loadingQueryRef = useRef<string | null>(null);
+
+  // Keep latest callback references to prevent stale closures inside YT Player events
+  const onEndedRef = useRef(onEnded);
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+  }, [onEnded]);
+
+  const onDurationChangeRef = useRef(onDurationChange);
+  useEffect(() => {
+    onDurationChangeRef.current = onDurationChange;
+  }, [onDurationChange]);
+
+  const onProgressRef = useRef(onProgress);
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+  }, [onProgress]);
+
+  const onPlayStateChangeRef = useRef(onPlayStateChange);
+  useEffect(() => {
+    onPlayStateChangeRef.current = onPlayStateChange;
+  }, [onPlayStateChange]);
 
   useEffect(() => {
     if (!window.YT) {
@@ -79,7 +109,6 @@ export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChan
     if (!apiReady || !containerRef.current || videoIds.length === 0 || currentVideoIndex < 0 || currentVideoIndex >= videoIds.length) return;
 
     const videoId = videoIds[currentVideoIndex];
-
     if (playerRef.current) {
       playerRef.current.loadVideoById({ videoId });
       return;
@@ -102,19 +131,29 @@ export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChan
         onReady: (event: any) => {
           playerRef.current = event.target;
           event.target.setVolume(volume * 100);
+          if (isPlaying) {
+            event.target.playVideo();
+          }
         },
         onStateChange: (event: any) => {
           if (event.data === window.YT.PlayerState.ENDED) {
-            onEnded();
-            if (onPlayStateChange) onPlayStateChange(false);
+            if (onEndedRef.current) {
+              onEndedRef.current();
+            }
           }
           if (event.data === window.YT.PlayerState.PLAYING) {
-            onDurationChange(event.target.getDuration());
+            if (onDurationChangeRef.current) {
+              onDurationChangeRef.current(event.target.getDuration());
+            }
             setErrorMsg(null);
-            if (onPlayStateChange) onPlayStateChange(true);
+            if (onPlayStateChangeRef.current) {
+              onPlayStateChangeRef.current(true);
+            }
           }
           if (event.data === window.YT.PlayerState.PAUSED) {
-            if (onPlayStateChange) onPlayStateChange(false);
+            if (onPlayStateChangeRef.current) {
+              onPlayStateChangeRef.current(false);
+            }
           }
         },
         onError: (event: any) => {
@@ -129,8 +168,7 @@ export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChan
     });
 
     return () => {
-      // Don't destroy player if we're just changing the query/videoId
-      // Only destroy if unmounting
+      // Don't destroy player if changing tracks
     };
   }, [apiReady, videoIds, currentVideoIndex]);
 
@@ -138,8 +176,8 @@ export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChan
   useEffect(() => {
     if (videoIds.length > 0 && currentVideoIndex >= videoIds.length) {
       setErrorMsg("Failed to play: All results restricted.");
-      setTimeout(() => {
-         onEnded();
+      setTimeout(() => { 
+         if (onEndedRef.current) onEndedRef.current();
       }, 2000);
     }
   }, [currentVideoIndex, videoIds]);
@@ -182,12 +220,12 @@ export function YouTubeEmbed({ query, isPlaying, volume, onEnded, onDurationChan
 
   useEffect(() => {
     const interval = setInterval(() => {
-      if (playerRef.current && playerRef.current.getCurrentTime) {
-        onProgress(playerRef.current.getCurrentTime());
+      if (playerRef.current && playerRef.current.getCurrentTime && onProgressRef.current) {
+        onProgressRef.current(playerRef.current.getCurrentTime());
       }
     }, 1000);
     return () => clearInterval(interval);
-  }, [onProgress]);
+  }, []);
 
   return (
     <div className="w-full h-full relative bg-black shadow-lg overflow-hidden rounded-md group">

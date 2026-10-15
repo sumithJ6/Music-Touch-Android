@@ -2,10 +2,37 @@ import { GoogleGenAI } from '@google/genai';
 import ytSearch from 'yt-search';
 import express from "express";
 import path from "path";
+import fs from "fs";
 import { createServer as createViteServer } from "vite";
 
 const app = express();
 const PORT = 3000;
+
+// Body parsing middleware for JSON requests
+app.use(express.json({ limit: '10mb' }));
+
+// Persistent User Store
+const USERS_FILE = path.join(process.cwd(), 'users.json');
+
+function loadUsers(): any[] {
+  try {
+    if (fs.existsSync(USERS_FILE)) {
+      const data = fs.readFileSync(USERS_FILE, 'utf8');
+      return JSON.parse(data);
+    }
+  } catch (e) {
+    console.error("Error reading users.json", e);
+  }
+  return [];
+}
+
+function saveUsers(users: any[]) {
+  try {
+    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
+  } catch (e) {
+    console.error("Error writing users.json", e);
+  }
+}
 
 // iTunes API helpers
 async function fetchItunesSearch(query: string) {
@@ -54,6 +81,198 @@ function formatItunesRssTrack(entry: any) {
     ]
   };
 }
+
+// ----------------- AUTHENTICATION & ACCOUNT ENDPOINTS -----------------
+
+app.post("/api/auth/register", (req, res) => {
+  try {
+    const { username, pin, fullName, followedArtists } = req.body;
+    const cleanUsername = (username || '').trim();
+    const cleanPin = (pin || '').trim();
+
+    if (!cleanUsername || cleanUsername.length < 3) {
+      return res.status(400).json({ error: "Username must be at least 3 characters." });
+    }
+    if (!/^\d{4}$/.test(cleanPin)) {
+      return res.status(400).json({ error: "PIN must be exactly 4 digits." });
+    }
+
+    const users = loadUsers();
+    const existing = users.find(u => u.username.toLowerCase() === cleanUsername.toLowerCase());
+    if (existing) {
+      return res.status(400).json({ error: `Username @${cleanUsername} is already taken.` });
+    }
+
+    const registrationNumber = 'MT-' + Math.floor(100000 + Math.random() * 900000);
+    const newUser = {
+      username: cleanUsername,
+      pin: cleanPin,
+      fullName: (fullName || '').trim(),
+      followedArtists: Array.isArray(followedArtists) ? followedArtists : [],
+      registrationNumber,
+      createdAt: Date.now()
+    };
+
+    users.push(newUser);
+    saveUsers(users);
+
+    res.json({
+      success: true,
+      message: `Account created successfully! Welcome @${cleanUsername}`,
+      userProfile: newUser
+    });
+  } catch (err) {
+    console.error("Register error:", err);
+    res.status(500).json({ error: "Registration failed on server." });
+  }
+});
+
+app.post("/api/auth/login", (req, res) => {
+  try {
+    const { username, pin } = req.body;
+    const cleanUsername = (username || '').trim();
+    const cleanPin = (pin || '').trim();
+
+    if (!cleanUsername || !cleanPin) {
+      return res.status(400).json({ error: "Username and PIN are required." });
+    }
+
+    const users = loadUsers();
+    const user = users.find(u => u.username.toLowerCase() === cleanUsername.toLowerCase());
+    if (!user) {
+      return res.status(404).json({ error: "Account not found with this username." });
+    }
+
+    if (user.pin !== cleanPin) {
+      return res.status(401).json({ error: "Incorrect 4-digit PIN." });
+    }
+
+    res.json({
+      success: true,
+      message: `Signed in as @${user.username}`,
+      userProfile: user
+    });
+  } catch (err) {
+    console.error("Login error:", err);
+    res.status(500).json({ error: "Login failed on server." });
+  }
+});
+
+app.post("/api/auth/update", (req, res) => {
+  try {
+    const { username, pin, newFullName, newUsername, newPin, followedArtists } = req.body;
+    const cleanUsername = (username || '').trim();
+    const cleanPin = (pin || '').trim();
+
+    const users = loadUsers();
+    const userIndex = users.findIndex(u => u.username.toLowerCase() === cleanUsername.toLowerCase());
+    if (userIndex === -1) {
+      return res.status(404).json({ error: "User account not found." });
+    }
+
+    if (users[userIndex].pin !== cleanPin) {
+      return res.status(401).json({ error: "Incorrect PIN verification." });
+    }
+
+    if (newUsername && newUsername.trim().toLowerCase() !== cleanUsername.toLowerCase()) {
+      const taken = users.some(u => u.username.toLowerCase() === newUsername.trim().toLowerCase());
+      if (taken) {
+        return res.status(400).json({ error: "New username is already taken." });
+      }
+      users[userIndex].username = newUsername.trim();
+    }
+
+    if (newFullName !== undefined) {
+      users[userIndex].fullName = newFullName.trim();
+    }
+
+    if (newPin && /^\d{4}$/.test(newPin.trim())) {
+      users[userIndex].pin = newPin.trim();
+    }
+
+    if (Array.isArray(followedArtists)) {
+      users[userIndex].followedArtists = followedArtists;
+    }
+
+    users[userIndex].updatedAt = Date.now();
+    saveUsers(users);
+
+    res.json({
+      success: true,
+      message: "Profile updated successfully.",
+      userProfile: users[userIndex]
+    });
+  } catch (err) {
+    console.error("Update profile error:", err);
+    res.status(500).json({ error: "Failed to update profile." });
+  }
+});
+
+// Explicit Account Deletion
+app.post("/api/auth/delete", (req, res) => {
+  try {
+    const { username, pin } = req.body;
+    const cleanUsername = (username || '').trim();
+    const cleanPin = (pin || '').trim();
+
+    if (!cleanUsername) {
+      return res.status(400).json({ error: "Username is required." });
+    }
+
+    const users = loadUsers();
+    const userIndex = users.findIndex(u => u.username.toLowerCase() === cleanUsername.toLowerCase());
+    
+    if (userIndex === -1) {
+      // If not found in server file, still return success so client can clean local storage
+      return res.json({ success: true, message: "Account deleted successfully from device." });
+    }
+
+    if (cleanPin && users[userIndex].pin !== cleanPin) {
+      return res.status(401).json({ error: "Incorrect 4-digit PIN." });
+    }
+
+    users.splice(userIndex, 1);
+    saveUsers(users);
+
+    res.json({
+      success: true,
+      message: "Account and profile data deleted permanently."
+    });
+  } catch (err) {
+    console.error("Delete account error:", err);
+    res.status(500).json({ error: "Failed to delete account on server." });
+  }
+});
+
+// ----------------- DEVICE SYNC ENDPOINTS -----------------
+
+const activeSyncs = new Map();
+
+app.post("/api/sync/create", (req, res) => {
+  const data = req.body.data;
+  if (!data) return res.status(400).json({ error: "No data provided" });
+  let pin = "";
+  for (let i = 0; i < 4; i++) {
+    pin += Math.floor(Math.random() * 10).toString();
+  }
+  activeSyncs.set(pin, data);
+  setTimeout(() => {
+    activeSyncs.delete(pin);
+  }, 5 * 60 * 1000); // 5 minute expiry
+  res.json({ pin });
+});
+
+app.post("/api/sync/fetch", (req, res) => {
+  const pin = req.body.pin;
+  if (!pin) return res.status(400).json({ error: "No PIN provided" });
+  const data = activeSyncs.get(pin);
+  if (!data) {
+    return res.status(404).json({ error: "Sync session not found or expired" });
+  }
+  res.json({ data });
+});
+
+// ----------------- MUSIC CATALOG & SEARCH ENDPOINTS -----------------
 
 app.get("/api/search", async (req, res) => {
   try {
@@ -114,10 +333,78 @@ app.get("/api/explore", async (req, res) => {
   }
 });
 
+// Enhanced Artist Profile endpoint with Top Songs
+app.get("/api/artist/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const isNumeric = /^[0-9]+$/.test(id);
+    let artistInfo: any = null;
+    let topSongs: any[] = [];
+    let thumbnailUrl = '';
+
+    if (isNumeric) {
+      try {
+        const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song&limit=25`);
+        if (resItunes.ok) {
+          const data = await resItunes.json();
+          artistInfo = data.results.find((r: any) => r.wrapperType === 'artist') || data.results[0];
+          topSongs = data.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
+        }
+      } catch (e) {
+        console.warn("Numeric lookup failed, attempting search fallback", e);
+      }
+    }
+
+    // Fallback: If not numeric or lookup returned empty songs, search iTunes
+    if (!artistInfo || topSongs.length === 0) {
+      try {
+        const searchRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(id)}&entity=song&limit=25`);
+        if (searchRes.ok) {
+          const searchData = await searchRes.json();
+          if (searchData.results && searchData.results.length > 0) {
+            const first = searchData.results[0];
+            artistInfo = {
+              artistName: first.artistName,
+              artistId: first.artistId?.toString() || id
+            };
+            topSongs = searchData.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
+          }
+        }
+      } catch (e) {
+        console.warn("Search fallback failed", e);
+      }
+    }
+
+    if (!artistInfo && topSongs.length === 0) {
+      return res.status(404).json({ error: "Artist not found" });
+    }
+
+    // High quality thumbnail from top tracks or albums
+    if (topSongs.length > 0 && topSongs[0].thumbnails?.[1]?.url) {
+      thumbnailUrl = topSongs[0].thumbnails[1].url;
+    } else if (topSongs.length > 0 && topSongs[0].thumbnails?.[0]?.url) {
+      thumbnailUrl = topSongs[0].thumbnails[0].url;
+    }
+
+    res.json({
+      name: artistInfo?.artistName || id,
+      artistId: artistInfo?.artistId?.toString() || id,
+      thumbnails: thumbnailUrl ? [{ url: thumbnailUrl, width: 300, height: 300 }] : [],
+      topSongs: topSongs
+    });
+  } catch (err) {
+    console.error("Artist profile failed", err);
+    res.status(500).json({ error: "Artist failed" });
+  }
+});
+
 app.get("/api/artist/:id/songs", async (req, res) => {
   try {
     const id = req.params.id;
-    const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song&limit=50`);
+    const url = /^[0-9]+$/.test(id)
+      ? `https://itunes.apple.com/lookup?id=${id}&entity=song&limit=50`
+      : `https://itunes.apple.com/search?term=${encodeURIComponent(id)}&entity=song&limit=50`;
+    const resItunes = await fetch(url);
     if (!resItunes.ok) throw new Error("Lookup failed");
     const data = await resItunes.json();
     const songs = data.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
@@ -130,7 +417,10 @@ app.get("/api/artist/:id/songs", async (req, res) => {
 app.get("/api/artist/:id/albums", async (req, res) => {
   try {
     const id = req.params.id;
-    const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=album&limit=50`);
+    const url = /^[0-9]+$/.test(id)
+      ? `https://itunes.apple.com/lookup?id=${id}&entity=album&limit=50`
+      : `https://itunes.apple.com/search?term=${encodeURIComponent(id)}&entity=album&limit=50`;
+    const resItunes = await fetch(url);
     if (!resItunes.ok) throw new Error("Lookup failed");
     const data = await resItunes.json();
     const albums = data.results.filter((r: any) => r.wrapperType === 'collection').map((c: any) => ({
@@ -147,59 +437,53 @@ app.get("/api/artist/:id/albums", async (req, res) => {
   }
 });
 
-app.get("/api/artist/:id", async (req, res) => {
-  try {
-    const id = req.params.id;
-    const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}`);
-    if (!resItunes.ok) throw new Error("Lookup failed");
-    const data = await resItunes.json();
-    const artistInfo = data.results[0];
-    if (!artistInfo) return res.status(404).json({ error: "Artist not found" });
-    
-    let thumbnailUrl = '';
-    try {
-       const lookup = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=album&limit=1`).then(r => r.json());
-         const album = lookup.results?.find((r: any) => r.wrapperType === 'collection');
-         if (album && album.artworkUrl100) {
-            thumbnailUrl = album.artworkUrl100.replace('100x100bb', '300x300bb');
-         }
-    } catch(e) {}
-    
-    res.json({
-      name: artistInfo.artistName,
-      artistId: artistInfo.artistId.toString(),
-      thumbnails: thumbnailUrl ? [{ url: thumbnailUrl, width: 300, height: 300 }] : []
-    });
-  } catch (err) {
-    res.status(500).json({ error: "Artist failed" });
-  }
-});
-
 app.get("/api/album/:id", async (req, res) => {
   try {
     const id = req.params.id;
-    const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song`);
-    if (!resItunes.ok) throw new Error("Lookup failed");
-    const data = await resItunes.json();
-    
-    const albumInfo = data.results.find((r: any) => r.wrapperType === 'collection');
-    const songs = data.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
-    
+    const isNumeric = /^[0-9]+$/.test(id);
+    let albumInfo: any = null;
+    let songs: any[] = [];
+
+    if (isNumeric) {
+      const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song`);
+      if (resItunes.ok) {
+        const data = await resItunes.json();
+        albumInfo = data.results.find((r: any) => r.wrapperType === 'collection');
+        songs = data.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
+      }
+    }
+
+    if (!albumInfo && req.query.title) {
+      // Fallback: search by album title & artist
+      const q = `${req.query.title} ${req.query.artist || ''}`;
+      const searchRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=album&limit=1`);
+      if (searchRes.ok) {
+        const searchData = await searchRes.json();
+        const found = searchData.results?.[0];
+        if (found) {
+          const songsRes = await fetch(`https://itunes.apple.com/lookup?id=${found.collectionId}&entity=song`);
+          if (songsRes.ok) {
+            const songsData = await songsRes.json();
+            albumInfo = found;
+            songs = songsData.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
+          }
+        }
+      }
+    }
+
     if (!albumInfo) return res.status(404).json({ error: "Album not found" });
-    
+
     res.json({
       title: albumInfo.collectionName,
       type: 'ALBUM',
       thumbnails: [{ url: albumInfo.artworkUrl100.replace('100x100bb', '300x300bb'), width: 300, height: 300 }],
-      artists: [{ name: albumInfo.artistName, artistId: albumInfo.artistId.toString() }],
+      artists: [{ name: albumInfo.artistName, artistId: albumInfo.artistId?.toString() }],
       songs: songs
     });
   } catch (err) {
     res.status(500).json({ error: "Album failed" });
   }
 });
-
-
 
 app.get("/api/song/:id", async (req, res) => {
   try {
@@ -245,8 +529,7 @@ app.get("/api/find-playable", async (req, res) => {
   }
 });
 
-
-app.post("/api/recommend", express.json(), async (req, res) => {
+app.post("/api/recommend", async (req, res) => {
   try {
     const { aiEnabled, history, queue, currentTrack, recentActions } = req.body;
     let recommendedQuery = "";
@@ -265,11 +548,9 @@ app.post("/api/recommend", express.json(), async (req, res) => {
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: `You are an expert music recommendation system. Based on the user's recent activity, recommend ONE single track that they would love right now.
-          
-Recent Activity:
+          Recent Activity:
 ${context || 'No recent activity.'}
 Currently Playing: ${currentTrack ? currentTrack.name + ' by ' + (Array.isArray(currentTrack.artist) ? currentTrack.artist[0].name : currentTrack.artist.name) : 'None'}
-
 Reply with ONLY the search query for the track, in this format: "Artist Name - Track Name audio". Do not include any other text, reasoning, or quotes.`
         });
         recommendedQuery = response.text?.trim() || "";
@@ -280,7 +561,6 @@ Reply with ONLY the search query for the track, in this format: "Artist Name - T
 
     // ML/Standard fallback
     if (!recommendedQuery) {
-       // if ML, only use the songs in Queue (or currentTrack/History if queue empty)
        let referenceTracks = queue && queue.length > 0 ? queue : (currentTrack ? [currentTrack] : []);
        if (referenceTracks.length === 0 && history && history.length > 0) {
            referenceTracks = [history[0].song || history[0]];
@@ -297,7 +577,7 @@ Reply with ONLY the search query for the track, in this format: "Artist Name - T
     // Pick first video not in history recently
     let selectedVideo = videos[0];
     for (const v of videos) {
-       const isRecent = history.slice(0, 20).some((h: any) => h.videoId === v.videoId || (h.song && h.song.videoId === v.videoId));
+       const isRecent = history?.slice(0, 20).some((h: any) => h.videoId === v.videoId || (h.song && h.song.videoId === v.videoId));
        if (!isRecent && (!currentTrack || currentTrack.videoId !== v.videoId)) {
            selectedVideo = v;
            break;
@@ -323,7 +603,6 @@ Reply with ONLY the search query for the track, in this format: "Artist Name - T
     res.status(500).json({ error: "Failed to generate recommendation" });
   }
 });
-
 
 app.get("/api/radio", async (req, res) => {
   try {
@@ -361,8 +640,8 @@ app.get("/api/radio", async (req, res) => {
       }
       return res.json({ results: tracks });
     } else {
-      // Fallback without AI: Just search for the artist's top songs
-      const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(String(artist))}&entity=song&limit=15`);
+      // Fallback without AI: Search for similar songs by the artist
+      const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(String(artist))}&entity=song&limit=25`);
       const d = await r.json();
       const results = d.results ? d.results.map(formatItunesTrack) : [];
       return res.json({ results: results });
@@ -383,7 +662,7 @@ app.get("/api/ytlyrics", async (req, res) => {
        const response = await fetch(url);
        const data = await response.json();
        if (data && data.length > 0) {
-           const synced = data.find((t) => t.syncedLyrics);
+           const synced = data.find((t: any) => t.syncedLyrics);
            if (synced && synced.syncedLyrics) {
                return res.json({ lyrics: synced.syncedLyrics });
            } else if (data[0].plainLyrics) {
@@ -393,7 +672,6 @@ app.get("/api/ytlyrics", async (req, res) => {
     } catch (e) {}
 
     if (process.env.GEMINI_API_KEY) {
-      const { GoogleGenAI } = require("@google/genai");
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
@@ -407,11 +685,13 @@ app.get("/api/ytlyrics", async (req, res) => {
     res.json({ error: "Lyrics failed" });
   }
 });
+
 app.get("/api/version", (req, res) => {
-  res.json({ version: 3 });
+  res.json({ version: 4 });
 });
 
-// Vite middleware for development
+// ----------------- START SERVER & VITE MIDDLEWARES -----------------
+
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
@@ -427,37 +707,9 @@ async function startServer() {
     });
   }
 
-  
-const activeSyncs = new Map();
-
-app.post("/api/sync/create", express.json({limit: '10mb'}), (req, res) => {
-  const data = req.body.data;
-  if (!data) return res.status(400).json({ error: "No data provided" });
-  let pin = "";
-  for (let i = 0; i < 4; i++) {
-    pin += Math.floor(Math.random() * 10).toString();
-  }
-  activeSyncs.set(pin, data);
-  setTimeout(() => {
-    activeSyncs.delete(pin);
-  }, 5 * 60 * 1000); // 5 minute expiry
-  res.json({ pin });
-});
-
-app.post("/api/sync/fetch", express.json(), (req, res) => {
-  const pin = req.body.pin;
-  if (!pin) return res.status(400).json({ error: "No PIN provided" });
-  const data = activeSyncs.get(pin);
-  if (!data) {
-    return res.status(404).json({ error: "Sync session not found or expired" });
-  }
-  // Optional: delete after fetching once
-  // activeSyncs.delete(pin);
-  res.json({ data });
-});
-
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 }
+
 startServer().catch(console.error);

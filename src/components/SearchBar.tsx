@@ -7,8 +7,8 @@ interface SearchBarProps {
  onSearch: (query: string, type?: string) => void;
  isLoading: boolean;
  onOpenSettings: () => void;
- viewMode: 'explore' | 'search' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin';
- setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin') => void;
+ viewMode: 'explore' | 'search' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin';
+ setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin') => void;
  userProfile?: { username: string; pin: string } | null;
  onOpenAuthModal?: () => void;
 }

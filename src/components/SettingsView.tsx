@@ -22,10 +22,10 @@ interface SettingsViewProps {
  onOpenAuthModal?: () => void;
  onOpenSyncModal?: () => void;
   activeDevices?: string[];
-  onOpenPrivateServer?: () => void;
+  
 }
 
-export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAiEnabled, sleepSecondsLeft, sleepTimerOption, handleSetSleepTimer, onClearHistory, onClearPlaylists, onClearCache, showToast, activityLog, privacyMode, setPrivacyMode, userProfile, onSaveProfile, onOpenAuthModal, onOpenSyncModal, activeDevices, onOpenPrivateServer }: SettingsViewProps) {
+export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAiEnabled, sleepSecondsLeft, sleepTimerOption, handleSetSleepTimer, onClearHistory, onClearPlaylists, onClearCache, showToast, activityLog, privacyMode, setPrivacyMode, userProfile, onSaveProfile, onOpenAuthModal, onOpenSyncModal, activeDevices }: SettingsViewProps) {
   const [showCustomTimerInput, setShowCustomTimerInput] = React.useState(false);
   const [customTimerValue, setCustomTimerValue] = React.useState('');
  
@@ -74,6 +74,10 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
  const [editOldPin, setEditOldPin] = React.useState('');
  const [editNewPin, setEditNewPin] = React.useState('');
  const [isUpdating, setIsUpdating] = React.useState(false);
+  const [showDeleteModal, setShowDeleteModal] = React.useState(false);
+  const [deletePinInput, setDeletePinInput] = React.useState("");
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = React.useState(false);
 
  React.useEffect(() => {
    if (userProfile && isEditingProfile) {
@@ -122,38 +126,48 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
    }
  };
 
- const handleDeleteAccount = async () => {
-   if (!userProfile) return;
-   const p = prompt("Are you sure you want to delete your account? This action cannot be undone. Enter your 4-digit PIN to confirm:");
-   if (!p) return;
-   if (p !== userProfile.pin) {
-     showToast("Incorrect PIN. Account deletion cancelled.");
-     return;
-   }
-   if (!confirm("FINAL WARNING: All your data will be permanently deleted. Continue?")) return;
-   
-   setIsUpdating(true);
-   try {
-     const res = await fetch('/api/auth/delete', {
-       method: 'POST',
-       headers: { 'Content-Type': 'application/json' },
-       body: JSON.stringify({ username: userProfile.username, pin: userProfile.pin })
-     });
-     if (res.ok) {
-       showToast("Account deleted successfully.");
-       if (onSaveProfile) onSaveProfile(null);
-     } else {
-       const data = await res.json();
-       showToast(data.error || 'Failed to delete account');
-     }
-   } catch (err) {
-     showToast('Network error');
-   } finally {
-     setIsUpdating(false);
-   }
- };
+ const openDeleteModal = () => {
+    setDeletePinInput("");
+    setDeleteError(null);
+    setShowDeleteModal(true);
+  };
 
- const handleQualityChange = (quality: string) => {
+  const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userProfile) return;
+    if (!deletePinInput || deletePinInput !== userProfile.pin) {
+      setDeleteError("Incorrect 4-digit PIN. Please enter your account PIN to confirm.");
+      return;
+    }
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch("/api/auth/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: userProfile.username, pin: deletePinInput })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && data.error) {
+        setDeleteError(data.error);
+        setIsDeleting(false);
+        return;
+      }
+    } catch (err) {
+      console.warn("Delete account network warning", err);
+    }
+    // Wipe local user state
+    localStorage.removeItem("userProfile");
+    localStorage.removeItem("followedArtists");
+    localStorage.removeItem("user_activity_log");
+    window.dispatchEvent(new Event("followedArtistsUpdated"));
+    if (onSaveProfile) onSaveProfile(null);
+    setShowDeleteModal(false);
+    setIsDeleting(false);
+    showToast("Account deleted successfully.");
+  };
+
+  const handleQualityChange = (quality: string) => {
    setStreamingQuality(quality);
    localStorage.setItem('streamingQuality', quality);
    showToast(`Streaming quality set to ${quality === 'hd1080' ? 'Highest' : quality === 'large' ? 'Medium' : 'Data Saver'}. Will apply on next track.`);
@@ -168,27 +182,7 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
           </h2>
           <p className="text-sm text-[var(--text-secondary)] mb-6 mt-[-1.5rem] select-none">Your Personal Music Arena. Your rules, your privacy.</p>
 
-          {/* Mobile Only: Private Server Button */}
-          <div className="md:hidden bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-2xl p-5 mb-8">
-            <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2 mb-4">
-              <Sparkles className="w-4 h-4 text-[var(--accent)]" />
-              System & Server
-            </h3>
-            <div className="flex items-center justify-between">
-               <div>
-                  <p className="text-xs text-[var(--text-secondary)]">Manage your private server connection</p>
-               </div>
-               <button
-                  onClick={onOpenPrivateServer}
-                  className="px-4 py-2 bg-[var(--accent)] text-[var(--text-on-accent)] font-bold text-xs rounded-xl hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
-               >
-                 Private Server
-               </button>
-            </div>
-          </div>
-
-
- {/* Account & On-Device Auth Section */}
+          {/* Account & On-Device Auth Section */}
  <div className="bg-[var(--accent)]/10 border border-[var(--accent)]/20 rounded-2xl p-5 space-y-4">
    <div className="flex items-start justify-between gap-4 bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl">
      <div className="space-y-1">
@@ -312,7 +306,7 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
                   <button onClick={() => setIsEditingProfile(true)} className="px-4 py-2 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-xl text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent)] transition">
                     Edit Profile & PIN
                   </button>
-                  <button onClick={handleDeleteAccount} className="px-4 py-2 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs font-bold hover:bg-red-500/20 transition ml-auto">
+                  <button onClick={openDeleteModal} className="px-4 py-2 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs font-bold hover:bg-red-500/20 transition ml-auto">
                     Delete Account
                   </button>
                 </div>
@@ -567,6 +561,65 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
 
  </div>
  </div>
- </div>
+ 
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-[var(--surface-base)] border border-red-500/30 w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[var(--text-primary)]">Delete Account Permanently</h3>
+                <p className="text-xs text-[var(--text-secondary)]">This action is irreversible.</p>
+              </div>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Are you sure you want to delete <strong className="text-[var(--text-primary)]">@{userProfile?.username}</strong>? All your account details, sync settings, and profile history will be permanently erased.
+            </p>
+            <form onSubmit={handleConfirmDeleteAccount} className="space-y-4 pt-1">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-[var(--text-primary)]">
+                  Enter 4-Digit Security PIN to Confirm
+                </label>
+                <input
+                  type="password"
+                  maxLength={4}
+                  inputMode="numeric"
+                  value={deletePinInput}
+                  onChange={e => {
+                    setDeletePinInput(e.target.value.replace(/\D/g, ""));
+                    setDeleteError(null);
+                  }}
+                  placeholder="••••"
+                  className="w-full bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-xl px-4 py-2.5 text-center font-mono tracking-widest text-lg text-[var(--text-primary)] outline-none focus:border-red-500 transition"
+                  autoFocus
+                />
+              </div>
+              {deleteError && (
+                <p className="text-xs text-red-400 font-medium">{deleteError}</p>
+              )}
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={isDeleting}
+                  className="px-4 py-2.5 bg-[var(--surface-elevated)] border border-[var(--border-str)] hover:bg-[var(--surface-raised)] rounded-xl text-xs font-bold text-[var(--text-primary)] transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isDeleting || deletePinInput.length !== 4}
+                  className="px-5 py-2.5 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-md shadow-red-500/20"
+                >
+                  {isDeleting ? "Deleting..." : "Delete Permanently"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+</div>
  );
 }

@@ -62,6 +62,16 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
           return;
         }
         setArtist(data);
+        if (!data.topSongs || data.topSongs.length === 0) {
+          fetch('/api/artist/' + encodeURIComponent(id) + '/songs')
+            .then(res => res.json())
+            .then(songs => {
+              if (Array.isArray(songs) && songs.length > 0) {
+                setArtist((prev: any) => ({ ...prev, topSongs: songs.slice(0, 25) }));
+              }
+            })
+            .catch(console.error);
+        }
         if (data.name) {
           fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(data.name)}`)
             .then(res => {
@@ -247,7 +257,12 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
               </div>
             )}
             <div className="mt-6 flex flex-wrap gap-3 items-center justify-center sm:justify-start">
-              <button onClick={() => onPlay(artist.topSongs?.[0], 0, artist.topSongs)} className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
+              <button onClick={() => {
+                const songs = (artist.topSongs && artist.topSongs.length > 0) ? artist.topSongs : allSongs;
+                if (songs && songs.length > 0) {
+                  onPlay(songs[0], 0, songs);
+                }
+              }} className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] flex items-center gap-2 font-black text-sm px-8 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-lg-tone cursor-pointer">
                 <Play className="w-4 h-4 fill-current" /> Play Top Songs
               </button>
               <button onClick={toggleFollow} className={`flex items-center gap-2 font-bold text-sm px-6 py-3 rounded-full hover:scale-105 active:scale-95 transition shadow-sm-tone border cursor-pointer ${isFollowed ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]' : 'bg-transparent text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'}`}>

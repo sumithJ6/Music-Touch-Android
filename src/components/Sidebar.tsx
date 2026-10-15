@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Search, History, Settings, Sparkles, Library, Disc, Compass, PanelLeftClose, PanelLeftOpen, Smartphone, User, Heart } from 'lucide-react';
+import { Search, History, Settings, Library, Disc, Compass, PanelLeftClose, PanelLeftOpen, Smartphone, User, Heart } from 'lucide-react';
 
 interface SidebarProps {
-  viewMode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'private';
-  setViewMode: (mode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'private') => void;
+  viewMode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin';
+  setViewMode: (mode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin') => void;
   queueLength: number;
   onOpenSettings: () => void;
   sleepSecondsLeft: number | null;
@@ -51,23 +51,21 @@ export function Sidebar({
       ],
     },
     {
-      title: 'System & Server',
+      title: 'System',
       items: [
-        { id: 'private' as const, label: 'Private Server', icon: Sparkles },
         { id: 'settings' as const, label: 'Settings', icon: Settings },
       ],
     },
   ];
 
-  
-  
   let mobileNavItems = [
-    { id: 'explore', label: 'Explore', icon: Compass },
-    { id: 'search', label: 'Search', icon: Search },
-    { id: 'playlists', label: 'Library', icon: Library },
-    { id: 'queue', label: 'Queue', icon: Disc, badge: queueLength > 0 ? queueLength : undefined },
-    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'explore' as const, label: 'Explore', icon: Compass },
+    { id: 'search' as const, label: 'Search', icon: Search },
+    { id: 'playlists' as const, label: 'Library', icon: Library },
+    { id: 'queue' as const, label: 'Queue', icon: Disc, badge: queueLength > 0 ? queueLength : undefined },
+    { id: 'settings' as const, label: 'Settings', icon: Settings },
   ];
+
   if (privacyMode) {
     navSections = [
       {
@@ -77,27 +75,23 @@ export function Sidebar({
         ],
       },
       {
-        title: 'System & Server',
+        title: 'System',
         items: [
-          { id: 'private' as const, label: 'Private Server', icon: Sparkles },
           { id: 'settings' as const, label: 'Settings', icon: Settings },
         ],
       }
     ];
+
     mobileNavItems = [
-      { id: 'search', label: 'Search', icon: Search },
-      { id: 'private', label: 'Private Server', icon: Sparkles },
-      { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'search' as const, label: 'Search', icon: Search },
+      { id: 'settings' as const, label: 'Settings', icon: Settings },
     ];
   }
 
-
-  
-
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside className={`hidden md:flex ${isCollapsed ? 'w-[72px]' : 'w-64'} bg-[var(--surface-base)]/95 border-r border-[var(--border-str)]/80 flex-col h-full shrink-0 max-h-[100dvh] text-[var(--text-primary)] select-none transition-all duration-300`}>
+      {/* Desktop / Tablet Sidebar */}
+      <aside className={`hidden md:flex ${isCollapsed ? 'w-20' : 'w-64'} bg-[var(--surface-base)]/95 border-r border-[var(--border-str)]/80 flex-col h-full shrink-0 max-h-[100dvh] text-[var(--text-primary)] select-none transition-all duration-300`}>
         {/* Brand Header */}
         <div className="p-4 pt-5 pb-3 flex items-center justify-between gap-1 relative overflow-hidden border-b border-[var(--surface-raised)]">
           <label 
@@ -224,7 +218,7 @@ export function Sidebar({
           return (
             <button
               key={item.id}
-              onClick={() => setViewMode(item.id as any)}
+              onClick={() => setViewMode(item.id)}
               className={`flex flex-col items-center justify-center flex-1 h-full min-w-[44px] min-h-[44px] relative transition-colors cursor-pointer ${
                 isActive ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}

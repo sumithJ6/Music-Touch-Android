@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Key, Check, X, UserPlus, LogIn, LogOut, ShieldCheck, AlertCircle, RefreshCw, Smartphone, Sparkles, Hash, Music, Search } from 'lucide-react';
+import { User, Key, Check, X, UserPlus, LogIn, LogOut, ShieldCheck, AlertCircle, RefreshCw, Smartphone, Sparkles, Hash, Music, Search, Trash2 } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -88,6 +88,10 @@ export function AuthModal({
 
   
   const [docView, setDocView] = useState<'none' | 'terms' | 'privacy'>('none');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletePinInput, setDeletePinInput] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (docView !== 'none') {
     return (
@@ -263,6 +267,18 @@ export function AuthModal({
       }
 
       const signedProfile = data.userProfile || { username: cleanName, pin: loginPin };
+      if (signedProfile.followedArtists && Array.isArray(signedProfile.followedArtists) && signedProfile.followedArtists.length > 0) {
+        const existingFollowed = JSON.parse(localStorage.getItem('followedArtists') || '[]');
+        const mergedFollowed = [...existingFollowed];
+        for (const art of signedProfile.followedArtists) {
+          const item = typeof art === 'string' ? { id: art, name: art, thumbnails: [] } : art;
+          if (!mergedFollowed.some((e: any) => e.name.toLowerCase() === item.name.toLowerCase())) {
+            mergedFollowed.push(item);
+          }
+        }
+        localStorage.setItem('followedArtists', JSON.stringify(mergedFollowed));
+        window.dispatchEvent(new Event('followedArtistsUpdated'));
+      }
       onSaveProfile(signedProfile);
       if (data.syncData && onSyncComplete) {
         onSyncComplete({ userProfile: signedProfile, ...data.syncData });
@@ -287,6 +303,42 @@ export function AuthModal({
     } finally {
       setLoading(false);
     }
+  };
+
+  
+  const handleDeleteAccountInModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userProfile) return;
+    if (!deletePinInput || deletePinInput !== userProfile.pin) {
+      setDeleteError("Incorrect 4-digit PIN. Please enter your account PIN to confirm.");
+      return;
+    }
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch("/api/auth/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: userProfile.username, pin: deletePinInput })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && data.error) {
+        setDeleteError(data.error);
+        setIsDeleting(false);
+        return;
+      }
+    } catch (err) {
+      console.warn("Delete account network warning", err);
+    }
+    localStorage.removeItem("userProfile");
+    localStorage.removeItem("followedArtists");
+    localStorage.removeItem("user_activity_log");
+    window.dispatchEvent(new Event("followedArtistsUpdated"));
+    onSaveProfile(null);
+    setShowDeleteConfirm(false);
+    setIsDeleting(false);
+    showToast("Account deleted successfully.");
+    onClose();
   };
 
   const handleSignOut = () => {
@@ -367,7 +419,32 @@ export function AuthModal({
                 </button>
               )}
 
-              <button
+              
+            {userProfile.followedArtists && userProfile.followedArtists.length > 0 && (
+              <div className="bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-2xl p-4 space-y-2">
+                <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                  Followed Artists ({userProfile.followedArtists.length})
+                </p>
+                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                  {userProfile.followedArtists.map((a: any, i: number) => {
+                    const name = typeof a === 'string' ? a : a.name;
+                    return (
+                      <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-str)] text-[10px] font-bold text-[var(--text-primary)]">
+                        <User className="w-3 h-3 text-[var(--accent)]" /> {name}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <button
+              onClick={() => { setShowDeleteConfirm(true); setDeletePinInput(''); setDeleteError(null); }}
+              className="w-full py-2.5 px-4 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Delete Account Permanently</span>
+            </button>
+            <button
                 onClick={handleSignOut}
                 className="w-full py-3 px-4 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
               >
@@ -765,6 +842,64 @@ export function AuthModal({
         )}
 
       </div>
-    </div>
+    
+        {showDeleteConfirm && (
+          <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+            <div className="bg-[var(--surface-base)] border border-red-500/30 w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">Confirm Deletion</h3>
+                  <p className="text-xs text-[var(--text-secondary)]">Delete @{userProfile?.username}</p>
+                </div>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)]">
+                This will permanently delete your account, saved preferences, and sync data.
+              </p>
+              <form onSubmit={handleDeleteAccountInModal} className="space-y-3">
+                <div>
+                  <label className="text-[11px] font-bold text-[var(--text-primary)] block mb-1">
+                    Enter your 4-digit PIN
+                  </label>
+                  <input
+                    type="password"
+                    maxLength={4}
+                    inputMode="numeric"
+                    value={deletePinInput}
+                    onChange={e => {
+                      setDeletePinInput(e.target.value.replace(/\D/g, ''));
+                      setDeleteError(null);
+                    }}
+                    placeholder="••••"
+                    className="w-full bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-xl px-3 py-2 text-center font-mono tracking-widest text-base text-[var(--text-primary)] outline-none focus:border-red-500"
+                    autoFocus
+                  />
+                </div>
+                {deleteError && (
+                  <p className="text-xs text-red-400 font-medium">{deleteError}</p>
+                )}
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteConfirm(false)}
+                    className="flex-1 py-2 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-xl text-xs font-bold text-[var(--text-primary)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isDeleting || deletePinInput.length !== 4}
+                    className="flex-1 py-2 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-red-500/20"
+                  >
+                    {isDeleting ? 'Deleting...' : 'Delete'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+</div>
   );
 }

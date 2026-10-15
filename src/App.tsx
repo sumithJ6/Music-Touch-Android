@@ -15,7 +15,6 @@ import { SettingsView } from './components/SettingsView';
 import { AlbumView } from './components/AlbumView';
 import { ArtistView } from './components/ArtistView';
 import { ShareDialog } from './components/ShareDialog';
-import { PrivateServerView } from './components/PrivateServerView';
 import { AdminView } from './components/AdminView';
 import { PrivacyPolicyView, TermsView } from './components/LegalViews';
 import { EntrancePolicyModal } from './components/EntrancePolicyModal';
@@ -29,7 +28,7 @@ export default function App() {
   const [userProfile, setUserProfile] = useState<{ username: string; pin: string } | null>(null);
 
     const [radioTracks, setRadioTracks] = useState<{ title: string; tracks: YTSong[] } | null>(null);
-  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'private' | 'admin'>('explore');
+  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist'  | 'admin'>('explore');
   const [currentTrack, setCurrentTrack] = useState<YTSong | null>(() => {
     try {
       const stored = localStorage.getItem('last_played_track');
@@ -38,6 +37,10 @@ export default function App() {
       return null;
     }
   });
+  const currentTrackRef = useRef<YTSong | null>(currentTrack);
+  useEffect(() => {
+    currentTrackRef.current = currentTrack;
+  }, [currentTrack]);
 
   const [initialPosition] = useState<number>(() => {
     try {
@@ -48,6 +51,13 @@ export default function App() {
   });
   const [isPlaying, setIsPlaying] = useState(false);
   const [queue, setQueue] = useState<YTSong[]>([]);
+  const queueRef = useRef<YTSong[]>(queue);
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
+
+  const [selectedAlbumTitle, setSelectedAlbumTitle] = useState<string>('');
+  const [selectedAlbumArtist, setSelectedAlbumArtist] = useState<string>('');
   const [history, setHistory] = useState<ActivityLogItem[]>([]);
   const [likedSongsMeta, setLikedSongsMeta] = useState<{name: string, description: string}>(() => {
     try { return JSON.parse(localStorage.getItem('likedSongsMeta') || '{"name":"Liked Songs","description":"Your favorite tracks"}'); } catch { return {name:"Liked Songs",description:"Your favorite tracks"}; }
@@ -120,7 +130,7 @@ export default function App() {
   const [selectedArtistId, setSelectedArtistId] = useState<string | null>(null);
   
   useEffect(() => {
-    if (privacyMode && !['search', 'settings', 'private'].includes(viewMode)) {
+    if (privacyMode && !['search', 'settings'].includes(viewMode)) {
       setViewMode('search');
     }
   }, [privacyMode, viewMode]);
@@ -428,37 +438,39 @@ useEffect(() => {
     const [isFetchingRadio, setIsFetchingRadio] = useState(false);
 
   const handleNext = async () => {
-    if (queue.length > 0) {
-      const next = queue[0];
-      setQueue(prev => prev.slice(1));
-      handlePlayTrack(next);
-    } else if (currentTrack) {
+    const currentQ = queueRef.current;
+    if (currentQ.length > 0) {
+      const next = currentQ[0];
+      const remaining = currentQ.slice(1);
+      setQueue(remaining);
+      handlePlayTrack(next, false);
+    } else if (currentTrackRef.current) {
+      const curr = currentTrackRef.current;
       if (isFetchingRadio) return;
       setIsFetchingRadio(true);
       showToast("Auto-queuing similar tracks...");
       try {
-        const artistName = Array.isArray(currentTrack.artist) 
-            ? currentTrack.artist[0]?.name 
-            : currentTrack.artist?.name || 'Unknown Artist';
-            
-        const res = await fetch(`/api/radio?track=${encodeURIComponent(currentTrack.name)}&artist=${encodeURIComponent(artistName)}`);
+        const artistName = Array.isArray(curr.artist)
+             ? curr.artist[0]?.name
+             : curr.artist?.name || 'Unknown Artist';
+        const res = await fetch(`/api/radio?track=${encodeURIComponent(curr.name)}&artist=${encodeURIComponent(artistName)}`);
         const data = await res.json();
         if (data.results && data.results.length > 0) {
           const next = data.results[0];
           setQueue(data.results.slice(1));
-          handlePlayTrack(next);
+          handlePlayTrack(next, false);
           showToast(`Autoplaying: ${next.name}`);
         } else {
-          showToast("No similar tracks found to autoplay.");
+          showToast("End of queue.");
           setIsPlaying(false);
         }
       } catch (err) {
-        showToast("Error finding next track.");
         setIsPlaying(false);
+      } finally {
+        setIsFetchingRadio(false);
       }
-      setIsFetchingRadio(false);
     } else {
-        setIsPlaying(false);
+      setIsPlaying(false);
     }
   };
 
@@ -473,17 +485,15 @@ useEffect(() => {
     }
   };
   
-  const handleAlbumClick = (id: string) => {
+  const handleAlbumClick = (id: string, title?: string, artist?: string) => {
     setSelectedAlbumId(id);
+    if (title) setSelectedAlbumTitle(title);
+    if (artist) setSelectedAlbumArtist(artist);
     setViewMode('album');
   };
 
   const handleArtistClick = (id: string) => {
-    if (!/^\d+$/.test(id) && !id.startsWith('U')) {
-      setSearchQuery(id);
-      setViewMode('search');
-      return;
-    }
+    if (!id) return;
     setSelectedArtistId(id);
     setViewMode('artist');
   };
@@ -604,7 +614,7 @@ useEffect(() => {
                 },
                 ...playlists
               ]}
-               onPlayPlaylist={(p) => { if (p.songs.length) handlePlayTrack(p.songs[0]); }}
+               onPlayPlaylist={(p) => { if (p.songs.length) { setQueue(p.songs.slice(1)); handlePlayTrack(p.songs[0], false); showToast(`Playing ${p.name}`); } }}
                onAddToQueue={handleAddToQueue}
                onCreatePlaylist={(name) => { setPlaylists(prev => [...prev, {id: 'local_' + Date.now().toString(), name, songs: [], createdAt: Date.now(), isLocal: true}]); showToast('Playlist created'); }}
                onDeletePlaylist={(id) => setPlaylists(prev => prev.filter(p => p.id !== id))}
@@ -618,7 +628,7 @@ useEffect(() => {
                    return p;
                  }));
                }}
-               onPlayTrack={(t) => handlePlayTrack(t)}
+               onPlayTrack={(t, idx, allSongs) => { const songList = allSongs || [t]; const i = typeof idx === 'number' ? idx : songList.findIndex(s => s.videoId === t.videoId); setQueue(songList.slice((i >= 0 ? i : 0) + 1)); handlePlayTrack(t, false); }}
                onAddToPlaylist={(t, pId) => {
                  if (pId === 'liked_songs') {
                    if (!likedSongs.some(l => l.videoId === t.videoId)) handleToggleLike(t);
@@ -677,7 +687,7 @@ useEffect(() => {
                onSaveProfile={setUserProfile}
                onOpenAuthModal={() => setIsAuthModalOpen(true)}
                onOpenSyncModal={() => setIsSyncModalOpen(true)}
-               onOpenPrivateServer={() => setViewMode('private')}
+               
              />
           )}
 
@@ -698,7 +708,7 @@ useEffect(() => {
                onMoreLikeThis={handleMoreLikeThis} 
               onAlbumClick={handleAlbumClick}
               onArtistClick={handleArtistClick}
-                     queue={queue}
+                     queue={queue} currentTrack={currentTrack}
                      playlists={playlists}
                      onAddToPlaylist={(t, pId) => {
                        setPlaylists(prev => prev.map(p => p.id === pId ? { ...p, songs: [...p.songs, t] } : p));
@@ -833,10 +843,6 @@ useEffect(() => {
              </div>
           )}
           
-          {viewMode === 'private' && (
-            <PrivateServerView userProfile={userProfile} showToast={showToast} onSaveAiConfig={(config) => { localStorage.setItem('ai_provider', config.provider); localStorage.setItem('ai_base_url', config.baseUrl); localStorage.setItem('ai_model', config.model); localStorage.setItem('ai_api_key', config.apiKey); localStorage.setItem('ai_custom_dns', config.customDns); showToast('Private Server config saved locally'); }} />
-          )}
-          
           {viewMode === 'admin' && (
             <AdminView 
               showToast={showToast}
@@ -908,7 +914,7 @@ useEffect(() => {
                onMoreLikeThis={handleMoreLikeThis} 
               onAlbumClick={handleAlbumClick}
               onArtistClick={handleArtistClick}
-                queue={queue}
+                queue={queue} currentTrack={currentTrack}
                      playlists={playlists}
                      onAddToPlaylist={(t, pId) => {
                        setPlaylists(prev => prev.map(p => p.id === pId ? { ...p, songs: [...p.songs, t] } : p));

@@ -22,10 +22,11 @@ interface SettingsViewProps {
  onOpenAuthModal?: () => void;
  onOpenSyncModal?: () => void;
   activeDevices?: string[];
-  
+  handedness?: 'right' | 'left';
+  onSetHandedness?: (mode: 'right' | 'left') => void;
 }
 
-export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAiEnabled, sleepSecondsLeft, sleepTimerOption, handleSetSleepTimer, onClearHistory, onClearPlaylists, onClearCache, showToast, activityLog, privacyMode, setPrivacyMode, userProfile, onSaveProfile, onOpenAuthModal, onOpenSyncModal, activeDevices }: SettingsViewProps) {
+export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAiEnabled, sleepSecondsLeft, sleepTimerOption, handleSetSleepTimer, onClearHistory, onClearPlaylists, onClearCache, showToast, activityLog, privacyMode, setPrivacyMode, userProfile, onSaveProfile, onOpenAuthModal, onOpenSyncModal, activeDevices, handedness = 'right', onSetHandedness }: SettingsViewProps) {
   const [showCustomTimerInput, setShowCustomTimerInput] = React.useState(false);
   const [customTimerValue, setCustomTimerValue] = React.useState('');
  
@@ -413,6 +414,51 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
  </button>
  ))}
  </div>
+ </div>
+
+ {/* Mobile & Tablet Ergonomics (Handedness) */}
+ <div className="bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl">
+   <div className="flex items-center justify-between mb-2">
+     <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
+       <Smartphone className="w-5 h-5 text-[var(--accent)]" /> Mobile & Tablet Ergonomics
+     </h3>
+     <span className="text-xs bg-[var(--surface-elevated)] text-[var(--accent)] font-bold px-2.5 py-1 rounded-md border border-[var(--border-subtle)]">
+       {handedness === 'left' ? 'Left-Handed' : 'Right-Handed'}
+     </span>
+   </div>
+   <p className="text-sm text-[var(--text-muted)] mb-5 leading-relaxed">
+     Optimize one-handed touch ergonomics for mobile and tablet devices. Dynamically flips player controls and the floating video PIP to align directly with your active thumb.
+   </p>
+   
+   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+     {[
+       { id: 'right' as const, label: 'Right-Handed (Default)', desc: 'Controls on right side • PIP pinned bottom-right' },
+       { id: 'left' as const, label: 'Left-Handed', desc: 'Controls on left side • PIP pinned bottom-left' }
+     ].map((item) => (
+       <button
+         key={item.id}
+         type="button"
+         onClick={() => {
+           if (onSetHandedness) {
+             onSetHandedness(item.id);
+           }
+         }}
+         className={`p-4 rounded-xl font-bold border transition text-left cursor-pointer flex flex-col gap-1 ${
+           handedness === item.id
+             ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-primary)] shadow-md-tone'
+             : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-str)]'
+         }`}
+       >
+         <div className="text-sm font-bold flex items-center justify-between">
+           {item.label}
+           {handedness === item.id && <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />}
+         </div>
+         <div className={`text-xs ${handedness === item.id ? 'text-white/80' : 'text-[var(--text-muted)]'}`}>
+           {item.desc}
+         </div>
+       </button>
+     ))}
+   </div>
  </div>
 
  <div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">

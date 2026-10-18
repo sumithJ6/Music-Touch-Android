@@ -24,6 +24,7 @@ interface PlayerProps {
   onToggleLike?: (track: YTSong) => void;
   isLiked?: boolean;
   queue?: YTSong[];
+  handedness?: 'right' | 'left';
 }
 
 export function Player({ 
@@ -43,7 +44,8 @@ export function Player({
   onToggleLike,
   isLiked,
   queue = [],
-  initialPosition
+  initialPosition,
+  handedness = 'right'
 }: PlayerProps) {
   const [played, setPlayed] = useState(initialPosition || 0);
   const isFirstMount = useRef(true);
@@ -110,8 +112,8 @@ export function Player({
       }
     } else {
       setPlayed(0);
-      setSeekTo(0);
-      setTimeout(() => setSeekTo(undefined), 500);
+      // Removed setSeekTo(0): YouTube automatically begins at 0 on video load.
+      // Eliminates the audio restart bug on the previous song!
     }
     setLyrics('');
 
@@ -128,6 +130,18 @@ export function Player({
       });
     }
   }, [currentTrack]);
+
+  // Prefetch & pre-warm next track in queue for instant playback transitions
+  useEffect(() => {
+    if (!queue || queue.length === 0 || !isPlaying) return;
+    const nextTrack = queue[0];
+    if (!nextTrack) return;
+    const prewarmQuery = `${getArtistName(nextTrack.artist)} ${nextTrack.name}`;
+    const timer = setTimeout(() => {
+      fetch(`/api/find-playable?q=${encodeURIComponent(prewarmQuery)}`).catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [queue, currentTrack, isPlaying]);
 
   useEffect(() => {
     if ('mediaSession' in navigator) {
@@ -178,7 +192,7 @@ export function Player({
   const activeVolume = isMuted ? 0 : volume;
 
   const formatTime = (seconds: number) => {
-    if (isNaN(seconds)) return "0:00";
+    if (!seconds || isNaN(seconds) || seconds < 0) return "0:00";
     const m = Math.floor(seconds / 60);
     const s = Math.floor(seconds % 60);
     return `${m}:${s.toString().padStart(2, '0')}`;
@@ -220,38 +234,47 @@ export function Player({
       {/* PERSISTENT YOUTUBE EMBED CONTAINER */}
       {/* Handled dynamically depending on view states */}
       <div 
-        className={`fixed z-[51] transition-all ${isDragging ? 'duration-0' : 'duration-300'} ${
+        className={`fixed transition-all ${isDragging ? 'duration-0' : 'duration-300'} ${
          isNowPlayingOpen
            ? (activeTab === 'video'
                 ? (isVideoFullscreen
                     ? 'inset-0 w-full h-full z-[60] bg-black'
-                    : 'top-20 left-1/2 -translate-x-1/2 w-[90%] md:w-[60%] max-w-4xl aspect-video rounded-xl shadow-2xl opacity-100')
-               : 'opacity-0 pointer-events-none fixed -left-[9999px] w-[300px] aspect-video')
-           : 'bottom-40 md:bottom-28 right-4 w-[360px] max-w-[calc(100vw-32px)] aspect-video min-h-[200px] rounded-lg shadow-xl opacity-100 pointer-events-auto border border-[var(--border-str)] bg-black overflow-hidden'
+                    : 'top-20 left-1/2 -translate-x-1/2 w-[90%] md:w-[60%] max-w-4xl aspect-video rounded-xl shadow-2xl opacity-100 z-[55]')
+               : 'opacity-0 pointer-events-none fixed -left-[9999px] w-[260px] aspect-video z-[-1]')
+           : `bottom-28 md:bottom-24 ${handedness === 'left' ? 'left-4' : 'right-4'} w-[260px] max-w-[calc(100vw-32px)] aspect-video rounded-xl shadow-2xl opacity-100 pointer-events-auto border border-white/20 bg-black overflow-hidden z-40 group/pip`
         }`}
         style={!isNowPlayingOpen ? { transform: `translate(${miniPos.x}px, ${miniPos.y}px)`, touchAction: 'none' } : {}}
       >
         {!isNowPlayingOpen && (
-           <div 
-             className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-black/80 to-transparent z-[62] flex items-center justify-between px-2 cursor-move group/drag"
-             onPointerDown={handlePointerDown}
-             onPointerMove={handlePointerMove}
-             onPointerUp={handlePointerUp}
-             onPointerCancel={handlePointerUp}
-           >
-              <GripHorizontal className="w-4 h-4 text-white/50 group-hover/drag:text-white mx-auto" />
-              
-           </div>
+           <>
+             <div 
+               className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-[62] flex items-center justify-center cursor-grab active:cursor-grabbing group/drag opacity-60 hover:opacity-100 transition-opacity"
+               onPointerDown={handlePointerDown}
+               onPointerMove={handlePointerMove}
+               onPointerUp={handlePointerUp}
+               onPointerCancel={handlePointerUp}
+               title="Drag PIP video"
+             >
+                <div className="w-8 h-1 bg-white/50 rounded-full" />
+             </div>
+             <button
+               onClick={() => { setIsNowPlayingOpen(true); setActiveTab('video'); }}
+               className="absolute top-1.5 right-1.5 p-1 bg-black/60 hover:bg-black/90 rounded-md text-white/80 hover:text-white transition opacity-0 group-hover/pip:opacity-100 z-[63]"
+               title="Expand to Fullscreen"
+             >
+               <Maximize2 className="w-3.5 h-3.5" />
+             </button>
+           </>
         )}
         <YouTubeEmbed 
-           query={`${getArtistName(currentTrack.artist)} ${currentTrack.name} audio`} 
+           query={`${getArtistName(currentTrack.artist)} ${currentTrack.name}`} 
            isPlaying={isPlaying} 
            volume={activeVolume} 
            onEnded={() => onNext && onNext()} 
            onDurationChange={setDuration} 
            onProgress={setPlayed} 
            seekTo={seekTo}
-            onPlayStateChange={onPlayStateChange} 
+           onPlayStateChange={onPlayStateChange} 
          />
          {isNowPlayingOpen && activeTab === 'video' && (
             <button 
@@ -355,8 +378,15 @@ export function Player({
                
                <div className="flex items-center gap-3">
                   <span className="text-xs font-mono text-[var(--text-muted)] w-10 text-right">{formatTime(played)}</span>
-                  <input type="range" min={0} max={duration || 100} value={played} onChange={handleSeek} className="flex-1 h-2 rounded-full appearance-none bg-[var(--surface-elevated)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)] cursor-pointer" />
-                  <span className="text-xs font-mono text-[var(--text-muted)] w-10">{formatTime(duration)}</span>
+                  <input 
+                    type="range" 
+                    min={0} 
+                    max={duration || 100} 
+                    value={played} 
+                    onChange={handleSeek} 
+                    className="flex-1 h-2 rounded-full appearance-none bg-[var(--surface-elevated)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)] cursor-pointer touch-none" 
+                  />
+                  <span className="text-xs font-mono text-[var(--text-muted)] w-10">{duration > 0 ? formatTime(duration) : "--:--"}</span>
                </div>
                 
                <div className="flex items-center justify-center gap-8">
@@ -373,13 +403,13 @@ export function Player({
       )}
 
       {/* BOTTOM BAR (When minimized) */}
-      <div className="h-16 md:h-20 bg-[var(--surface-raised)]/95 backdrop-blur-lg md:bg-[var(--surface-raised)] border border-[var(--border-str)] md:border-l-0 md:border-r-0 md:border-b-0 flex items-center px-2 md:px-4 justify-between fixed md:relative bottom-[calc(92px+env(safe-area-inset-bottom))] md:bottom-auto left-2 right-2 md:left-auto md:right-auto z-[45] rounded-xl md:rounded-none shadow-2xl md:shadow-none overflow-hidden">
+      <div className={`h-16 md:h-20 bg-[var(--surface-raised)]/95 backdrop-blur-lg md:bg-[var(--surface-raised)] border border-[var(--border-str)] md:border-l-0 md:border-r-0 md:border-b-0 flex items-center px-2 md:px-4 justify-between fixed md:relative bottom-[calc(92px+env(safe-area-inset-bottom))] md:bottom-auto left-2 right-2 md:left-auto md:right-auto z-[45] rounded-xl md:rounded-none shadow-2xl md:shadow-none overflow-hidden ${handedness === 'left' ? 'flex-row-reverse md:flex-row' : ''}`}>
         <div className="absolute top-0 left-0 w-full h-0.5 bg-[var(--border-subtle)]">
           <div className="h-full bg-[var(--accent)] relative" style={{ width: `${duration ? (played / duration) * 100 : 0}%` }} />
         </div>
         
-        <div className="flex items-center gap-3 md:gap-4 w-1/3 min-w-[200px]">
-          <div className="relative group cursor-pointer" onClick={() => setIsNowPlayingOpen(true)}>
+        <div className={`flex items-center gap-3 md:gap-4 w-1/3 min-w-[170px] ${handedness === 'left' ? 'justify-end md:justify-start' : 'justify-start'}`}>
+          <div className="relative group cursor-pointer shrink-0" onClick={() => setIsNowPlayingOpen(true)}>
             <img src={albumArtUrl} alt="Album Art" className={`w-12 h-12 md:w-14 md:h-14 rounded-lg object-cover shadow-sm transition-all ${isNowPlayingOpen ? 'opacity-0' : 'opacity-100 group-hover:brightness-50'}`} />
             {!isNowPlayingOpen && (
               <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -387,7 +417,7 @@ export function Player({
               </div>
             )}
           </div>
-          <div className="flex flex-col min-w-0">
+          <div className={`flex flex-col min-w-0 ${handedness === 'left' ? 'text-right md:text-left' : 'text-left'}`}>
             <div className="text-sm font-bold text-[var(--text-primary)] truncate cursor-pointer hover:underline" onClick={() => setIsNowPlayingOpen(true)}>{currentTrack.name}</div>
             <div className="text-xs text-[var(--text-secondary)] truncate hover:underline cursor-pointer" onClick={() => {
               if (onArtistClick && currentTrack.artist && !Array.isArray(currentTrack.artist)) {
@@ -396,30 +426,29 @@ export function Player({
             }}>{getArtistName(currentTrack.artist)}</div>
           </div>
           {onToggleLike && (
-            <button onClick={() => onToggleLike(currentTrack)} className="ml-2 hidden sm:block">
+            <button onClick={() => onToggleLike(currentTrack)} className="ml-2 hidden sm:block shrink-0">
                <Heart className={`w-5 h-5 ${isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`} />
             </button>
           )}
         </div>
         
-        <div className="flex flex-col items-center max-w-lg w-full px-4">
-          <div className="flex items-center gap-4 md:gap-6">
-            <button onClick={() => { logAction('click', 'prev_track'); onPrevious && onPrevious(); }} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"><SkipBack className="w-5 h-5 fill-current" /></button>
-            <button onClick={() => { logAction('click', 'play_pause'); onPlayPause(); }} className="w-10 h-10 bg-[var(--text-primary)] text-[var(--surface-base)] rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition">
+        <div className="flex flex-col items-center max-w-lg w-full px-2 md:px-4">
+          <div className="flex items-center gap-3 sm:gap-4 md:gap-6">
+            <button onClick={() => { logAction('click', 'prev_track'); onPrevious && onPrevious(); }} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition p-1"><SkipBack className="w-5 h-5 fill-current" /></button>
+            <button onClick={() => { logAction('click', 'play_pause'); onPlayPause(); }} className="w-10 h-10 bg-[var(--text-primary)] text-[var(--surface-base)] rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-sm">
               {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-0.5" />}
             </button>
-            <button onClick={() => { logAction('click', 'next_track'); onNext && onNext(); }} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"><SkipForward className="w-5 h-5 fill-current" /></button>
+            <button onClick={() => { logAction('click', 'next_track'); onNext && onNext(); }} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition p-1"><SkipForward className="w-5 h-5 fill-current" /></button>
           </div>
         </div>
         
-        <div className="flex items-center justify-end gap-4 w-1/3 min-w-[150px]">
+        <div className={`flex items-center justify-end gap-4 w-1/3 min-w-[80px] md:min-w-[150px] ${handedness === 'left' ? 'order-first md:order-last justify-start md:justify-end' : ''}`}>
           <div className="hidden md:flex items-center gap-2 w-24">
             <button onClick={() => setIsMuted(!isMuted)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition">
               {activeVolume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
             <input type="range" min={0} max={1} step={0.01} value={activeVolume} onChange={(e) => onVolumeChange(parseFloat(e.target.value))} className="w-full h-1 bg-[var(--surface-elevated)] rounded-full appearance-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2.5 [&::-webkit-slider-thumb]:h-2.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--text-primary)] cursor-pointer" />
           </div>
-          {/* Removed Queue Option from bottom bar per user request */}
         </div>
       </div>
     </>

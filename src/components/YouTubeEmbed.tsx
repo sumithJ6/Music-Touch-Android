@@ -36,6 +36,7 @@ export function YouTubeEmbed({
   const [videoIds, setVideoIds] = useState<string[]>([]);
   const [currentVideoIndex, setCurrentVideoIndex] = useState(-1);
   const loadingQueryRef = useRef<string | null>(null);
+  const isSwitchingTrackRef = useRef<boolean>(false);
 
   // Keep latest callback references to prevent stale closures inside YT Player events
   const onEndedRef = useRef(onEnded);
@@ -78,6 +79,22 @@ export function YouTubeEmbed({
   useEffect(() => {
     if (!query) return;
     if (loadingQueryRef.current === query) return;
+    
+    // Immediate track transition: silence and stop the previous track
+    isSwitchingTrackRef.current = true;
+    if (playerRef.current) {
+      try {
+        if (typeof playerRef.current.pauseVideo === 'function') {
+          playerRef.current.pauseVideo();
+        }
+        if (typeof playerRef.current.stopVideo === 'function') {
+          playerRef.current.stopVideo();
+        }
+      } catch (e) {
+        console.warn("Error pausing previous video:", e);
+      }
+    }
+
     loadingQueryRef.current = query;
     let active = true;
     
@@ -110,7 +127,8 @@ export function YouTubeEmbed({
 
     const videoId = videoIds[currentVideoIndex];
     if (playerRef.current) {
-      playerRef.current.loadVideoById({ videoId });
+      isSwitchingTrackRef.current = false;
+      playerRef.current.loadVideoById({ videoId, startSeconds: 0 });
       return;
     }
 
@@ -213,6 +231,7 @@ export function YouTubeEmbed({
   }, [volume]);
 
   useEffect(() => {
+    if (isSwitchingTrackRef.current) return;
     if (playerRef.current && playerRef.current.seekTo && seekTo !== undefined) {
       playerRef.current.seekTo(seekTo, true);
     }
@@ -220,7 +239,7 @@ export function YouTubeEmbed({
 
   useEffect(() => {
     const interval = setInterval(() => {
-      if (playerRef.current && playerRef.current.getCurrentTime && onProgressRef.current) {
+      if (!isSwitchingTrackRef.current && playerRef.current && playerRef.current.getCurrentTime && onProgressRef.current) {
         onProgressRef.current(playerRef.current.getCurrentTime());
       }
     }, 1000);

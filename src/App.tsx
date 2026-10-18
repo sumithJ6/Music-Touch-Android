@@ -138,6 +138,16 @@ export default function App() {
   const [viewPlaylistsMode, setViewPlaylistsMode] = useState<'list' | 'detail'>('list');
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
 
+  const [handedness, setHandedness] = useState<'right' | 'left'>(() => {
+    return (localStorage.getItem('app_handedness') as 'right' | 'left') || 'right';
+  });
+
+  const handleSetHandedness = (mode: 'right' | 'left') => {
+    setHandedness(mode);
+    localStorage.setItem('app_handedness', mode);
+    showToast(mode === 'left' ? 'Left-handed reachability enabled' : 'Right-handed mode enabled');
+  };
+
   // Initialize from localStorage
   
   useEffect(() => {
@@ -687,7 +697,8 @@ useEffect(() => {
                onSaveProfile={setUserProfile}
                onOpenAuthModal={() => setIsAuthModalOpen(true)}
                onOpenSyncModal={() => setIsSyncModalOpen(true)}
-               
+               handedness={handedness}
+               onSetHandedness={handleSetHandedness}
              />
           )}
 
@@ -901,6 +912,7 @@ useEffect(() => {
             }}
             initialPosition={initialPosition}
             onArtistClick={handleArtistClick}
+            handedness={handedness}
           />
         )}
       </div>

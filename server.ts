@@ -34,6 +34,34 @@ function saveUsers(users: any[]) {
   }
 }
 
+// ----------------- IN-MEMORY HIGH-SPEED CACHE -----------------
+interface CacheEntry<T> {
+  data: T;
+  expiresAt: number;
+}
+const memoryCache = new Map<string, CacheEntry<any>>();
+
+function getCached<T>(key: string): T | null {
+  const entry = memoryCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    memoryCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCached<T>(key: string, data: T, ttlMs: number = 1000 * 60 * 30): void {
+  if (memoryCache.size > 1200) {
+    const firstKey = memoryCache.keys().next().value;
+    if (firstKey) memoryCache.delete(firstKey);
+  }
+  memoryCache.set(key, {
+    data,
+    expiresAt: Date.now() + ttlMs,
+  });
+}
+
 // iTunes API helpers
 async function fetchItunesSearch(query: string) {
   const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=50`);
@@ -277,7 +305,14 @@ app.post("/api/sync/fetch", (req, res) => {
 app.get("/api/search", async (req, res) => {
   try {
     const query = req.query.q as string;
-    if (!query) return res.json([]);
+    if (!query || !query.trim()) return res.json([]);
+    
+    const cleanTerm = query.trim().toLowerCase();
+    const cacheKey = `search:${cleanTerm}`;
+    const cachedResults = getCached<any[]>(cacheKey);
+    if (cachedResults) {
+      return res.json(cachedResults);
+    }
     
     const [songsRes, albumsRes, artistsRes] = await Promise.all([
       fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=30`),
@@ -317,8 +352,10 @@ app.get("/api/search", async (req, res) => {
     });
     
     const artists = await Promise.all(artistsPromises);
+    const combined = [...songs, ...albums, ...artists];
     
-    res.json([...songs, ...albums, ...artists]);
+    setCached(cacheKey, combined, 1000 * 60 * 10); // 10 minutes cache
+    res.json(combined);
   } catch (err) {
     res.status(500).json({ error: "Search failed" });
   }
@@ -326,7 +363,13 @@ app.get("/api/search", async (req, res) => {
 
 app.get("/api/explore", async (req, res) => {
   try {
+    const cacheKey = "itunes_explore_top";
+    const cached = getCached<any>(cacheKey);
+    if (cached) {
+      return res.json({ results: cached });
+    }
     const results = await fetchItunesTop();
+    setCached(cacheKey, results, 1000 * 60 * 15); // 15 minutes cache
     res.json({ results });
   } catch (err) {
     res.status(500).json({ error: "Explore failed" });
@@ -516,13 +559,32 @@ app.get("/api/song/:id", async (req, res) => {
 
 app.get("/api/find-playable", async (req, res) => {
   try {
-    const query = req.query.q as string;
-    if (!query) {
+    const rawQuery = (req.query.q as string) || '';
+    if (!rawQuery.trim()) {
       return res.status(400).json({ error: "Query required" });
     }
-    const r = await ytSearch(query + ' audio');
-    // return top 5 videos to try
-    res.json({ videos: r.videos.slice(0, 5).map(v => v.videoId) });
+
+    // Clean and normalize query: trim extra spaces, deduplicate trailing 'audio'
+    let cleanQuery = rawQuery.trim().replace(/\s+/g, ' ');
+    // Remove duplicate trailing audio tokens e.g. "audio audio"
+    cleanQuery = cleanQuery.replace(/(\baudio\b\s*)+$/i, '').trim();
+    // Add single 'audio' tag for optimal music search accuracy
+    const searchQuery = cleanQuery ? `${cleanQuery} audio` : 'audio';
+
+    const cacheKey = `playable:${searchQuery.toLowerCase()}`;
+    const cachedVideos = getCached<string[]>(cacheKey);
+    if (cachedVideos && cachedVideos.length > 0) {
+      return res.json({ videos: cachedVideos, cached: true });
+    }
+
+    const r = await ytSearch(searchQuery);
+    const videos = (r.videos || []).slice(0, 5).map(v => v.videoId);
+
+    if (videos.length > 0) {
+      setCached(cacheKey, videos, 1000 * 60 * 60 * 2); // 2 hours cache
+    }
+
+    res.json({ videos });
   } catch (error) {
     console.error("Error finding playable video:", error);
     res.status(500).json({ error: "Failed to find video" });

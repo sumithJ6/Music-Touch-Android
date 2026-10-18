@@ -6,19 +6,21 @@ import { getArtistName } from '../utils';
 
 interface ExploreViewProps {
   config?: { isBlank: boolean, bgUrl: string, bgColor: string, showRecommendations: boolean };
- onPlayTrack: (track: YTSong) => void;
- onAddToQueue: (track: YTSong) => void;
+  onPlayTrack: (track: YTSong) => void;
+  onAddToQueue: (track: YTSong) => void;
   onArtistClick?: (id: string) => void;
- history: YTSong[];
+  history: YTSong[];
   playlists?: any[];
   onAddToPlaylist?: (track: any, playlistId: string) => void;
   onCreatePlaylistWithTrack?: (track: any) => void;
- activityLog: ActivityLogItem[];
+  activityLog: ActivityLogItem[];
+  currentTrack?: YTSong | null;
+  isPlaying?: boolean;
 }
 
-export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, onArtistClick, config, playlists, onAddToPlaylist, onCreatePlaylistWithTrack }: ExploreViewProps) {
- const [exploreData, setExploreData] = useState<YTSong[]>([]);
- const [aiRecommendations, setAiRecommendations] = useState<YTSong[]>([]);
+export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, onArtistClick, config, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, currentTrack, isPlaying }: ExploreViewProps) {
+  const [exploreData, setExploreData] = useState<YTSong[]>([]);
+  const [aiRecommendations, setAiRecommendations] = useState<YTSong[]>([]);
  const [isAiLoading, setIsAiLoading] = useState(false);
  const [isLoading, setIsLoading] = useState(true);
   
@@ -112,28 +114,46 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  <div className="mb-10 px-2 md:px-0">
  <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Recent Echoes</h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
- {history.slice(0, 5).map((track, i) => (
+ {history.slice(0, 5).map((track, i) => {
+   const targetPlayId = currentTrack?.videoId;
+   const isCurrent = Boolean(
+     targetPlayId && track.videoId && String(track.videoId).trim() === String(targetPlayId).trim()
+   );
+   return (
  <div 
  key={`hist-${track.videoId}-${i}`}
  className="cursor-pointer group"
  onClick={() => onPlayTrack(track)}
  >
- <div className="relative aspect-square mb-3 overflow-hidden rounded-xl bg-[var(--surface-raised)] border border-transparent group-hover:border-[var(--accent)] transition shadow-sm-tone">
+ <div className={`relative aspect-square mb-3 overflow-hidden rounded-xl bg-[var(--surface-raised)] border transition shadow-sm-tone ${isCurrent ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40 shadow-lg' : 'border-transparent group-hover:border-[var(--accent)]'}`}>
  <img 
  src={track.thumbnails?.[1]?.url || track.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} 
  className="w-full h-full object-cover group-hover:scale-105 transition"
  alt={track.name}
  />
- <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition duration-300 flex items-center justify-center">
+ {isCurrent && (
+   <div className="absolute inset-0 bg-black/60 z-20 flex items-center justify-center backdrop-blur-[1px]">
+     <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/80 border border-[var(--accent)]/50 shadow-lg">
+       <div className="flex items-end space-x-0.5 h-3">
+         <div className={`w-0.5 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite]' : 'h-1/2'} h-full`} />
+         <div className={`w-0.5 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_200ms]' : 'h-1/3'} h-2/3`} />
+         <div className={`w-0.5 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_400ms]' : 'h-2/3'} h-4/5`} />
+       </div>
+       <span className="text-[10px] font-bold text-[var(--accent)] tracking-wider uppercase">Playing</span>
+     </div>
+   </div>
+ )}
+ <div className={`absolute inset-0 bg-black/40 ${isCurrent ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'} transition duration-300 flex items-center justify-center`}>
  <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg transform translate-y-4 group-hover:translate-y-0 transition duration-300">
  <Play className="w-5 h-5 text-[var(--surface-base)] ml-0.5" />
  </div>
  </div>
  </div>
- <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight">{track.name}</h4>
+ <h4 className={`text-sm font-bold leading-tight ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>{track.name}</h4>
  <p className="text-xs text-[var(--text-secondary)] leading-tight"><span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
  </div>
- ))}
+ );
+ })}
  </div>
  </div>
  )}
@@ -151,28 +171,46 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  Recommended For You
  </h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
- {aiRecommendations.slice(0, 5).map((track, i) => (
+ {aiRecommendations.slice(0, 5).map((track, i) => {
+   const targetPlayId = currentTrack?.videoId;
+   const isCurrent = Boolean(
+     targetPlayId && track.videoId && String(track.videoId).trim() === String(targetPlayId).trim()
+   );
+   return (
  <div 
  key={`ai-${track.videoId}-${i}`}
  className="cursor-pointer group"
  onClick={() => onPlayTrack(track)}
  >
- <div className="relative aspect-square mb-3 overflow-hidden rounded-xl bg-[var(--surface-raised)] border border-transparent shadow-sm-tone transition group-hover:border-[var(--accent)]">
+ <div className={`relative aspect-square mb-3 overflow-hidden rounded-xl bg-[var(--surface-raised)] border shadow-sm-tone transition ${isCurrent ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40 shadow-lg' : 'border-transparent group-hover:border-[var(--accent)]'}`}>
  <img 
  src={track.thumbnails?.[1]?.url || track.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'} 
  className="w-full h-full object-cover group-hover:scale-105 transition"
  alt={track.name}
  />
- <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+ {isCurrent && (
+   <div className="absolute inset-0 bg-black/60 z-20 flex items-center justify-center backdrop-blur-[1px]">
+     <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/80 border border-[var(--accent)]/50 shadow-lg">
+       <div className="flex items-end space-x-0.5 h-3">
+         <div className={`w-0.5 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite]' : 'h-1/2'} h-full`} />
+         <div className={`w-0.5 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_200ms]' : 'h-1/3'} h-2/3`} />
+         <div className={`w-0.5 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_400ms]' : 'h-2/3'} h-4/5`} />
+       </div>
+       <span className="text-[10px] font-bold text-[var(--accent)] tracking-wider uppercase">Playing</span>
+     </div>
+   </div>
+ )}
+ <div className={`absolute inset-0 bg-black/40 ${isCurrent ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'} transition flex items-center justify-center`}>
  <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg transform translate-y-4 group-hover:translate-y-0 transition">
  <Play className="w-5 h-5 text-[var(--surface-base)] ml-0.5" />
  </div>
  </div>
  </div>
- <h4 className="text-sm font-bold text-[var(--text-primary)] leading-tight">{track.name}</h4>
+ <h4 className={`text-sm font-bold leading-tight ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>{track.name}</h4>
  <p className="text-xs text-[var(--text-secondary)] leading-tight"><span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
  </div>
- ))}
+ );
+ })}
  </div>
  </div>
  )}
@@ -185,26 +223,40 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
 <LoadingState className="py-24" />
 ) : exploreData.length > 0 ? (
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 px-2 md:px-0">
- {exploreData.map((track, idx) => (
+ {exploreData.map((track, idx) => {
+   const targetPlayId = currentTrack?.videoId;
+   const isCurrent = Boolean(
+     targetPlayId && track.videoId && String(track.videoId).trim() === String(targetPlayId).trim()
+   );
+   return (
  <div 
  key={`${track.videoId}-${idx}`} 
- className="group bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl p-3 md:p-4 transition cursor-pointer relative"
+ className={`group bg-[var(--surface-raised)] border rounded-2xl p-3 md:p-4 transition cursor-pointer relative ${isCurrent ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40 shadow-lg' : 'border-[var(--border-subtle)]'}`}
  onClick={() => onPlayTrack(track)}
  >
  <div className="aspect-square w-full rounded-xl overflow-hidden relative mb-4 shadow-sm-tone bg-[var(--surface-raised)] border border-[var(--border-subtle)]">
  <img 
  src={track.thumbnails?.[1]?.url || track.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=200&auto=format&fit=crop'} 
- alt={track.name}
+ alt={track.name} 
  className="w-full h-full object-cover transition group-hover:scale-105"
  />
- <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+ {isCurrent && (
+   <div className="absolute inset-0 bg-black/60 z-20 flex items-center justify-center backdrop-blur-[1px]">
+     <div className="flex items-end space-x-0.5 h-3.5">
+       <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite]' : 'h-1/2'} h-full`} />
+       <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_200ms]' : 'h-1/3'} h-2/3`} />
+       <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_400ms]' : 'h-2/3'} h-4/5`} />
+     </div>
+   </div>
+ )}
+ <div className={`absolute inset-0 bg-black/40 ${isCurrent ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'} transition flex items-center justify-center`}>
  <div className="w-12 h-12 rounded-full bg-[var(--text-primary)] text-[var(--surface-base)] flex items-center justify-center shadow-lg transform translate-y-4 group-hover:translate-y-0 transition">
  <Play className="w-5 h-5 ml-1" />
  </div>
  </div>
  </div>
  
- <h3 className="text-sm font-bold text-[var(--text-primary)] leading-tight mb-1 pr-8">{track.name}</h3>
+ <h3 className={`text-sm font-bold leading-tight mb-1 pr-8 ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>{track.name}</h3>
  <p className="text-xs text-[var(--text-secondary)] leading-tight pr-8">
  {getArtistName(track.artist)}
  </p>
@@ -220,7 +272,8 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  <Plus className="w-4 h-4" />
  </button>
  </div>
- ))}
+ );
+ })}
  </div>
  ) : (
  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl shadow-sm-tone">

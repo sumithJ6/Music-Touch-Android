@@ -148,7 +148,7 @@ function SortableItem({
 
           {/* Small mobile EQ if current track */}
           {isCurrent && (
-            <div className="absolute inset-0 bg-black/50 sm:hidden flex items-center justify-center">
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center backdrop-blur-[1px] z-10">
               <div className="flex items-end space-x-0.5 h-3">
                 <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
                 <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />

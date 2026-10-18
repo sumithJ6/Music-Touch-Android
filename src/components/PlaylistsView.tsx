@@ -25,6 +25,9 @@ interface PlaylistsViewProps {
  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
  onArtistClick?: (id: string) => void;
   setViewMode?: (mode: string) => void;
+  currentTrackId?: string;
+  currentTrack?: YTSong | null;
+  isPlaying?: boolean;
 }
 
 export function PlaylistsView({
@@ -49,6 +52,9 @@ export function PlaylistsView({
  onAlbumClick,
   onArtistClick,
   setViewMode,
+  currentTrackId,
+  currentTrack,
+  isPlaying,
 }: PlaylistsViewProps) {
  const [selectedPlaylist, setSelectedPlaylist] = useState<YTPlaylist | null>(null);
  const [showCreateModal, setShowCreateModal] = useState(false);
@@ -703,7 +709,9 @@ export function PlaylistsView({
  <div className="bg-[var(--surface-base)] rounded-2xl border border-[var(--surface-raised)] overflow-hidden">
  <TrackList onArtistClick={onArtistClick}
  tracks={selectedPlaylist.songs}
- currentTrackId={undefined}
+ currentTrackId={currentTrackId}
+ currentTrack={currentTrack}
+ isPlaying={isPlaying}
  onPlay={handlePlayFromPlaylist}
  onAddToQueue={onAddToQueue}
  onStartRadio={onStartRadio}

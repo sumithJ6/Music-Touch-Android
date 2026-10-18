@@ -4,7 +4,7 @@ import { Play, ArrowLeft, Heart, Loader2, Music } from 'lucide-react';
 import { TrackList } from './TrackList';
 import { YTSong } from '../types';
 
-export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onArtistClick, onSearch }: any) {
+export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onArtistClick, onSearch, currentTrackId, currentTrack, isPlaying }: any) {
  const [album, setAlbum] = useState<any>(null);
  const [loading, setLoading] = useState(true);
   
@@ -82,6 +82,9 @@ export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onS
  
  <TrackList onArtistClick={onArtistClick} 
  tracks={album.songs || []}
+ currentTrackId={currentTrackId}
+ currentTrack={currentTrack}
+ isPlaying={isPlaying}
  onPlay={(track, idx) => onPlay(track, idx, album.songs)}
  onAddToQueue={onAddToQueue}
  onStartRadio={onStartRadio}

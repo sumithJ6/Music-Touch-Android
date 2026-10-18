@@ -25,6 +25,8 @@ import { getArtistName, cleanSongTitle } from '../utils';
 interface TrackListProps {
   tracks: YTSong[];
   currentTrackId?: string;
+  currentTrack?: YTSong | null;
+  isPlaying?: boolean;
   onPlay: (track: YTSong, index: number) => void;
   onAddToQueue: (track: YTSong) => void;
   onStartRadio?: (track: YTSong) => void;
@@ -47,6 +49,7 @@ function SortableTrackItem({
   idx,
   id,
   isCurrent,
+  isPlaying,
   thumbnail,
   artistName,
   onPlay,
@@ -97,9 +100,9 @@ function SortableTrackItem({
           <div className="text-[var(--text-muted)] text-[10px] sm:text-sm font-mono block">
             {isCurrent ? (
               <div className="flex items-end justify-center space-x-0.5 h-4 w-full">
-                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
-                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
-                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite]' : 'h-1/2'} h-full`} />
+                <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_200ms]' : 'h-1/3'} h-2/3`} />
+                <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_400ms]' : 'h-2/3'} h-4/5`} />
               </div>
             ) : (
               <span className="opacity-60">{idx + 1}</span>
@@ -128,11 +131,11 @@ function SortableTrackItem({
             <Play className="w-5 h-5 fill-white text-[var(--text-primary)] drop-shadow-md" />
           </div>
           {isCurrent && (
-            <div className="absolute inset-0 bg-black/50 sm:hidden flex items-center justify-center">
-              <div className="flex items-end space-x-0.5 h-3">
-                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
-                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
-                <div className="w-1 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center backdrop-blur-[1px] z-10">
+              <div className="flex items-end space-x-0.5 h-3.5">
+                <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite]' : 'h-1/2'} h-full`} />
+                <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_200ms]' : 'h-1/3'} h-2/3`} />
+                <div className={`w-1 bg-[var(--accent)] rounded-t-sm ${isPlaying !== false ? 'animate-[bounce_1s_infinite_400ms]' : 'h-2/3'} h-4/5`} />
               </div>
             </div>
           )}
@@ -205,6 +208,8 @@ function SortableTrackItem({
 export function TrackList({
   tracks,
   currentTrackId,
+  currentTrack,
+  isPlaying,
   onPlay,
   onAddToQueue,
   onStartRadio,
@@ -220,11 +225,6 @@ export function TrackList({
   onArtistClick,
 }: TrackListProps) {
   
-
-  
-
-  
-
   const formatTime = (seconds?: number) => {
     if (!seconds) return '--:--';
     const m = Math.floor(seconds / 60);
@@ -240,7 +240,6 @@ export function TrackList({
     );
   }
 
-  
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
@@ -279,7 +278,10 @@ export function TrackList({
             strategy={verticalListSortingStrategy}
           >
             {visibleTracks.map((track, idx) => {
-              const isCurrent = track.videoId === currentTrackId;
+              const targetPlayId = currentTrackId || currentTrack?.videoId;
+              const isCurrent = Boolean(
+                targetPlayId && track.videoId && String(track.videoId).trim() === String(targetPlayId).trim()
+              );
               const thumbnail = track.thumbnails?.[0]?.url;
               const artistName = getArtistName(track.artist);
               const id = `track-${idx}`;
@@ -291,6 +293,7 @@ export function TrackList({
                   idx={idx}
                   track={track}
                   isCurrent={isCurrent}
+                  isPlaying={isPlaying}
                   thumbnail={thumbnail}
                   artistName={artistName}
                   onPlay={onPlay}

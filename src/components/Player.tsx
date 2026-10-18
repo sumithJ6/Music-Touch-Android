@@ -2,7 +2,7 @@ import { logAction } from '../tracking';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { GripHorizontal, X, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Maximize2, Minimize2, Heart, AlignLeft, List, Expand } from 'lucide-react';
 import { YTSong } from '../types';
-import { getArtistName } from '../utils';
+import { getArtistName, cleanSongTitle } from '../utils';
 import { YouTubeEmbed } from './YouTubeEmbed';
 
 interface PlayerProps {
@@ -187,6 +187,22 @@ export function Player({
     }
   }, [activeTab, currentTrack, lyrics]);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isNowPlayingOpen) return;
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === 'Escape' || e.key === 'Backspace') {
+        setIsNowPlayingOpen(false);
+        setIsVideoFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isNowPlayingOpen]);
+
   if (!currentTrack) return null;
 
   const activeVolume = isMuted ? 0 : volume;
@@ -239,7 +255,7 @@ export function Player({
            ? (activeTab === 'video'
                 ? (isVideoFullscreen
                     ? 'inset-0 w-full h-full z-[60] bg-black'
-                    : 'top-20 left-1/2 -translate-x-1/2 w-[90%] md:w-[60%] max-w-4xl aspect-video rounded-xl shadow-2xl opacity-100 z-[55]')
+                    : 'top-14 md:top-16 left-1/2 -translate-x-1/2 w-[88%] sm:w-[70%] md:w-[48%] max-w-xl max-h-[34vh] md:max-h-[38vh] aspect-video rounded-2xl shadow-2xl opacity-100 z-[55] overflow-hidden border border-white/10')
                : 'opacity-0 pointer-events-none fixed -left-[9999px] w-[260px] aspect-video z-[-1]')
            : `bottom-28 md:bottom-24 ${handedness === 'left' ? 'left-4' : 'right-4'} w-[260px] max-w-[calc(100vw-32px)] aspect-video rounded-xl shadow-2xl opacity-100 pointer-events-auto border border-white/20 bg-black overflow-hidden z-40 group/pip`
         }`}
@@ -289,115 +305,89 @@ export function Player({
       {/* FULL SCREEN OVERLAY BACKGROUND & CONTROLS */}
       {isNowPlayingOpen && (
         <div className="fixed inset-0 z-[50] bg-[var(--surface-base)] flex flex-col animate-in fade-in duration-300">
-          <div className="flex justify-between items-center p-6 relative z-10 shrink-0 border-b border-[var(--border-str)]">
-             <button onClick={() => { setIsNowPlayingOpen(false); setIsVideoFullscreen(false); }} className="p-2 bg-[var(--surface-raised)] rounded-full hover:bg-[var(--surface-elevated)] transition">
-               <Minimize2 className="w-5 h-5 text-[var(--text-primary)]" />
+          <div className="flex justify-between items-center px-6 py-4 relative z-10 shrink-0 border-b border-[var(--border-str)]/40">
+             <button 
+               onClick={() => { setIsNowPlayingOpen(false); setIsVideoFullscreen(false); }} 
+               className="p-2.5 bg-[var(--surface-raised)] rounded-full hover:bg-[var(--surface-elevated)] transition text-[var(--text-primary)] cursor-pointer"
+               title="Minimize"
+             >
+               <Minimize2 className="w-5 h-5" />
              </button>
              
-             <div className="flex bg-[var(--surface-raised)] p-1 rounded-full">
-               <button onClick={() => setActiveTab('video')} className={`px-4 py-1.5 rounded-full text-sm font-bold transition ${activeTab === 'video' ? 'bg-[var(--surface-base)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>Video</button>
-               <button onClick={() => setActiveTab('lyrics')} className={`px-4 py-1.5 rounded-full text-sm font-bold transition ${activeTab === 'lyrics' ? 'bg-[var(--surface-base)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>Lyrics</button>
-               <button onClick={() => setActiveTab('upnext')} className={`px-4 py-1.5 rounded-full text-sm font-bold transition ${activeTab === 'upnext' ? 'bg-[var(--surface-base)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>Up Next</button>
+             <div className="flex items-center gap-2">
+               <span className="text-xs uppercase font-extrabold tracking-widest text-[var(--accent)]">Now Playing</span>
              </div>
 
-             <div className="w-9" />
+             {onToggleLike ? (
+               <button 
+                 onClick={() => onToggleLike(currentTrack)} 
+                 className={`p-2.5 rounded-full transition cursor-pointer ${isLiked ? 'text-red-500 bg-red-500/10' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-raised)]'}`}
+                 title={isLiked ? "Unlike" : "Like"}
+               >
+                 <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} />
+               </button>
+             ) : (
+               <div className="w-10" />
+             )}
           </div>
           
-          <div className="flex-1 flex flex-col justify-between overflow-y-auto w-full pb-8">
-            
-            {/* Main Content Area based on Tab */}
-            <div className="flex-1 flex flex-col items-center justify-center p-6 mt-8 md:mt-0">
-               {activeTab === 'video' && (
-                  <div className="w-full max-w-4xl aspect-video" /> 
-                  // Spacer for the absolute positioned video embed
-               )}
+          {/* Center Spacer Area for Reduced Video */}
+          <div className="flex-1 flex flex-col items-center justify-center p-4 min-h-0">
+             <div className="w-[88%] sm:w-[70%] md:w-[48%] max-w-xl max-h-[34vh] md:max-h-[38vh] aspect-video rounded-2xl mx-auto shrink-0" />
+          </div>
 
-               {activeTab === 'lyrics' && (
-                  <div className="w-full max-w-2xl text-center mx-auto space-y-6">
-                     <h3 className="text-2xl font-black text-[var(--text-primary)]">Lyrics</h3>
-                     {lyricsLoading ? (
-                        <p className="text-[var(--text-muted)] animate-pulse">Loading lyrics...</p>
-                     ) : (
-                        
+          {/* Fixed Bottom Controls in Fullscreen */}
+          <div className="w-full max-w-xl mx-auto shrink-0 flex flex-col gap-3 sm:gap-4 px-6 pb-6 pt-1">
+             <div className="text-center flex flex-col items-center">
+                <h2 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--text-primary)] mb-0.5 line-clamp-1">{cleanSongTitle(currentTrack.name)}</h2>
+                <p 
+                  className="text-sm sm:text-base text-[var(--text-secondary)] font-semibold cursor-pointer hover:text-[var(--accent)] transition-colors line-clamp-1"
+                  onClick={() => {
+                     setIsNowPlayingOpen(false);
+                     if (onArtistClick && currentTrack.artist && !Array.isArray(currentTrack.artist)) {
+                       onArtistClick(currentTrack.artist.artistId || '');
+                     }
+                  }}
+                >
+                  {getArtistName(currentTrack.artist)}
+                </p>
+             </div>
+             
+             <div className="flex items-center gap-3">
+                <span className="text-xs font-mono text-[var(--text-muted)] w-10 text-right">{formatTime(played)}</span>
+                <input 
+                  type="range" 
+                  min={0} 
+                  max={duration || 100} 
+                  value={played} 
+                  onChange={handleSeek} 
+                  className="flex-1 h-2 rounded-full appearance-none bg-[var(--surface-elevated)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)] cursor-pointer touch-none" 
+                />
+                <span className="text-xs font-mono text-[var(--text-muted)] w-10">{duration > 0 ? formatTime(duration) : "--:--"}</span>
+             </div>
+              
+             <div className="flex items-center justify-center gap-6 sm:gap-8 pt-1">
+                <button onClick={() => { logAction('click', 'prev_track'); onPrevious && onPrevious(); }} className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition cursor-pointer" title="Previous"><SkipBack className="w-7 h-7 fill-current" /></button>
+                <button onClick={() => { logAction('click', 'play_pause'); onPlayPause(); }} className="w-14 h-14 sm:w-16 sm:h-16 bg-[var(--accent)] text-[var(--text-on-accent)] rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-lg shadow-[var(--accent)]/30 cursor-pointer" title={isPlaying ? "Pause" : "Play"}>
+                  {isPlaying ? <Pause className="w-7 h-7 fill-current" /> : <Play className="w-7 h-7 fill-current ml-0.5" />}
+                </button>
+                <button onClick={() => { logAction('click', 'next_track'); onNext && onNext(); }} className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition cursor-pointer" title="Next"><SkipForward className="w-7 h-7 fill-current" /></button>
+             </div>
 
-                        <div 
-                          className="w-full max-w-2xl text-center mx-auto space-y-4 max-h-[50vh] overflow-y-auto px-4 lyrics-scroll" 
-                          ref={lyricContainerRef}
-                        >
-                           {parsedLyrics.length > 0 ? parsedLyrics.map((line, i) => (
-                              <p key={i} data-index={i} className={`text-xl md:text-3xl font-bold leading-relaxed tracking-tight transition-all duration-300 ${activeLyricIndex === i ? 'text-[var(--accent)] scale-105' : 'text-[var(--text-primary)] opacity-50'}`}>
-                                 {line.text || ' '}
-                              </p>
-                           )) : (
-                              <p className="text-xl md:text-3xl font-bold leading-relaxed tracking-tight text-[var(--text-primary)] whitespace-pre-wrap">
-                                {lyrics}
-                              </p>
-                           )}
-                        </div>
-
-                     )}
-                  </div>
-               )}
-
-               {activeTab === 'upnext' && (
-                  <div className="w-full max-w-2xl mx-auto flex flex-col items-start text-left space-y-4 max-h-[50vh] overflow-y-auto pr-2">
-                     <h3 className="text-2xl font-black text-[var(--text-primary)] sticky top-0 bg-[var(--surface-base)] pb-4 w-full z-10">Up Next</h3>
-                     {queue && queue.length > 0 ? (
-                        queue.map((track, i) => (
-                           <div key={i} className="flex items-center gap-4 p-3 hover:bg-[var(--surface-raised)] rounded-xl w-full transition group">
-                              <img src={track.thumbnails?.[0]?.url} alt={track.name} className="w-12 h-12 rounded-lg object-cover" />
-                              <div className="flex-1 min-w-0">
-                                 <div className="font-bold text-[var(--text-primary)] truncate">{track.name}</div>
-                                 <div className="text-sm text-[var(--text-secondary)] truncate">{getArtistName(track.artist)}</div>
-                              </div>
-                           </div>
-                        ))
-                     ) : (
-                        <p className="text-[var(--text-muted)]">Queue is empty. We'll play something similar next.</p>
-                     )}
-                  </div>
-               )}
-            </div>
-
-            {/* Bottom Controls in Fullscreen */}
-            <div className="w-full max-w-2xl mx-auto mt-auto shrink-0 flex flex-col gap-6 px-4 pt-8">
-               <div className="text-center md:text-left flex flex-col items-center">
-                  <h2 className="text-2xl md:text-3xl font-black tracking-tight text-[var(--text-primary)] mb-1 line-clamp-1">{currentTrack.name}</h2>
-                  <p 
-                    className="text-lg text-[var(--text-secondary)] font-medium cursor-pointer hover:text-[var(--accent)] transition-colors"
-                    onClick={() => {
-                       setIsNowPlayingOpen(false);
-                       if (onArtistClick && currentTrack.artist && !Array.isArray(currentTrack.artist)) {
-                         onArtistClick(currentTrack.artist.artistId || '');
-                       }
-                    }}
-                  >
-                    {getArtistName(currentTrack.artist)}
-                  </p>
-               </div>
-               
-               <div className="flex items-center gap-3">
-                  <span className="text-xs font-mono text-[var(--text-muted)] w-10 text-right">{formatTime(played)}</span>
-                  <input 
-                    type="range" 
-                    min={0} 
-                    max={duration || 100} 
-                    value={played} 
-                    onChange={handleSeek} 
-                    className="flex-1 h-2 rounded-full appearance-none bg-[var(--surface-elevated)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)] cursor-pointer touch-none" 
-                  />
-                  <span className="text-xs font-mono text-[var(--text-muted)] w-10">{duration > 0 ? formatTime(duration) : "--:--"}</span>
-               </div>
-                
-               <div className="flex items-center justify-center gap-8">
-                  <button onClick={() => { logAction('click', 'prev_track'); onPrevious && onPrevious(); }} className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"><SkipBack className="w-8 h-8 fill-current" /></button>
-                  <button onClick={() => { logAction('click', 'play_pause'); onPlayPause(); }} className="w-16 h-16 bg-[var(--text-primary)] text-[var(--surface-base)] rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-lg shadow-black/20">
-                    {isPlaying ? <Pause className="w-8 h-8 fill-current" /> : <Play className="w-8 h-8 fill-current ml-1" />}
-                  </button>
-                  <button onClick={() => { logAction('click', 'next_track'); onNext && onNext(); }} className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"><SkipForward className="w-8 h-8 fill-current" /></button>
-               </div>
-            </div>
-
+             <div className="flex items-center justify-center gap-3 pt-1">
+               <button onClick={() => setIsMuted(!isMuted)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer" title={isMuted ? "Unmute" : "Mute"}>
+                 {isMuted || activeVolume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+               </button>
+               <input 
+                 type="range" 
+                 min={0} 
+                 max={1} 
+                 step={0.01} 
+                 value={activeVolume} 
+                 onChange={e => onVolumeChange(parseFloat(e.target.value))} 
+                 className="w-28 sm:w-36 h-1.5 rounded-full appearance-none bg-[var(--surface-elevated)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)] cursor-pointer" 
+               />
+             </div>
           </div>
         </div>
       )}
@@ -418,7 +408,16 @@ export function Player({
             )}
           </div>
           <div className={`flex flex-col min-w-0 ${handedness === 'left' ? 'text-right md:text-left' : 'text-left'}`}>
-            <div className="text-sm font-bold text-[var(--text-primary)] truncate cursor-pointer hover:underline" onClick={() => setIsNowPlayingOpen(true)}>{currentTrack.name}</div>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="text-sm font-bold text-[var(--text-primary)] truncate cursor-pointer hover:underline" onClick={() => setIsNowPlayingOpen(true)}>{currentTrack.name}</div>
+              {isPlaying && (
+                <div className="flex items-end space-x-0.5 h-3 shrink-0" title="Now playing">
+                  <div className="w-0.5 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite] h-full" />
+                  <div className="w-0.5 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_200ms] h-2/3" />
+                  <div className="w-0.5 bg-[var(--accent)] rounded-t-sm animate-[bounce_1s_infinite_400ms] h-4/5" />
+                </div>
+              )}
+            </div>
             <div className="text-xs text-[var(--text-secondary)] truncate hover:underline cursor-pointer" onClick={() => {
               if (onArtistClick && currentTrack.artist && !Array.isArray(currentTrack.artist)) {
                 onArtistClick(currentTrack.artist.artistId || '');

@@ -402,6 +402,19 @@ useEffect(() => {
     }
   };
 
+  const handlePlayAlbum = (track: YTSong, index?: number, albumSongs?: YTSong[]) => {
+    if (!albumSongs || albumSongs.length === 0) {
+      handlePlayTrack(track);
+      return;
+    }
+    const idx = typeof index === 'number' ? index : albumSongs.findIndex(s => s.videoId === track.videoId);
+    const safeIdx = idx >= 0 ? idx : 0;
+    const upcoming = albumSongs.slice(safeIdx + 1);
+    setQueue(upcoming);
+    handlePlayTrack(track, false);
+    showToast(`Playing ${track.name} (${upcoming.length} tracks in queue)`);
+  };
+
   const handleAddToQueue = (track: YTSong) => {
     setQueue(prev => [...prev, track]);
     showToast("Added to queue");
@@ -572,6 +585,8 @@ useEffect(() => {
               activityLog={history}
               onArtistClick={handleArtistClick}
               config={exploreConfig}
+              currentTrack={currentTrack}
+              isPlaying={isPlaying}
             />
           )}
           
@@ -581,6 +596,9 @@ useEffect(() => {
               activeTab={searchActiveTab}
               setActiveTab={setSearchActiveTab}
               onSearch={(q) => setSearchQuery(q)}
+              currentTrackId={currentTrack?.videoId}
+              currentTrack={currentTrack}
+              isPlaying={isPlaying}
               onPlay={(track, remaining) => {
                  handlePlayTrack(track);
                  if (remaining && remaining.length > 0) {
@@ -609,6 +627,9 @@ useEffect(() => {
 
           {viewMode === 'playlists' && (
             <PlaylistsView
+               currentTrackId={currentTrack?.videoId}
+               currentTrack={currentTrack}
+               isPlaying={isPlaying}
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis}
               onAlbumClick={handleAlbumClick}
@@ -729,8 +750,8 @@ useEffect(() => {
                      currentTrackIndex={null}
                      onPlay={(i) => {
                        const track = queue[i];
-                       setQueue(prev => prev.filter((_, idx) => idx !== i));
-                       handlePlayTrack(track);
+                       setQueue(prev => prev.slice(i + 1));
+                       handlePlayTrack(track, false);
                      }}
                      onReorder={setQueue}
                      onRemove={(i) => setQueue(prev => prev.filter((_, idx) => idx !== i))}
@@ -756,6 +777,9 @@ useEffect(() => {
               {likedSongs.length > 0 ? (
                 <TrackList
                   tracks={likedSongs}
+                  currentTrackId={currentTrack?.videoId}
+                  currentTrack={currentTrack}
+                  isPlaying={isPlaying}
                   onPlay={(track, idx) => {
                     handlePlayTrack(track);
                     setQueue(likedSongs.slice(idx + 1));
@@ -797,6 +821,8 @@ useEffect(() => {
                    <TrackList
                      tracks={radioTracks.tracks}
                      currentTrackId={currentTrack?.videoId}
+                     currentTrack={currentTrack}
+                     isPlaying={isPlaying}
                      onPlay={(track, idx) => {
                        handlePlayTrack(track);
                        setQueue(radioTracks.tracks.slice(idx + 1));
@@ -832,6 +858,8 @@ useEffect(() => {
               onArtistClick={handleArtistClick}
                      tracks={history.map(h => h.song)}
                      currentTrackId={currentTrack?.videoId}
+                     currentTrack={currentTrack}
+                     isPlaying={isPlaying}
                      onPlay={(track) => handlePlayTrack(track)}
                      onAddToQueue={handleAddToQueue}
                      onRemove={(track) => {
@@ -867,9 +895,17 @@ useEffect(() => {
               onAlbumClick={handleAlbumClick}
               onArtistClick={handleArtistClick}
                id={selectedArtistId}
-               onPlay={(t) => handlePlayTrack(t)}
+               onPlay={(t, idx, songs) => {
+                 if (songs && songs.length > 0) {
+                   const i = typeof idx === 'number' ? idx : songs.findIndex((s: any) => s.videoId === t.videoId);
+                   setQueue(songs.slice((i >= 0 ? i : 0) + 1));
+                 }
+                 handlePlayTrack(t, false);
+               }}
                onAddToQueue={handleAddToQueue}
                currentTrackId={currentTrack?.videoId}
+               currentTrack={currentTrack}
+               isPlaying={isPlaying}
                onBack={() => setViewMode('explore')}
             />
           )}
@@ -881,9 +917,11 @@ useEffect(() => {
               onAlbumClick={handleAlbumClick}
               onArtistClick={handleArtistClick}
                id={selectedAlbumId}
-               onPlay={(t) => handlePlayTrack(t)}
+               onPlay={handlePlayAlbum}
                onAddToQueue={handleAddToQueue}
                currentTrackId={currentTrack?.videoId}
+               currentTrack={currentTrack}
+               isPlaying={isPlaying}
                onBack={() => setViewMode('explore')}
             />
           )}
@@ -936,8 +974,8 @@ useEffect(() => {
                 currentTrackIndex={null}
                 onPlay={(i) => {
                   const track = queue[i];
-                  setQueue(prev => prev.filter((_, idx) => idx !== i));
-                  handlePlayTrack(track);
+                  setQueue(prev => prev.slice(i + 1));
+                  handlePlayTrack(track, false);
                 }}
                 onReorder={setQueue}
                 onRemove={(i) => setQueue(prev => prev.filter((_, idx) => idx !== i))}

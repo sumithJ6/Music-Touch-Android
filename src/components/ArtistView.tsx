@@ -4,7 +4,7 @@ import { Play, ArrowLeft, Loader2, Music, Check, Plus, Share, Globe, Search, Dis
 import { TrackList } from './TrackList';
 import { YTSearchResult } from '../types';
 
-export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onAlbumClick, onArtistClick }: any) {
+export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onAlbumClick, onArtistClick, currentTrackId, currentTrack, isPlaying }: any) {
   const [artist, setArtist] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [biography, setBiography] = useState<string | null>(null);
@@ -297,6 +297,9 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
             {artist.topSongs && (
               <TrackList onArtistClick={onArtistClick} 
                 tracks={artist.topSongs || []}
+                currentTrackId={currentTrackId}
+                currentTrack={currentTrack}
+                isPlaying={isPlaying}
                 onPlay={(track, idx) => onPlay(track, idx, artist.topSongs)}
                 onAddToQueue={onAddToQueue}
                 onStartRadio={onStartRadio}
@@ -330,6 +333,9 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
             ) : filteredSongs.length > 0 ? (
               <TrackList onArtistClick={onArtistClick} 
                 tracks={filteredSongs}
+                currentTrackId={currentTrackId}
+                currentTrack={currentTrack}
+                isPlaying={isPlaying}
                 onPlay={(track, idx) => onPlay(track, idx, filteredSongs)}
                 onAddToQueue={onAddToQueue}
                 onStartRadio={onStartRadio}

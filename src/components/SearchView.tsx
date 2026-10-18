@@ -70,8 +70,10 @@ export function SearchView({
     try {
       const url = `/api/search?q=${encodeURIComponent(query)}&type=${activeTab}`;
       const res = await fetch(url);
-      if (!res.ok) throw new Error("Search failed");
-      let data = await res.json();
+      let data = [];
+      if (res.ok) {
+        data = await res.json();
+      }
       
       if (Array.isArray(data) && data.length > 0 && (activeTab === 'all' || activeTab === 'songs')) {
         const firstSong = data.find((r: any) => r.type === 'SONG' || r.type === 'VIDEO');

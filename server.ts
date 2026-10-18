@@ -314,50 +314,115 @@ app.get("/api/search", async (req, res) => {
       return res.json(cachedResults);
     }
     
-    const [songsRes, albumsRes, artistsRes] = await Promise.all([
-      fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=30`),
-      fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=10`),
-      fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=musicArtist&limit=10`)
-    ]);
-    
-    const [songsData, albumsData, artistsData] = await Promise.all([
-      songsRes.json(), albumsRes.json(), artistsRes.json()
-    ]);
-    
-    const songs = songsData.results ? songsData.results.map(formatItunesTrack) : [];
-    const albums = albumsData.results ? albumsData.results.map((a: any) => ({
-      type: 'ALBUM',
-      albumId: a.collectionId.toString(),
-      name: a.collectionName,
-      artist: { name: a.artistName, artistId: a.artistId?.toString() },
-      thumbnails: [{ url: a.artworkUrl100?.replace('100x100bb', '300x300bb') || a.artworkUrl100, width: 300, height: 300 }]
-    })) : [];
-    
-    const artistsPromises = (artistsData.results || []).map(async (a: any) => {
-      let thumbnailUrl = '';
-      try {
-        const lookup = await fetch(`https://itunes.apple.com/lookup?id=${a.artistId}&entity=album&limit=1`).then(r => r.json());
-        const album = lookup.results?.find((r: any) => r.wrapperType === 'collection');
-        if (album && album.artworkUrl100) {
-           thumbnailUrl = album.artworkUrl100.replace('100x100bb', '300x300bb');
-        }
-      } catch(e) {}
+    let combined: any[] = [];
+
+    // 1. Primary: ytSearch (works reliably in all environments)
+    try {
+      const ytResults = await ytSearch(query.trim());
+      const rawVideos = ytResults.videos || [];
       
-      return {
-        type: 'ARTIST',
-        artistId: a.artistId.toString(),
-        name: a.artistName,
-        thumbnails: thumbnailUrl ? [{ url: thumbnailUrl, width: 300, height: 300 }] : []
-      };
-    });
+      const songs = rawVideos.slice(0, 30).map(v => ({
+        type: 'SONG',
+        videoId: v.videoId,
+        name: v.title,
+        artist: { 
+          name: v.author?.name || 'Unknown Artist', 
+          artistId: v.author?.url?.split('/').pop() || v.author?.name || 'unknown' 
+        },
+        album: { name: v.title, browseId: '' },
+        duration: v.seconds,
+        thumbnails: [
+          { url: v.thumbnail || v.image, width: 300, height: 300 },
+          { url: v.image || v.thumbnail, width: 600, height: 600 }
+        ]
+      }));
+
+      // Playlists / Albums
+      const rawPlaylists = ytResults.playlists || ytResults.lists || [];
+      const albums = rawPlaylists.slice(0, 10).map((p: any) => ({
+        type: 'ALBUM',
+        albumId: p.listId || p.videoId || Math.random().toString(),
+        name: p.title,
+        artist: { name: p.author?.name || 'Various Artists' },
+        thumbnails: [{ url: p.thumbnail || p.image, width: 300, height: 300 }]
+      }));
+
+      // Artists from channels or unique video authors
+      const artistsMap = new Map<string, any>();
+      (ytResults.channels || ytResults.accounts || []).forEach((c: any) => {
+        if (c.name && !artistsMap.has(c.name.toLowerCase())) {
+          artistsMap.set(c.name.toLowerCase(), {
+            type: 'ARTIST',
+            artistId: c.url?.split('/').pop() || c.name,
+            name: c.name,
+            thumbnails: [{ url: c.image || c.thumbnail, width: 300, height: 300 }]
+          });
+        }
+      });
+
+      if (artistsMap.size === 0) {
+        rawVideos.slice(0, 8).forEach(v => {
+          if (v.author?.name && !artistsMap.has(v.author.name.toLowerCase())) {
+            artistsMap.set(v.author.name.toLowerCase(), {
+              type: 'ARTIST',
+              artistId: v.author.url?.split('/').pop() || v.author.name,
+              name: v.author.name,
+              thumbnails: [{ url: v.thumbnail || v.image, width: 300, height: 300 }]
+            });
+          }
+        });
+      }
+      
+      const artists = Array.from(artistsMap.values()).slice(0, 8);
+      combined = [...songs, ...albums, ...artists];
+    } catch (ytErr) {
+      console.warn("ytSearch failed:", ytErr);
+    }
+
+    // 2. Secondary fallback attempt with iTunes if ytSearch returned empty
+    if (combined.length === 0) {
+      try {
+        const [songsRes, albumsRes, artistsRes] = await Promise.all([
+          fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=30`),
+          fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=10`),
+          fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=musicArtist&limit=10`)
+        ]);
+        
+        if (songsRes.ok && albumsRes.ok) {
+          const [songsData, albumsData, artistsData] = await Promise.all([
+            songsRes.json(), albumsRes.json(), artistsRes.json()
+          ]);
+          
+          const songs = songsData.results ? songsData.results.map(formatItunesTrack) : [];
+          const albums = albumsData.results ? albumsData.results.map((a: any) => ({
+            type: 'ALBUM',
+            albumId: a.collectionId.toString(),
+            name: a.collectionName,
+            artist: { name: a.artistName, artistId: a.artistId?.toString() },
+            thumbnails: [{ url: a.artworkUrl100?.replace('100x100bb', '300x300bb') || a.artworkUrl100, width: 300, height: 300 }]
+          })) : [];
+          
+          const artists = (artistsData.results || []).map((a: any) => ({
+            type: 'ARTIST',
+            artistId: a.artistId.toString(),
+            name: a.artistName,
+            thumbnails: []
+          }));
+          
+          combined = [...songs, ...albums, ...artists];
+        }
+      } catch (itunesErr) {
+        console.warn("iTunes fallback failed:", itunesErr);
+      }
+    }
     
-    const artists = await Promise.all(artistsPromises);
-    const combined = [...songs, ...albums, ...artists];
-    
-    setCached(cacheKey, combined, 1000 * 60 * 10); // 10 minutes cache
-    res.json(combined);
+    if (combined.length > 0) {
+      setCached(cacheKey, combined, 1000 * 60 * 10); // 10 minutes cache
+    }
+    return res.json(combined);
   } catch (err) {
-    res.status(500).json({ error: "Search failed" });
+    console.error("Search error handler:", err);
+    return res.json([]);
   }
 });
 
@@ -398,20 +463,29 @@ app.get("/api/artist/:id", async (req, res) => {
       }
     }
 
-    // Fallback: If not numeric or lookup returned empty songs, search iTunes
+    // Fallback using ytSearch
     if (!artistInfo || topSongs.length === 0) {
       try {
-        const searchRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(id)}&entity=song&limit=25`);
-        if (searchRes.ok) {
-          const searchData = await searchRes.json();
-          if (searchData.results && searchData.results.length > 0) {
-            const first = searchData.results[0];
-            artistInfo = {
-              artistName: first.artistName,
-              artistId: first.artistId?.toString() || id
-            };
-            topSongs = searchData.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
-          }
+        const cleanName = decodeURIComponent(id).replace(/[^a-zA-Z0-9 ]/g, ' ').trim();
+        const ytResults = await ytSearch(`${cleanName} songs`);
+        const videos = ytResults.videos || [];
+        if (videos.length > 0) {
+          artistInfo = {
+            artistName: videos[0].author?.name || id,
+            artistId: id
+          };
+          topSongs = videos.slice(0, 25).map(v => ({
+            type: 'SONG',
+            videoId: v.videoId,
+            name: v.title,
+            artist: { name: v.author?.name || id, artistId: id },
+            album: { name: v.title, browseId: '' },
+            duration: v.seconds,
+            thumbnails: [
+              { url: v.thumbnail || v.image, width: 300, height: 300 },
+              { url: v.image || v.thumbnail, width: 600, height: 600 }
+            ]
+          }));
         }
       } catch (e) {
         console.warn("Search fallback failed", e);
@@ -419,10 +493,9 @@ app.get("/api/artist/:id", async (req, res) => {
     }
 
     if (!artistInfo && topSongs.length === 0) {
-      return res.status(404).json({ error: "Artist not found" });
+      return res.json({ name: id, artistId: id, thumbnails: [], topSongs: [] });
     }
 
-    // High quality thumbnail from top tracks or albums
     if (topSongs.length > 0 && topSongs[0].thumbnails?.[1]?.url) {
       thumbnailUrl = topSongs[0].thumbnails[1].url;
     } else if (topSongs.length > 0 && topSongs[0].thumbnails?.[0]?.url) {
@@ -437,46 +510,82 @@ app.get("/api/artist/:id", async (req, res) => {
     });
   } catch (err) {
     console.error("Artist profile failed", err);
-    res.status(500).json({ error: "Artist failed" });
+    res.json({ name: req.params.id, artistId: req.params.id, thumbnails: [], topSongs: [] });
   }
 });
 
 app.get("/api/artist/:id/songs", async (req, res) => {
   try {
     const id = req.params.id;
-    const url = /^[0-9]+$/.test(id)
-      ? `https://itunes.apple.com/lookup?id=${id}&entity=song&limit=50`
-      : `https://itunes.apple.com/search?term=${encodeURIComponent(id)}&entity=song&limit=50`;
-    const resItunes = await fetch(url);
-    if (!resItunes.ok) throw new Error("Lookup failed");
-    const data = await resItunes.json();
-    const songs = data.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
+    let songs: any[] = [];
+    if (/^[0-9]+$/.test(id)) {
+      try {
+        const url = `https://itunes.apple.com/lookup?id=${id}&entity=song&limit=50`;
+        const resItunes = await fetch(url);
+        if (resItunes.ok) {
+          const data = await resItunes.json();
+          songs = data.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
+        }
+      } catch (e) {}
+    }
+    if (songs.length === 0) {
+      const cleanName = decodeURIComponent(id).replace(/[^a-zA-Z0-9 ]/g, ' ').trim();
+      const ytResults = await ytSearch(`${cleanName} all songs`);
+      songs = (ytResults.videos || []).slice(0, 50).map(v => ({
+        type: 'SONG',
+        videoId: v.videoId,
+        name: v.title,
+        artist: { name: v.author?.name || id, artistId: id },
+        album: { name: v.title, browseId: '' },
+        duration: v.seconds,
+        thumbnails: [
+          { url: v.thumbnail || v.image, width: 300, height: 300 },
+          { url: v.image || v.thumbnail, width: 600, height: 600 }
+        ]
+      }));
+    }
     res.json(songs);
   } catch (err) {
-    res.status(500).json({ error: "Artist songs failed" });
+    res.json([]);
   }
 });
 
 app.get("/api/artist/:id/albums", async (req, res) => {
   try {
     const id = req.params.id;
-    const url = /^[0-9]+$/.test(id)
-      ? `https://itunes.apple.com/lookup?id=${id}&entity=album&limit=50`
-      : `https://itunes.apple.com/search?term=${encodeURIComponent(id)}&entity=album&limit=50`;
-    const resItunes = await fetch(url);
-    if (!resItunes.ok) throw new Error("Lookup failed");
-    const data = await resItunes.json();
-    const albums = data.results.filter((r: any) => r.wrapperType === 'collection').map((c: any) => ({
-      albumId: c.collectionId.toString(),
-      title: c.collectionName,
-      type: 'ALBUM',
-      year: new Date(c.releaseDate).getFullYear().toString(),
-      artists: [{ name: c.artistName, artistId: c.artistId.toString() }],
-      thumbnails: [{ url: c.artworkUrl100.replace('100x100bb', '300x300bb'), width: 300, height: 300 }]
-    }));
+    let albums: any[] = [];
+    if (/^[0-9]+$/.test(id)) {
+      try {
+        const url = `https://itunes.apple.com/lookup?id=${id}&entity=album&limit=50`;
+        const resItunes = await fetch(url);
+        if (resItunes.ok) {
+          const data = await resItunes.json();
+          albums = data.results.filter((r: any) => r.wrapperType === 'collection').map((c: any) => ({
+            albumId: c.collectionId.toString(),
+            title: c.collectionName,
+            type: 'ALBUM',
+            year: new Date(c.releaseDate).getFullYear().toString(),
+            artists: [{ name: c.artistName, artistId: c.artistId.toString() }],
+            thumbnails: [{ url: c.artworkUrl100.replace('100x100bb', '300x300bb'), width: 300, height: 300 }]
+          }));
+        }
+      } catch (e) {}
+    }
+    if (albums.length === 0) {
+      const cleanName = decodeURIComponent(id).replace(/[^a-zA-Z0-9 ]/g, ' ').trim();
+      const ytResults = await ytSearch(`${cleanName} full album`);
+      albums = (ytResults.playlists || ytResults.lists || []).slice(0, 20).map((p: any) => ({
+        albumId: p.listId || p.videoId || Math.random().toString(),
+        title: p.title,
+        type: 'ALBUM',
+        year: '2024',
+        artists: [{ name: p.author?.name || id, artistId: id }],
+        thumbnails: [{ url: p.thumbnail || p.image, width: 300, height: 300 }]
+      }));
+    }
     res.json(albums);
   } catch (err) {
-    res.status(500).json({ error: "Artist albums failed" });
+    res.json([]);
   }
 });
 
@@ -488,30 +597,43 @@ app.get("/api/album/:id", async (req, res) => {
     let songs: any[] = [];
 
     if (isNumeric) {
-      const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song`);
-      if (resItunes.ok) {
-        const data = await resItunes.json();
-        albumInfo = data.results.find((r: any) => r.wrapperType === 'collection');
-        songs = data.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
-      }
+      try {
+        const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=song`);
+        if (resItunes.ok) {
+          const data = await resItunes.json();
+          albumInfo = data.results.find((r: any) => r.wrapperType === 'collection');
+          songs = data.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
+        }
+      } catch (e) {}
     }
 
-    if (!albumInfo && req.query.title) {
-      // Fallback: search by album title & artist
-      const q = `${req.query.title} ${req.query.artist || ''}`;
-      const searchRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=album&limit=1`);
-      if (searchRes.ok) {
-        const searchData = await searchRes.json();
-        const found = searchData.results?.[0];
-        if (found) {
-          const songsRes = await fetch(`https://itunes.apple.com/lookup?id=${found.collectionId}&entity=song`);
-          if (songsRes.ok) {
-            const songsData = await songsRes.json();
-            albumInfo = found;
-            songs = songsData.results.filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
-          }
+    if (!albumInfo) {
+      const searchTitle = (req.query.title as string) || id;
+      const searchArtist = (req.query.artist as string) || '';
+      try {
+        const ytResults = await ytSearch(`${searchTitle} ${searchArtist} full album`);
+        const videos = ytResults.videos || [];
+        if (videos.length > 0) {
+          albumInfo = {
+            collectionName: searchTitle,
+            artworkUrl100: videos[0].thumbnail,
+            artistName: searchArtist || videos[0].author?.name || 'Various Artists',
+            artistId: id
+          };
+          songs = videos.slice(0, 20).map(v => ({
+            type: 'SONG',
+            videoId: v.videoId,
+            name: v.title,
+            artist: { name: v.author?.name || searchArtist, artistId: id },
+            album: { name: searchTitle, browseId: id },
+            duration: v.seconds,
+            thumbnails: [
+              { url: v.thumbnail || v.image, width: 300, height: 300 },
+              { url: v.image || v.thumbnail, width: 600, height: 600 }
+            ]
+          }));
         }
-      }
+      } catch (e) {}
     }
 
     if (!albumInfo) return res.status(404).json({ error: "Album not found" });
@@ -519,7 +641,7 @@ app.get("/api/album/:id", async (req, res) => {
     res.json({
       title: albumInfo.collectionName,
       type: 'ALBUM',
-      thumbnails: [{ url: albumInfo.artworkUrl100.replace('100x100bb', '300x300bb'), width: 300, height: 300 }],
+      thumbnails: [{ url: albumInfo.artworkUrl100 ? albumInfo.artworkUrl100.replace('100x100bb', '300x300bb') : '', width: 300, height: 300 }],
       artists: [{ name: albumInfo.artistName, artistId: albumInfo.artistId?.toString() }],
       songs: songs
     });
@@ -669,47 +791,74 @@ Reply with ONLY the search query for the track, in this format: "Artist Name - T
 app.get("/api/radio", async (req, res) => {
   try {
     const { track, artist } = req.query;
+    let tracks: any[] = [];
+
     if (process.env.GEMINI_API_KEY) {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: `You are an expert music recommendation system. The user is listening to "${track}" by "${artist}". Provide a list of 25 similar songs (both from this artist and similar artists) that would make a great "song radio" playlist.
-        Return ONLY a JSON array of strings, where each string is "Song Name by Artist Name". No markdown formatting, no code blocks, just a raw JSON array.`
-      });
-      let text = response.text?.trim() || "[]";
-      if (text.startsWith("```json")) {
-        text = text.replace(/```json/g, "").replace(/```/g, "").trim();
-      } else if (text.startsWith("```")) {
-        text = text.replace(/```/g, "").trim();
-      }
-      
-      let suggestions = [];
       try {
-        suggestions = JSON.parse(text);
+        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        const response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: `You are an expert music recommendation system. The user is listening to "${track}" by "${artist}". Provide a list of 20 similar songs (both from this artist and similar artists) that would make a great "song radio" playlist.
+          Return ONLY a JSON array of strings, where each string is "Song Name by Artist Name". No markdown formatting, no code blocks, just a raw JSON array.`
+        });
+        let text = response.text?.trim() || "[]";
+        if (text.startsWith("```json")) {
+          text = text.replace(/```json/g, "").replace(/```/g, "").trim();
+        } else if (text.startsWith("```")) {
+          text = text.replace(/```/g, "").trim();
+        }
+        
+        let suggestions: string[] = [];
+        try {
+          suggestions = JSON.parse(text);
+        } catch (e) {}
+
+        if (Array.isArray(suggestions) && suggestions.length > 0) {
+          const promises = suggestions.slice(0, 15).map(async (query) => {
+            try {
+              const yt = await ytSearch(query);
+              const v = yt.videos?.[0];
+              if (v) {
+                return {
+                  type: 'SONG',
+                  videoId: v.videoId,
+                  name: v.title,
+                  artist: { name: v.author?.name || 'Unknown' },
+                  album: { name: v.title, browseId: '' },
+                  duration: v.seconds,
+                  thumbnails: [{ url: v.thumbnail || v.image, width: 300, height: 300 }]
+                };
+              }
+            } catch (e) {}
+            return null;
+          });
+          const resolved = await Promise.all(promises);
+          tracks = resolved.filter(Boolean);
+        }
       } catch (e) {
-        console.error("Failed to parse AI radio suggestions:", text);
+        console.warn("AI radio error:", e);
       }
-      
-      const tracks = [];
-      for (const query of suggestions) {
-         try {
-            const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=1`);
-            const d = await r.json();
-            if (d.results && d.results.length > 0) {
-              tracks.push(formatItunesTrack(d.results[0]));
-            }
-         } catch (e) {}
-      }
-      return res.json({ results: tracks });
-    } else {
-      // Fallback without AI: Search for similar songs by the artist
-      const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(String(artist))}&entity=song&limit=25`);
-      const d = await r.json();
-      const results = d.results ? d.results.map(formatItunesTrack) : [];
-      return res.json({ results: results });
     }
+
+    // Fallback: search YouTube for similar artist/track tracks
+    if (tracks.length === 0) {
+      const searchQuery = `${artist || track || 'Popular'} music songs`;
+      const yt = await ytSearch(searchQuery);
+      tracks = (yt.videos || []).slice(0, 25).map(v => ({
+        type: 'SONG',
+        videoId: v.videoId,
+        name: v.title,
+        artist: { name: v.author?.name || String(artist || 'Unknown') },
+        album: { name: v.title, browseId: '' },
+        duration: v.seconds,
+        thumbnails: [{ url: v.thumbnail || v.image, width: 300, height: 300 }]
+      }));
+    }
+
+    return res.json({ results: tracks });
   } catch (err) {
-    res.status(500).json({ error: "Radio failed" });
+    console.error("Radio failed:", err);
+    return res.json({ results: [] });
   }
 });
 

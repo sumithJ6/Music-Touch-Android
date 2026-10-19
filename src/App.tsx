@@ -176,21 +176,22 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               aiEnabled,
-              history,
-              queue,
+              history: history.slice(0, 10),
+              queue: queue.slice(0, 5),
               currentTrack,
-              recentActions: actions
+              recentActions: Array.isArray(actions) ? actions.slice(0, 15) : []
             })
           });
-          const data = await res.json();
-          if (active && data.song) {
+          if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) return;
+          const data = await res.json().catch(() => null);
+          if (active && data?.song) {
             // only add if it's not already in the queue recently
             if (!queue.some(q => q.videoId === data.song.videoId)) {
                setQueue(prev => [...prev, data.song]);
             }
           }
-        } catch (e) {
-          console.error("Auto queue failed", e);
+        } catch {
+          // Silently ignore transient auto-queue network errors
         }
       }
     };
@@ -318,11 +319,14 @@ useEffect(() => {
     
     const urlSong = params.get('play') || params.get('v');
     if (urlSong) {
-      fetch(`/api/song/${encodeURIComponent(urlSong)}`).then(r => r.json()).then(data => {
-        if (!data.error) {
-          handlePlayTrack(data);
-        }
-      }).catch(console.error);
+      fetch(`/api/song/${encodeURIComponent(urlSong)}`)
+        .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json')) ? r.json() : null)
+        .then(data => {
+          if (data && !data.error) {
+            handlePlayTrack(data);
+          }
+        })
+        .catch(() => {});
     }
 
     const urlSearch = params.get('q');
@@ -412,13 +416,13 @@ useEffect(() => {
          if (prevQueue.length === 0) {
              const artistName = Array.isArray(track.artist) ? track.artist[0]?.name : track.artist?.name || 'Unknown Artist';
              fetch(`/api/radio?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artistName)}`)
-             .then(r => r.json())
+             .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json')) ? r.json() : null)
              .then(data => {
-                if (data.results && data.results.length > 0) {
+                if (data?.results && data.results.length > 0) {
                    setQueue(currentQ => currentQ.length === 0 ? data.results : currentQ);
                 }
              })
-             .catch(e => console.error("Auto queue failed", e));
+             .catch(() => {});
          }
          return prevQueue;
       });
@@ -456,7 +460,7 @@ useEffect(() => {
     try {
       const artistName = Array.isArray(track.artist) ? track.artist[0]?.name : track.artist?.name || 'Unknown Artist';
       const res = await fetch(`/api/radio?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artistName)}`);
-      const data = await res.json();
+      const data = (res.ok && res.headers.get('content-type')?.includes('application/json')) ? await res.json().catch(() => ({})) : {};
       if (data.results && data.results.length > 0) {
         setRadioTracks({ title: `${track.name} Radio`, tracks: data.results });
         setViewMode('radio');
@@ -474,7 +478,7 @@ useEffect(() => {
     try {
       const artistName = Array.isArray(track.artist) ? track.artist[0]?.name : track.artist?.name || 'Unknown Artist';
       const res = await fetch(`/api/radio?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artistName)}`);
-      const data = await res.json();
+      const data = (res.ok && res.headers.get('content-type')?.includes('application/json')) ? await res.json().catch(() => ({})) : {};
       if (data.results && data.results.length > 0) {
         setRadioTracks({ title: `More Like ${track.name}`, tracks: data.results });
         setViewMode('radio');
@@ -508,7 +512,7 @@ useEffect(() => {
              ? curr.artist[0]?.name
              : curr.artist?.name || 'Unknown Artist';
         const res = await fetch(`/api/radio?track=${encodeURIComponent(curr.name)}&artist=${encodeURIComponent(artistName)}`);
-        const data = await res.json();
+        const data = (res.ok && res.headers.get('content-type')?.includes('application/json')) ? await res.json().catch(() => ({})) : {};
         if (data.results && data.results.length > 0) {
           const next = data.results[0];
           setQueue(data.results.slice(1));
@@ -1005,7 +1009,9 @@ useEffect(() => {
             volume={volume}
             onVolumeChange={(vol) => setVolume(vol)}
             onPositionChange={(time) => {
-              localStorage.setItem('last_playback_position', time.toString());
+              if (typeof time === 'number' && !isNaN(time)) {
+                localStorage.setItem('last_playback_position', time.toString());
+              }
             }}
             initialPosition={initialPosition}
             onArtistClick={handleArtistClick}
@@ -1086,7 +1092,7 @@ useEffect(() => {
             </p>
             <input
               type="text"
-              value={newTrackPlaylistName}
+              value={newTrackPlaylistName || ''}
               onChange={(e) => setNewTrackPlaylistName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {

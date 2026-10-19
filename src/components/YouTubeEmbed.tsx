@@ -101,10 +101,10 @@ export function YouTubeEmbed({
     setErrorMsg("Finding audio...");
     
     fetch(`/api/find-playable?q=${encodeURIComponent(query)}`)
-      .then(res => res.json())
+      .then(res => (res.ok && res.headers.get('content-type')?.includes('application/json')) ? res.json() : { videos: [] })
       .then(data => {
         if (!active) return;
-        if (data.videos && data.videos.length > 0) {
+        if (data?.videos && data.videos.length > 0) {
           setVideoIds(data.videos);
           setCurrentVideoIndex(0);
           setErrorMsg(null);
@@ -112,9 +112,8 @@ export function YouTubeEmbed({
           setErrorMsg("No videos found.");
         }
       })
-      .catch(err => {
+      .catch(() => {
         if (!active) return;
-        console.error(err);
         setErrorMsg("Failed to search videos.");
       });
       
@@ -160,8 +159,11 @@ export function YouTubeEmbed({
             }
           }
           if (event.data === window.YT.PlayerState.PLAYING) {
-            if (onDurationChangeRef.current) {
-              onDurationChangeRef.current(event.target.getDuration());
+            if (onDurationChangeRef.current && typeof event.target?.getDuration === 'function') {
+              const dur = event.target.getDuration();
+              if (typeof dur === 'number' && !isNaN(dur) && dur >= 0) {
+                onDurationChangeRef.current(dur);
+              }
             }
             setErrorMsg(null);
             if (onPlayStateChangeRef.current) {
@@ -239,8 +241,11 @@ export function YouTubeEmbed({
 
   useEffect(() => {
     const interval = setInterval(() => {
-      if (!isSwitchingTrackRef.current && playerRef.current && playerRef.current.getCurrentTime && onProgressRef.current) {
-        onProgressRef.current(playerRef.current.getCurrentTime());
+      if (!isSwitchingTrackRef.current && playerRef.current && typeof playerRef.current.getCurrentTime === 'function' && onProgressRef.current) {
+        const currentTime = playerRef.current.getCurrentTime();
+        if (typeof currentTime === 'number' && !isNaN(currentTime) && currentTime >= 0) {
+          onProgressRef.current(currentTime);
+        }
       }
     }, 1000);
     return () => clearInterval(interval);

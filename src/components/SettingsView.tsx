@@ -246,7 +246,7 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
                 <p className="text-xs text-[var(--text-secondary)] mt-1">Hide all default content on the explore page</p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-                <input type="checkbox" checked={exploreConfig.isBlank} onChange={(e) => setExploreConfig({ ...exploreConfig, isBlank: e.target.checked })} className="sr-only peer" />
+                <input type="checkbox" checked={Boolean(exploreConfig.isBlank)} onChange={(e) => setExploreConfig({ ...exploreConfig, isBlank: e.target.checked })} className="sr-only peer" />
                 <div className="w-12 h-7 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-full peer peer-checked:border-[var(--accent)] peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:shadow-sm-tone peer-checked:bg-[var(--accent)] transition duration-200"></div>
               </label>
             </div>
@@ -257,7 +257,7 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
                 <p className="text-xs text-[var(--text-secondary)] mt-1">Display recommendations based on your listening history</p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-                <input type="checkbox" checked={exploreConfig.showRecommendations} onChange={(e) => setExploreConfig({ ...exploreConfig, showRecommendations: e.target.checked })} className="sr-only peer" />
+                <input type="checkbox" checked={Boolean(exploreConfig.showRecommendations)} onChange={(e) => setExploreConfig({ ...exploreConfig, showRecommendations: e.target.checked })} className="sr-only peer" />
                 <div className="w-12 h-7 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-full peer peer-checked:border-[var(--accent)] peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:shadow-sm-tone peer-checked:bg-[var(--accent)] transition duration-200"></div>
               </label>
             </div>
@@ -269,7 +269,7 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
               </div>
               <input 
                 type="text" 
-                value={exploreConfig.bgUrl} 
+                value={exploreConfig.bgUrl || ''} 
                 onChange={(e) => setExploreConfig({ ...exploreConfig, bgUrl: e.target.value })} 
                 placeholder="https://example.com/image.jpg"
                 className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)]"
@@ -283,7 +283,7 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
               </div>
               <input 
                 type="text" 
-                value={exploreConfig.bgColor} 
+                value={exploreConfig.bgColor || ''} 
                 onChange={(e) => setExploreConfig({ ...exploreConfig, bgColor: e.target.value })} 
                 placeholder="#000000"
                 className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)]"

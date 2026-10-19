@@ -47,9 +47,9 @@ export function Player({
   initialPosition,
   handedness = 'right'
 }: PlayerProps) {
-  const [played, setPlayed] = useState(initialPosition || 0);
+  const [played, setPlayed] = useState<number>(typeof initialPosition === 'number' && !isNaN(initialPosition) ? initialPosition : 0);
   const isFirstMount = useRef(true);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState<number>(0);
   const [isMuted, setIsMuted] = useState(false);
   const [seekTo, setSeekTo] = useState<number | undefined>(initialPosition);
   const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
@@ -58,7 +58,9 @@ export function Player({
   const [lyricsLoading, setLyricsLoading] = useState(false);
 
   useEffect(() => {
-    onPositionChange(played);
+    if (typeof played === 'number' && !isNaN(played)) {
+      onPositionChange(played);
+    }
   }, [played, onPositionChange]);
 
   const parsedLyrics = useMemo(() => {
@@ -287,8 +289,8 @@ export function Player({
            isPlaying={isPlaying} 
            volume={activeVolume} 
            onEnded={() => onNext && onNext()} 
-           onDurationChange={setDuration} 
-           onProgress={setPlayed} 
+           onDurationChange={(d) => { if (typeof d === 'number' && !isNaN(d) && d >= 0) setDuration(d); }} 
+           onProgress={(p) => { if (typeof p === 'number' && !isNaN(p) && p >= 0) setPlayed(p); }} 
            seekTo={seekTo}
            onPlayStateChange={onPlayStateChange} 
          />
@@ -361,7 +363,7 @@ export function Player({
                   type="range" 
                   min={0} 
                   max={duration || 100} 
-                  value={played} 
+                  value={typeof played === 'number' && !isNaN(played) ? played : 0} 
                   onChange={handleSeek} 
                   className="flex-1 h-2 rounded-full appearance-none bg-[var(--surface-elevated)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)] cursor-pointer touch-none" 
                 />
@@ -385,7 +387,7 @@ export function Player({
                  min={0} 
                  max={1} 
                  step={0.01} 
-                 value={activeVolume} 
+                 value={typeof activeVolume === 'number' && !isNaN(activeVolume) ? activeVolume : 1} 
                  onChange={e => onVolumeChange(parseFloat(e.target.value))} 
                  className="w-28 sm:w-36 h-1.5 rounded-full appearance-none bg-[var(--surface-elevated)] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)] cursor-pointer" 
                />
@@ -450,7 +452,7 @@ export function Player({
             <button onClick={() => setIsMuted(!isMuted)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition">
               {activeVolume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
-            <input type="range" min={0} max={1} step={0.01} value={activeVolume} onChange={(e) => onVolumeChange(parseFloat(e.target.value))} className="w-full h-1 bg-[var(--surface-elevated)] rounded-full appearance-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2.5 [&::-webkit-slider-thumb]:h-2.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--text-primary)] cursor-pointer" />
+            <input type="range" min={0} max={1} step={0.01} value={typeof activeVolume === 'number' && !isNaN(activeVolume) ? activeVolume : 1} onChange={(e) => onVolumeChange(parseFloat(e.target.value))} className="w-full h-1 bg-[var(--surface-elevated)] rounded-full appearance-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2.5 [&::-webkit-slider-thumb]:h-2.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--text-primary)] cursor-pointer" />
           </div>
         </div>
       </div>

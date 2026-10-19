@@ -80,13 +80,13 @@ export function ArtistView({ id, name, onBack, onPlay, onAddToQueue, onStartRadi
 
         if (!data.topSongs || data.topSongs.length === 0) {
           fetch(`/api/artist/${encodeURIComponent(data.artistId || id)}/songs?name=${encodeURIComponent(data.name || name || '')}`)
-            .then(res => res.json())
+            .then(res => (res.ok && res.headers.get('content-type')?.includes('application/json')) ? res.json() : [])
             .then(songs => {
               if (active && Array.isArray(songs) && songs.length > 0) {
                 setArtist((prev: any) => prev ? ({ ...prev, topSongs: songs.slice(0, 25) }) : prev);
               }
             })
-            .catch(console.error);
+            .catch(() => {});
         }
         if (data.name) {
           fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(data.name)}`)
@@ -112,7 +112,7 @@ export function ArtistView({ id, name, onBack, onPlay, onAddToQueue, onStartRadi
                 });
               }
             })
-            .catch(console.error);
+            .catch(() => {});
         }
         setLoading(false);
       })

@@ -17,11 +17,11 @@ interface SearchViewProps {
  onStartRadio?: (track: YTSong) => void;
  onMoreLikeThis?: (track: YTSong) => void;
  playlists: YTPlaylist[];
- onAddToPlaylist: (track: YTSong, playlistId: string) => void;
- onCreatePlaylistWithTrack: (track: YTSong) => void;
- hasSearched: boolean;
- onAlbumClick?: (id: string, title?: string, artist?: string) => void;
- onArtistClick?: (id: string) => void;
+  onAddToPlaylist: (track: YTSong, playlistId: string) => void;
+  onCreatePlaylistWithTrack: (track: YTSong) => void;
+  hasSearched: boolean;
+  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
+  onArtistClick?: (id: string, name?: string) => void;
 }
 
 const MOOD_GENRES = [
@@ -49,129 +49,87 @@ export function SearchView({
  const [results, setResults] = useState<any[]>([]);
  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
- 
- 
- useEffect(() => {
- if (!query) {
- setResults([]);
- return;
- }
+  const [retryTrigger, setRetryTrigger] = useState(0);
 
- let isMounted = true;
- const fetchResults = async () => {
-    const cacheKey = `${query}-${activeTab}`;
-    if (searchCache[cacheKey]) {
-      setResults(searchCache[cacheKey]);
-      setIsLoading(false);
+  useEffect(() => {
+    if (!query || !query.trim()) {
+      setResults([]);
+      setError(null);
       return;
     }
-    setIsLoading(true);
-    setError(null);
-    try {
-      const url = `/api/search?q=${encodeURIComponent(query)}&type=${activeTab}`;
-      const res = await fetch(url);
-      let data = [];
-      if (res.ok) {
-        data = await res.json();
+
+    let isMounted = true;
+    const fetchResults = async () => {
+      const cacheKey = query.trim().toLowerCase();
+      if (searchCache[cacheKey] && retryTrigger === 0) {
+        setResults(searchCache[cacheKey]);
+        setIsLoading(false);
+        return;
       }
-      
-      if (Array.isArray(data) && data.length > 0 && (activeTab === 'all' || activeTab === 'songs')) {
-        const firstSong = data.find((r: any) => r.type === 'SONG' || r.type === 'VIDEO');
-        if (firstSong && firstSong.videoId) {
-            const cookie = localStorage.getItem('ytm_cookie') || '';
-            const fetchRelated = async (song: any) => {
-                const response = await fetch("/api/ytmusic/related-songs", {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'x-yt-cookie': cookie },
-                    body: JSON.stringify({ currentSong: song })
-                });
-                if (response.ok) {
-                    const text = await response.text();
-                    try {
-                        const relatedData = JSON.parse(text);
-                        return relatedData.songs || relatedData || [];
-                    } catch (e) {
-                        return [];
-                    }
-                }
-                return [];
-            };
+      setIsLoading(true);
+      setError(null);
+      try {
+        const url = `/api/search?q=${encodeURIComponent(query.trim())}&type=${activeTab}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`Search request failed (${res.status})`);
+        }
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error('Unexpected response format');
+        }
+        const data = await res.json();
 
-            const relatedSongs1 = await fetchRelated(firstSong);
-            if (Array.isArray(relatedSongs1) && relatedSongs1.length > 0) {
-                const existingIds = new Set(data.map((p: any) => p.videoId).filter(Boolean));
-                const newItems1 = relatedSongs1.filter((d: any) => d.videoId && !existingIds.has(d.videoId));
-                data = [...data, ...newItems1];
-
-                const lastNewSong = newItems1[newItems1.length - 1];
-                if (lastNewSong && lastNewSong.videoId) {
-                    const relatedSongs2 = await fetchRelated(lastNewSong);
-                    if (Array.isArray(relatedSongs2) && relatedSongs2.length > 0) {
-                        const existingIds2 = new Set(data.map((p: any) => p.videoId).filter(Boolean));
-                        const newItems2 = relatedSongs2.filter((d: any) => d.videoId && !existingIds2.has(d.videoId));
-                        data = [...data, ...newItems2];
-                        
-                        const lastNewSong2 = newItems2[newItems2.length - 1];
-                        if (lastNewSong2 && lastNewSong2.videoId) {
-                            const relatedSongs3 = await fetchRelated(lastNewSong2);
-                            if (Array.isArray(relatedSongs3) && relatedSongs3.length > 0) {
-                                const existingIds3 = new Set(data.map((p: any) => p.videoId).filter(Boolean));
-                                const newItems3 = relatedSongs3.filter((d: any) => d.videoId && !existingIds3.has(d.videoId));
-                                data = [...data, ...newItems3];
-                            }
-                        }
-                    }
-                }
-            }
+        if (isMounted) {
+          const finalData = Array.isArray(data) ? data : [];
+          setResults(finalData);
+          if (finalData.length > 0) {
+            searchCache[cacheKey] = finalData;
+          }
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          console.error(err);
+          setError("Could not load search results. Please check your connection and try again.");
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
         }
       }
+    };
 
-      if (isMounted) {
-        const finalData = Array.isArray(data) ? data : [];
-        setResults(finalData);
-        searchCache[cacheKey] = finalData;
-      }
-    } catch (err: any) {
-      if (isMounted) {
-        console.error(err);
-        setError("Failed to load results.");
-      }
-    } finally {
-      if (isMounted) {
-        setIsLoading(false);
-      }
-    }
+    fetchResults();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [query, retryTrigger]);
+
+  const handleMoodClick = (mood: string) => {
+    onSearch(mood);
   };
 
- fetchResults();
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+        <LoadingState className="flex-1 py-20" />
+      );
+    }
 
- return () => {
- isMounted = false;
- };
- }, [query, activeTab]);
-
- 
-
- 
-
- const handleMoodClick = (mood: string) => {
- onSearch(mood);
- };
-
- const renderContent = () => {
- if (isLoading) {
- return (
- <LoadingState className="flex-1 py-20" />
- );
- }
-
- if (error) {
- return (
- <div className="text-center py-10 text-red-400">
- {error}
- </div>
- );
- }
+    if (error) {
+      return (
+        <div className="text-center py-12 flex flex-col items-center gap-3">
+          <p className="text-red-400 text-sm font-medium">{error}</p>
+          <button
+            onClick={() => setRetryTrigger(prev => prev + 1)}
+            className="px-4 py-2 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-str)] text-xs font-bold text-[var(--text-primary)] transition cursor-pointer"
+          >
+            Try Again
+          </button>
+        </div>
+      );
+    }
 
  if (results.length === 0 && query && hasSearched) {
  return (
@@ -190,10 +148,10 @@ export function SearchView({
  let displaySongs: YTSong[] = [];
  
  if (activeTab === 'songs' || activeTab === 'videos' || activeTab === 'all') {
- displaySongs = results.filter(r => activeTab === 'videos' ? r.type === 'VIDEO' : activeTab === 'songs' ? r.type === 'SONG' : (r.type === 'SONG' || r.type === 'VIDEO')).map(r => ({
+ displaySongs = results.filter(r => activeTab === 'videos' ? r.type === 'VIDEO' : r.type === 'SONG').map(r => ({
  ...r,
  videoId: r.videoId,
- name: r.name ||"Unknown",
+ name: r.name || "Unknown",
  artist: r.artist || { name: 'Unknown' },
  thumbnails: r.thumbnails || []
  }));
@@ -215,7 +173,7 @@ export function SearchView({
  key={idx} 
  className="flex flex-col items-center cursor-pointer group"
  style={{ animation: `fadeUp 0.4s ease-out backwards ${Math.min(idx * 0.05, 0.5)}s` }}
- onClick={() => onArtistClick && artist.artistId ? onArtistClick(artist.artistId) : onSearch(`${artist.name} songs`)}
+ onClick={() => onArtistClick && (artist.artistId || artist.name) ? onArtistClick(artist.artistId || artist.name, artist.name) : onSearch(`${artist.name} songs`)}
  >
  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden mb-3 bg-[var(--surface-raised)] border border-[var(--border-subtle)] shadow-sm-tone group-hover:border-[var(--accent)] transition">
  <img 

@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Search, History, Settings, Library, Disc, Compass, PanelLeftClose, PanelLeftOpen, Smartphone, User, Heart } from 'lucide-react';
 
 interface SidebarProps {
-  viewMode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin';
-  setViewMode: (mode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin') => void;
+  viewMode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin' | 'radio';
+  setViewMode: (mode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin' | 'radio') => void;
   queueLength: number;
   onOpenSettings: () => void;
   sleepSecondsLeft: number | null;
@@ -12,7 +12,7 @@ interface SidebarProps {
   aiEnabled: boolean;
   setAiEnabled: (enabled: boolean) => void;
   onOpenSyncModal?: () => void;
-  userProfile?: { username: string; pin: string } | null;
+  userProfile?: { username: string; pin?: string } | null;
   onOpenAuthModal?: () => void;
   privacyMode?: boolean;
 }
@@ -45,6 +45,7 @@ export function Sidebar({
     {
       title: 'Library',
       items: [
+        { id: 'liked' as const, label: 'Liked Songs', icon: Heart },
         { id: 'playlists' as const, label: 'Playlists', icon: Library },
         { id: 'queue' as const, label: 'Queue', icon: Disc, badge: queueLength > 0 ? queueLength : undefined },
         { id: 'history' as const, label: 'History', icon: History },

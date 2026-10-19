@@ -19,7 +19,7 @@ interface PlayerProps {
   onVolumeChange: (vol: number) => void;
   initialPosition?: number;
   onPositionChange: (time: number) => void;
-  onArtistClick?: (id: string) => void;
+  onArtistClick?: (id: string, name?: string) => void;
   sleepSecondsLeft?: number | null;
   onToggleLike?: (track: YTSong) => void;
   isLiked?: boolean;
@@ -344,8 +344,10 @@ export function Player({
                   className="text-sm sm:text-base text-[var(--text-secondary)] font-semibold cursor-pointer hover:text-[var(--accent)] transition-colors line-clamp-1"
                   onClick={() => {
                      setIsNowPlayingOpen(false);
-                     if (onArtistClick && currentTrack.artist && !Array.isArray(currentTrack.artist)) {
-                       onArtistClick(currentTrack.artist.artistId || '');
+                     if (onArtistClick && currentTrack.artist) {
+                       const aName = getArtistName(currentTrack.artist);
+                       const aId = Array.isArray(currentTrack.artist) ? currentTrack.artist[0]?.artistId : currentTrack.artist.artistId;
+                       onArtistClick(aId || aName, aName);
                      }
                   }}
                 >
@@ -419,8 +421,10 @@ export function Player({
               )}
             </div>
             <div className="text-xs text-[var(--text-secondary)] truncate hover:underline cursor-pointer" onClick={() => {
-              if (onArtistClick && currentTrack.artist && !Array.isArray(currentTrack.artist)) {
-                onArtistClick(currentTrack.artist.artistId || '');
+              if (onArtistClick && currentTrack.artist) {
+                const aName = getArtistName(currentTrack.artist);
+                const aId = Array.isArray(currentTrack.artist) ? currentTrack.artist[0]?.artistId : currentTrack.artist.artistId;
+                onArtistClick(aId || aName, aName);
               }
             }}>{getArtistName(currentTrack.artist)}</div>
           </div>

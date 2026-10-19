@@ -23,7 +23,7 @@ interface PlaylistsViewProps {
  setViewPlaylistsMode: (mode: 'list' | 'detail') => void;
  onImportPlaylist?: (playlist: YTPlaylist) => void;
  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
- onArtistClick?: (id: string) => void;
+ onArtistClick?: (id: string, name?: string) => void;
   setViewMode?: (mode: string) => void;
   currentTrackId?: string;
   currentTrack?: YTSong | null;
@@ -66,12 +66,14 @@ export function PlaylistsView({
   const [showAIModal, setShowAIModal] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const handleCreateAIPlaylist = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!aiPrompt.trim() || isGeneratingAI) return;
     
     setIsGeneratingAI(true);
+    setAiError(null);
     try {
       let customAi: any = undefined;
       try {
@@ -96,11 +98,11 @@ export function PlaylistsView({
          setAiPrompt('');
          setShowAIModal(false);
       } else {
-        alert("No tracks found for that vibe. Try another description!");
+        setAiError("No tracks found for that vibe. Try another description!");
       }
     } catch(err: any) {
       console.error(err);
-      alert(err.message || "Failed to generate AI Playlist");
+      setAiError(err.message || "Failed to generate AI Playlist");
     } finally {
       setIsGeneratingAI(false);
     }
@@ -393,14 +395,17 @@ export function PlaylistsView({
  <textarea
  required
  value={aiPrompt}
- onChange={(e) => setAiPrompt(e.target.value)}
+ onChange={(e) => { setAiPrompt(e.target.value); setAiError(null); }}
  placeholder="e.g. Late night driving vibes, mostly dark synthwave..."
  className="w-full bg-[var(--surface)] text-[var(--text-primary)] px-4 py-3 rounded-xl border border-[var(--border-subtle)] focus-ring outline-none transition text-sm min-h-[100px] resize-none"
  />
+ {aiError && (
+   <p className="text-xs text-red-400 font-medium">{aiError}</p>
+ )}
  <div className="flex gap-3 pt-2">
  <button
  type="button"
- onClick={() => setShowAIModal(false)}
+ onClick={() => { setShowAIModal(false); setAiError(null); }}
  className="flex-1 bg-[var(--surface-elevated)] hover:bg-[var(--surface-highlight)] text-[var(--text-primary)] font-bold text-xs py-3 rounded-xl transition cursor-pointer"
  >
  Cancel
@@ -553,7 +558,7 @@ export function PlaylistsView({
  {followedArtists.map((art, idx) => (
  <div
  key={`${art.id}-${idx}`}
- onClick={() => onArtistClick && onArtistClick(art.id)}
+ onClick={() => onArtistClick && onArtistClick(art.id || art.name, art.name)}
  className="cursor-pointer group flex flex-col items-center gap-3 w-28 sm:w-32 shrink-0 text-center"
  >
  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border border-[var(--border-subtle)] shadow-sm-tone group-hover:border-[var(--accent)] transition-colors">

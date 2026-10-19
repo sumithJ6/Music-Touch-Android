@@ -207,7 +207,7 @@ export function AuthModal({
         throw new Error(data.error || 'Failed to create account.');
       }
 
-      const newProfile = data.userProfile || { username: cleanName, pin: regPin, fullName: regFullName.trim(), followedArtists: artistsList, registrationNumber: 'MT-OFFLINE' };
+      const newProfile = data.userProfile || { username: cleanName, fullName: regFullName.trim(), followedArtists: artistsList, registrationNumber: 'MT-OFFLINE' };
       onSaveProfile(newProfile);
       showToast(data.message || `Account created! Welcome @${newProfile.username}`);
       setRegUsername('');
@@ -220,7 +220,7 @@ export function AuthModal({
     } catch (err: any) {
       // Fallback to local save if network unavailable
       if (err.message && !err.message.includes('taken')) {
-        const fallbackProfile = { username: cleanName, pin: regPin, fullName: regFullName.trim(), followedArtists: artistsList, registrationNumber: 'MT-OFFLINE' };
+        const fallbackProfile = { username: cleanName, fullName: regFullName.trim(), followedArtists: artistsList, registrationNumber: 'MT-OFFLINE' };
         onSaveProfile(fallbackProfile);
         showToast(`Account created! Welcome @${fallbackProfile.username}`);
         onClose();
@@ -266,7 +266,7 @@ export function AuthModal({
         throw new Error(data.error || 'Sign in failed.');
       }
 
-      const signedProfile = data.userProfile || { username: cleanName, pin: loginPin };
+      const signedProfile = data.userProfile || { username: cleanName };
       if (signedProfile.followedArtists && Array.isArray(signedProfile.followedArtists) && signedProfile.followedArtists.length > 0) {
         const existingFollowed = JSON.parse(localStorage.getItem('followedArtists') || '[]');
         const mergedFollowed = [...existingFollowed];
@@ -288,18 +288,7 @@ export function AuthModal({
       setLoginPin('');
       onClose();
     } catch (err: any) {
-      // Fallback to offline check if matches local profile
-      if (userProfile && userProfile.username.toLowerCase() === cleanName.toLowerCase()) {
-        if (userProfile.pin === loginPin) {
-          showToast(`Welcome back, @${userProfile.username}!`);
-          onClose();
-          return;
-        } else {
-          setError('Incorrect 4-digit Account PIN.');
-        }
-      } else {
-        setError(err.message || 'Sign in failed. Check username and PIN.');
-      }
+      setError(err.message || 'Sign in failed. Check username and PIN.');
     } finally {
       setLoading(false);
     }
@@ -309,7 +298,11 @@ export function AuthModal({
   const handleDeleteAccountInModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userProfile) return;
-    if (!deletePinInput || deletePinInput !== userProfile.pin) {
+    if (!deletePinInput || deletePinInput.length !== 4) {
+      setDeleteError("Please enter your 4-digit security PIN to confirm.");
+      return;
+    }
+    if (userProfile.pin && deletePinInput !== userProfile.pin) {
       setDeleteError("Incorrect 4-digit PIN. Please enter your account PIN to confirm.");
       return;
     }
@@ -322,8 +315,8 @@ export function AuthModal({
         body: JSON.stringify({ username: userProfile.username, pin: deletePinInput })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok && data.error) {
-        setDeleteError(data.error);
+      if (!res.ok) {
+        setDeleteError(data.error || "Incorrect 4-digit PIN.");
         setIsDeleting(false);
         return;
       }

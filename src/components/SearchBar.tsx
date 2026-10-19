@@ -7,9 +7,9 @@ interface SearchBarProps {
  onSearch: (query: string, type?: string) => void;
  isLoading: boolean;
  onOpenSettings: () => void;
- viewMode: 'explore' | 'search' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin';
- setViewMode: (mode: 'explore' | 'search' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin') => void;
- userProfile?: { username: string; pin: string } | null;
+ viewMode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin' | 'radio';
+ setViewMode: (mode: 'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin' | 'radio') => void;
+ userProfile?: { username: string; pin?: string } | null;
  onOpenAuthModal?: () => void;
 }
 
@@ -229,7 +229,7 @@ export function SearchBar({ currentQuery, activeTab, onSearch, isLoading, onOpen
  <div className="space-y-1.5">
  <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider block px-1">Filter by Category</span>
  <div className="flex gap-2 px-1 overflow-x-auto scrollbar-hide snap-x">
- {[{id: 'all', label: 'All'}, {id: 'songs', label: 'Songs'}, {id: 'videos', label: 'Videos'}, {id: 'albums', label: 'Albums'}, {id: 'artists', label: 'Artists'}, {id: 'playlists', label: 'Playlists'}].map(tab => (
+ {[{id: 'all', label: 'All'}, {id: 'songs', label: 'Songs'}, {id: 'videos', label: 'Videos'}, {id: 'albums', label: 'Albums'}, {id: 'artists', label: 'Artists'}].map(tab => (
  <button
  key={tab.id}
  type="button"

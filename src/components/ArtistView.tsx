@@ -4,14 +4,11 @@ import { Play, ArrowLeft, Loader2, Music, Check, Plus, Share, Globe, Search, Dis
 import { TrackList } from './TrackList';
 import { YTSearchResult } from '../types';
 
-export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onAlbumClick, onArtistClick, currentTrackId, currentTrack, isPlaying }: any) {
+export function ArtistView({ id, name, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onAlbumClick, onArtistClick, currentTrackId, currentTrack, isPlaying }: any) {
   const [artist, setArtist] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [biography, setBiography] = useState<string | null>(null);
-  const [isFollowed, setIsFollowed] = useState(() => {
-    const followed = localStorage.getItem('followedArtists');
-    return followed ? JSON.parse(followed).some((a: any) => a.id === id) : false;
-  });
+  const [isFollowed, setIsFollowed] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'top' | 'songs' | 'albums'>('top');
   
@@ -49,7 +46,16 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
   const [shared, setShared] = useState(false);
 
   useEffect(() => {
-    fetch('/api/artist/' + id)
+    let active = true;
+    setLoading(true);
+    setArtist(null);
+    setBiography(null);
+    setAllSongs([]);
+    setAlbums([]);
+    setActiveTab('top');
+
+    const queryParam = name ? `?name=${encodeURIComponent(name)}` : '';
+    fetch(`/api/artist/${encodeURIComponent(id)}${queryParam}`)
       .then(res => {
         if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
           return res.json();
@@ -57,17 +63,27 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
         return null;
       })
       .then(data => {
+        if (!active) return;
         if (!data) {
           setLoading(false);
           return;
         }
         setArtist(data);
+        const followed = JSON.parse(localStorage.getItem('followedArtists') || '[]');
+        setIsFollowed(
+          followed.some((a: any) =>
+            a.id === id ||
+            a.id === data.artistId ||
+            (data.name && a.name?.toLowerCase() === data.name.toLowerCase())
+          )
+        );
+
         if (!data.topSongs || data.topSongs.length === 0) {
-          fetch('/api/artist/' + encodeURIComponent(id) + '/songs')
+          fetch(`/api/artist/${encodeURIComponent(data.artistId || id)}/songs?name=${encodeURIComponent(data.name || name || '')}`)
             .then(res => res.json())
             .then(songs => {
-              if (Array.isArray(songs) && songs.length > 0) {
-                setArtist((prev: any) => ({ ...prev, topSongs: songs.slice(0, 25) }));
+              if (active && Array.isArray(songs) && songs.length > 0) {
+                setArtist((prev: any) => prev ? ({ ...prev, topSongs: songs.slice(0, 25) }) : prev);
               }
             })
             .catch(console.error);
@@ -81,21 +97,39 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
               return null;
             })
             .then(wiki => {
-              if (wiki?.extract) {
+              if (!active || !wiki) return;
+              if (wiki.extract) {
                 setBiography(wiki.extract);
+              }
+              const wikiImg = wiki.originalimage?.source || wiki.thumbnail?.source;
+              if (wikiImg) {
+                setArtist((prev: any) => {
+                  if (!prev) return prev;
+                  return {
+                    ...prev,
+                    thumbnails: [{ url: wikiImg, width: 400, height: 400 }, ...(prev.thumbnails || [])]
+                  };
+                });
               }
             })
             .catch(console.error);
         }
         setLoading(false);
       })
-      .catch(() => setLoading(false));
-  }, [id]);
+      .catch(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, name]);
 
   useEffect(() => {
     if (activeTab === 'songs' && allSongs.length === 0 && !loadingSongs) {
       setLoadingSongs(true);
-      fetch(`/api/artist/${id}/songs`)
+      const resolvedName = artist?.name || name || '';
+      fetch(`/api/artist/${encodeURIComponent(artist?.artistId || id)}/songs?name=${encodeURIComponent(resolvedName)}`)
         .then(res => {
           if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
             return res.json();
@@ -108,12 +142,13 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
         })
         .catch(() => setLoadingSongs(false));
     }
-  }, [activeTab, id, allSongs.length, loadingSongs]);
+  }, [activeTab, id, name, artist?.artistId, artist?.name, allSongs.length, loadingSongs]);
 
   useEffect(() => {
     if (activeTab === 'albums' && albums.length === 0 && !loadingAlbums) {
       setLoadingAlbums(true);
-      fetch(`/api/artist/${id}/albums`)
+      const resolvedName = artist?.name || name || '';
+      fetch(`/api/artist/${encodeURIComponent(artist?.artistId || id)}/albums?name=${encodeURIComponent(resolvedName)}`)
         .then(res => {
           if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
             return res.json();
@@ -126,15 +161,18 @@ export function ArtistView({ id, onBack, onPlay, onAddToQueue, onStartRadio, onM
         })
         .catch(() => setLoadingAlbums(false));
     }
-  }, [activeTab, id, albums.length, loadingAlbums]);
+  }, [activeTab, id, name, artist?.artistId, artist?.name, albums.length, loadingAlbums]);
 
   const toggleFollow = () => {
     const followedList = JSON.parse(localStorage.getItem('followedArtists') || '[]');
+    const canonicalId = artist?.artistId || artist?.name || id;
     let newFollowed;
     if (isFollowed) {
-      newFollowed = followedList.filter((a: any) => a.id !== id);
+      newFollowed = followedList.filter(
+        (a: any) => a.id !== id && a.id !== canonicalId && a.name?.toLowerCase() !== artist?.name?.toLowerCase()
+      );
     } else {
-      newFollowed = [...followedList, { id, name: artist.name, thumbnails: artist.thumbnails }];
+      newFollowed = [...followedList, { id: canonicalId, name: artist.name, thumbnails: artist.thumbnails }];
     }
     localStorage.setItem('followedArtists', JSON.stringify(newFollowed));
     setIsFollowed(!isFollowed);

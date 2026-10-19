@@ -94,8 +94,13 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
    if (!userProfile) return;
    setIsUpdating(true);
    try {
-     const payload: any = { username: userProfile.username, pin: userProfile.pin };
+     const payload: any = {
+       username: userProfile.username,
+       pin: userProfile.pin,
+       sessionToken: userProfile.sessionToken
+     };
      if (editName.trim() !== (userProfile.fullName || '')) {
+       payload.newFullName = editName.trim();
        payload.newName = editName.trim();
      }
      if (editUsername.trim() !== userProfile.username) {
@@ -136,7 +141,11 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
   const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userProfile) return;
-    if (!deletePinInput || deletePinInput !== userProfile.pin) {
+    if (!deletePinInput || deletePinInput.length !== 4) {
+      setDeleteError("Please enter your 4-digit security PIN to confirm.");
+      return;
+    }
+    if (userProfile.pin && deletePinInput !== userProfile.pin) {
       setDeleteError("Incorrect 4-digit PIN. Please enter your account PIN to confirm.");
       return;
     }
@@ -149,8 +158,8 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
         body: JSON.stringify({ username: userProfile.username, pin: deletePinInput })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok && data.error) {
-        setDeleteError(data.error);
+      if (!res.ok) {
+        setDeleteError(data.error || "Incorrect 4-digit PIN.");
         setIsDeleting(false);
         return;
       }

@@ -160,10 +160,11 @@ function SortableTrackItem({
               if (!aId && (track as any).artists && Array.isArray((track as any).artists)) {
                 aId = (track as any).artists[0]?.browseId || (track as any).artists[0]?.artistId || (track as any).artists[0]?.id;
               }
-              const target = aId || artistName;
+              const isChannelHash = aId && /^UC[a-zA-Z0-9_-]{20,}$/.test(String(aId));
+              const target = (!isChannelHash && aId) ? aId : artistName;
               if (target) {
                 e.stopPropagation();
-                onArtistClick(target);
+                onArtistClick(target, artistName);
               }
             }}
           >

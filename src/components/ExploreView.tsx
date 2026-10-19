@@ -8,7 +8,7 @@ interface ExploreViewProps {
   config?: { isBlank: boolean, bgUrl: string, bgColor: string, showRecommendations: boolean };
   onPlayTrack: (track: YTSong) => void;
   onAddToQueue: (track: YTSong) => void;
-  onArtistClick?: (id: string) => void;
+  onArtistClick?: (id: string, name?: string) => void;
   history: YTSong[];
   playlists?: any[];
   onAddToPlaylist?: (track: any, playlistId: string) => void;
@@ -103,14 +103,26 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  return () => { mounted = false };
  }, [activityLog.length]);
 
+ const customStyle: React.CSSProperties = {
+   animation: 'fadeUp 0.6s ease-out backwards',
+   ...(config?.bgColor ? { backgroundColor: config.bgColor } : {}),
+   ...(config?.bgUrl ? { backgroundImage: `url(${config.bgUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}),
+ };
+
+ if (config?.isBlank) {
+   return (
+     <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={customStyle} />
+   );
+ }
+
  return (
- <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={{ animation: 'fadeUp 0.6s ease-out backwards' }}>
+ <div className="w-full h-full overflow-y-auto scrollbar-hide flex flex-col pt-4 md:pt-8 md:px-12 px-4 pb-32" style={customStyle}>
  
  <div className="mb-6 mt-8 md:mt-2 px-2 md:px-0 border-b border-[var(--border-subtle)] pb-4">
   <h2 className="text-[34px] font-bold tracking-tight text-[var(--text-primary)] m-0 leading-none">Your Personal Arena</h2>
   </div>
 
- {history && history.length > 0 && (
+ {config?.showRecommendations !== false && history && history.length > 0 && (
  <div className="mb-10 px-2 md:px-0">
  <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Recent Echoes</h3>
  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
@@ -158,14 +170,14 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  </div>
  )}
 
- {isAiLoading && activityLog.length >= 3 && (
+ {config?.showRecommendations !== false && isAiLoading && activityLog.length >= 3 && (
 <div className="mb-10 px-2 md:px-0">
 <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">Listen Now</h3>
 <LoadingState className="py-12" />
 </div>
 )}
 
- {activityLog.length >= 3 && !isAiLoading && aiRecommendations.length > 0 && (
+ {config?.showRecommendations !== false && activityLog.length >= 3 && !isAiLoading && aiRecommendations.length > 0 && (
  <div className="mb-10 px-2 md:px-0 animate-in fade-in slide-in-from-bottom duration-500">
  <h3 className="text-xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
  Recommended For You
@@ -207,7 +219,7 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  </div>
  </div>
  <h4 className={`text-sm font-bold leading-tight ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>{track.name}</h4>
- <p className="text-xs text-[var(--text-secondary)] leading-tight"><span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors" onClick={(e) => { e.stopPropagation(); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && aId) onArtistClick(aId); }}>{getArtistName(track.artist)}</span></p>
+ <p className="text-xs text-[var(--text-secondary)] leading-tight"><span className="hover:underline cursor-pointer hover:text-[var(--text-primary)] transition-colors" onClick={(e) => { e.stopPropagation(); const aName = getArtistName(track.artist); const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId; if (onArtistClick && (aId || aName)) onArtistClick(aId || aName, aName); }}>{getArtistName(track.artist)}</span></p>
  </div>
  );
  })}
@@ -258,7 +270,17 @@ export function ExploreView({ onPlayTrack, onAddToQueue, history, activityLog, o
  
  <h3 className={`text-sm font-bold leading-tight mb-1 pr-8 ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>{track.name}</h3>
  <p className="text-xs text-[var(--text-secondary)] leading-tight pr-8">
- {getArtistName(track.artist)}
+ <span
+   className="hover:underline cursor-pointer hover:text-[var(--accent)] transition-colors"
+   onClick={(e) => {
+     e.stopPropagation();
+     const aName = getArtistName(track.artist);
+     const aId = Array.isArray(track.artist) ? track.artist[0]?.browseId || track.artist[0]?.artistId : track.artist?.browseId || track.artist?.artistId;
+     if (onArtistClick && (aId || aName)) onArtistClick(aId || aName, aName);
+   }}
+ >
+   {getArtistName(track.artist)}
+ </span>
  </p>
 
  <button 

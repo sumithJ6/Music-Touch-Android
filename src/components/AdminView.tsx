@@ -69,27 +69,31 @@ export function AdminView({ showToast }: AdminViewProps) {
     saving: boolean;
   }>>({});
 
-  
-  const handleChangeUserPin = async (username: string) => {
-    const newPin = prompt("Enter new 4-digit PIN for @" + username + ":");
-    if (!newPin) return;
-    if (!/^\d{4}$/.test(newPin)) {
+  const [adminToken, setAdminToken] = useState<string>('');
+  const [editingPinUser, setEditingPinUser] = useState<string | null>(null);
+  const [newPinValue, setNewPinValue] = useState<string>('');
+
+  const handleConfirmChangeUserPin = async (username: string) => {
+    const clean = newPinValue.trim();
+    if (!/^\d{4}$/.test(clean)) {
       showToast("Invalid PIN. Must be exactly 4 digits.");
       return;
     }
-    
     try {
       const res = await fetch('/api/admin/update-pin', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ adminPin: '6902', targetUsername: username, newPin })
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': adminToken
+        },
+        body: JSON.stringify({ targetUsername: username, newPin: clean })
       });
       const data = await res.json();
       if (res.ok) {
         showToast(data.message);
-        // We need to refresh the data after changing pin
-        // Let's just fetch everything again by re-authenticating
-        handlePinSubmit();
+        setEditingPinUser(null);
+        setNewPinValue('');
+        fetchAdminData();
       } else {
         showToast(data.error || 'Failed to update PIN');
       }
@@ -98,24 +102,38 @@ export function AdminView({ showToast }: AdminViewProps) {
     }
   };
 
-  const handlePinSubmit = (e?: React.FormEvent) => {
+  const handlePinSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (pinInput.trim() === '6902') {
-      setIsAuthenticated(true);
-      setPinError(false);
-      showToast('Admin Access Granted!');
-    } else {
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pinInput.trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.adminToken) {
+        setAdminToken(data.adminToken);
+        setIsAuthenticated(true);
+        setPinError(false);
+        showToast('Admin Access Granted!');
+      } else {
+        setPinError(true);
+        showToast(data.error || 'Incorrect PIN Code');
+        setPinInput('');
+      }
+    } catch {
       setPinError(true);
-      showToast('Incorrect PIN Code');
-      setPinInput('');
+      showToast('Server error verifying Admin PIN');
     }
   };
 
   // Fetch admin requests & server info
   const fetchAdminData = async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !adminToken) return;
     try {
-      const res = await fetch('/api/admin/requests');
+      const res = await fetch('/api/admin/requests', {
+        headers: { 'x-admin-token': adminToken }
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.currentServerAddress) {
@@ -163,7 +181,10 @@ export function AdminView({ showToast }: AdminViewProps) {
     try {
       const res = await fetch('/api/admin/update-user-request', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': adminToken
+        },
         body: JSON.stringify({
           username,
           status: form.status,
@@ -718,7 +739,13 @@ export function AdminView({ showToast }: AdminViewProps) {
                     <span className="text-[9px] font-mono text-[var(--accent)] bg-[var(--accent)]/10 px-2 py-0.5 rounded-full border border-[var(--accent)]/20">
                       Global User
                     </span>
-                    <button onClick={() => handleChangeUserPin(acc.username)} className="text-[9px] px-2 py-0.5 rounded-full border border-[var(--border-str)] bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] transition cursor-pointer">
+                    <button
+                      onClick={() => {
+                        setEditingPinUser(editingPinUser === acc.username ? null : acc.username);
+                        setNewPinValue('');
+                      }}
+                      className="text-[9px] px-2 py-0.5 rounded-full border border-[var(--border-str)] bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] transition cursor-pointer"
+                    >
                       Change PIN
                     </button>
                   </div>
@@ -729,6 +756,25 @@ export function AdminView({ showToast }: AdminViewProps) {
                     </span>
                   )}
                 </div>
+                {editingPinUser === acc.username && (
+                  <div className="mt-2 pt-2 border-t border-[var(--border-subtle)] flex items-center gap-1.5">
+                    <input
+                      type="password"
+                      maxLength={4}
+                      inputMode="numeric"
+                      value={newPinValue}
+                      onChange={e => setNewPinValue(e.target.value.replace(/\D/g, ''))}
+                      placeholder="New 4-digit PIN"
+                      className="flex-1 bg-[var(--surface-base)] border border-[var(--border-str)] rounded-lg px-2 py-1 text-xs font-mono text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                    />
+                    <button
+                      onClick={() => handleConfirmChangeUserPin(acc.username)}
+                      className="px-2.5 py-1 bg-[var(--accent)] text-[var(--text-on-accent)] rounded-lg text-[10px] font-bold cursor-pointer"
+                    >
+                      Save
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

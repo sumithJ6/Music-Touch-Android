@@ -76,7 +76,7 @@ export function OptionsScreenModal({
 
   const handleShare = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const url = `${window.location.origin}/?v=${track.videoId}`;
+    const url = `${window.location.origin}/?play=${encodeURIComponent(track.videoId)}&q=${encodeURIComponent(track.name)}`;
     navigator.clipboard.writeText(url);
     setCopiedLink(true);
     showToast('Track link copied!');

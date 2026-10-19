@@ -25,10 +25,13 @@ import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
 
 export default function App() {
   const [enteredApp, setEnteredApp] = useState(false);
-  const [userProfile, setUserProfile] = useState<{ username: string; pin: string } | null>(null);
+  const [userProfile, setUserProfile] = useState<{ username: string; pin?: string; fullName?: string; sessionToken?: string } | null>(null);
+  const [shareState, setShareState] = useState<{ isOpen: boolean; type: 'track' | 'album' | 'artist'; track?: YTSong; id?: string; name?: string; artist?: string }>({ isOpen: false, type: 'track' });
+  const [newTrackPlaylistName, setNewTrackPlaylistName] = useState('');
+  const [newTrackPlaylistDesc, setNewTrackPlaylistDesc] = useState('');
 
-    const [radioTracks, setRadioTracks] = useState<{ title: string; tracks: YTSong[] } | null>(null);
-  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist'  | 'admin'>('explore');
+  const [radioTracks, setRadioTracks] = useState<{ title: string; tracks: YTSong[] } | null>(null);
+  const [viewMode, setViewMode] = useState<'explore' | 'search' | 'liked' | 'queue' | 'history' | 'playlists' | 'settings' | 'album' | 'artist' | 'admin' | 'radio'>('explore');
   const [currentTrack, setCurrentTrack] = useState<YTSong | null>(() => {
     try {
       const stored = localStorage.getItem('last_played_track');
@@ -128,6 +131,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchActiveTab, setSearchActiveTab] = useState('all');
   const [selectedArtistId, setSelectedArtistId] = useState<string | null>(null);
+  const [selectedArtistName, setSelectedArtistName] = useState<string>('');
   
   useEffect(() => {
     if (privacyMode && !['search', 'settings'].includes(viewMode)) {
@@ -264,13 +268,33 @@ useEffect(() => {
   };
 
   const handleSaveProfile = (profile: any) => {
-    setUserProfile(profile);
     if (profile) {
-      localStorage.setItem('userProfile', JSON.stringify(profile));
+      const { pin, pinHash, ...safeProfile } = profile;
+      setUserProfile(safeProfile);
+      localStorage.setItem('userProfile', JSON.stringify(safeProfile));
     } else {
+      setUserProfile(null);
       localStorage.removeItem('userProfile');
     }
   };
+
+  useEffect(() => {
+    const handleOpenShare = (e: Event) => {
+      const custom = e as CustomEvent;
+      if (custom.detail) {
+        setShareState({
+          isOpen: true,
+          type: custom.detail.type || 'track',
+          track: custom.detail.track,
+          id: custom.detail.id,
+          name: custom.detail.name,
+          artist: custom.detail.artist
+        });
+      }
+    };
+    window.addEventListener('openShare', handleOpenShare);
+    return () => window.removeEventListener('openShare', handleOpenShare);
+  }, []);
 
   // --- URL Sync Logic ---
   useEffect(() => {
@@ -283,11 +307,18 @@ useEffect(() => {
     if (urlArtist) { setSelectedArtistId(urlArtist); setViewMode('artist'); }
     
     const urlAlbum = params.get('album');
-    if (urlAlbum) { setSelectedAlbumId(urlAlbum); setViewMode('album'); }
+    if (urlAlbum) {
+      setSelectedAlbumId(urlAlbum);
+      const urlAlbumTitle = params.get('albumTitle');
+      const urlAlbumArtist = params.get('albumArtist');
+      if (urlAlbumTitle) setSelectedAlbumTitle(urlAlbumTitle);
+      if (urlAlbumArtist) setSelectedAlbumArtist(urlAlbumArtist);
+      setViewMode('album');
+    }
     
-    const urlSong = params.get('play');
+    const urlSong = params.get('play') || params.get('v');
     if (urlSong) {
-      fetch(`/api/song/${urlSong}`).then(r => r.json()).then(data => {
+      fetch(`/api/song/${encodeURIComponent(urlSong)}`).then(r => r.json()).then(data => {
         if (!data.error) {
           handlePlayTrack(data);
         }
@@ -504,7 +535,7 @@ useEffect(() => {
         setQueue(prevQueue => [currentTrack, ...prevQueue]);
       }
       setHistory(prev => prev.slice(2));
-      handlePlayTrack(prevTrack);
+      handlePlayTrack(prevTrack, false);
     }
   };
   
@@ -515,9 +546,14 @@ useEffect(() => {
     setViewMode('album');
   };
 
-  const handleArtistClick = (id: string) => {
-    if (!id) return;
-    setSelectedArtistId(id);
+  const handleArtistClick = (id: string, name?: string) => {
+    const cleanId = (id || '').trim();
+    const cleanName = (name || '').trim();
+    if (!cleanId && !cleanName) return;
+    const isYoutubeChannelHash = /^UC[a-zA-Z0-9_-]{20,}$/.test(cleanId);
+    const resolvedId = (isYoutubeChannelHash && cleanName) ? cleanName : (cleanId || cleanName);
+    setSelectedArtistId(resolvedId);
+    setSelectedArtistName(cleanName || (!isYoutubeChannelHash ? cleanId : ''));
     setViewMode('artist');
   };
 
@@ -553,12 +589,17 @@ useEffect(() => {
         <SearchBar 
           currentQuery={searchQuery}
           activeTab={searchActiveTab}
-          onSearch={(q) => { setSearchQuery(q); setViewMode('search'); }}
+          onSearch={(q, type) => {
+            setSearchQuery(q);
+            if (type) setSearchActiveTab(type);
+            setViewMode('search');
+          }}
           isLoading={false}
           onOpenSettings={() => setViewMode('settings')}
           viewMode={viewMode}
           setViewMode={setViewMode}
           userProfile={userProfile}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
         />
         
         <main className="flex-1 overflow-y-auto p-4 md:p-8 pb-32 md:pb-8 relative">
@@ -647,7 +688,8 @@ useEffect(() => {
               ]}
                onPlayPlaylist={(p) => { if (p.songs.length) { setQueue(p.songs.slice(1)); handlePlayTrack(p.songs[0], false); showToast(`Playing ${p.name}`); } }}
                onAddToQueue={handleAddToQueue}
-               onCreatePlaylist={(name) => { setPlaylists(prev => [...prev, {id: 'local_' + Date.now().toString(), name, songs: [], createdAt: Date.now(), isLocal: true}]); showToast('Playlist created'); }}
+               onCreatePlaylist={(name, description) => { setPlaylists(prev => [...prev, {id: 'local_' + Date.now().toString(), name, description, songs: [], createdAt: Date.now(), isLocal: true}]); showToast('Playlist created'); }}
+               onCreatePlaylistWithTracks={handleCreatePlaylistWithTracks}
                onDeletePlaylist={(id) => setPlaylists(prev => prev.filter(p => p.id !== id))}
                onRemoveTrackFromPlaylist={(t, pId) => {
                  if (pId === 'liked_songs') {
@@ -699,6 +741,8 @@ useEffect(() => {
 
           {viewMode === 'settings' && (
              <SettingsView 
+               exploreConfig={exploreConfig}
+               setExploreConfig={setExploreConfig}
                aiEnabled={aiEnabled}
                setAiEnabled={setAiEnabled}
                sleepSecondsLeft={sleepSecondsLeft}
@@ -715,7 +759,7 @@ useEffect(() => {
                privacyMode={privacyMode}
                setPrivacyMode={setPrivacyMode}
                userProfile={userProfile}
-               onSaveProfile={setUserProfile}
+               onSaveProfile={handleSaveProfile}
                onOpenAuthModal={() => setIsAuthModalOpen(true)}
                onOpenSyncModal={() => setIsSyncModalOpen(true)}
                handedness={handedness}
@@ -892,9 +936,10 @@ useEffect(() => {
             <ArtistView
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis} 
-              onAlbumClick={handleAlbumClick}
-              onArtistClick={handleArtistClick}
+               onAlbumClick={handleAlbumClick}
+               onArtistClick={handleArtistClick}
                id={selectedArtistId}
+               name={selectedArtistName}
                onPlay={(t, idx, songs) => {
                  if (songs && songs.length > 0) {
                    const i = typeof idx === 'number' ? idx : songs.findIndex((s: any) => s.videoId === t.videoId);
@@ -903,6 +948,12 @@ useEffect(() => {
                  handlePlayTrack(t, false);
                }}
                onAddToQueue={handleAddToQueue}
+               playlists={playlists}
+               onAddToPlaylist={(t: YTSong, pId: string) => {
+                 setPlaylists(prev => prev.map(p => p.id === pId ? { ...p, songs: [...p.songs, t] } : p));
+                 showToast('Added to playlist');
+               }}
+               onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
                currentTrackId={currentTrack?.videoId}
                currentTrack={currentTrack}
                isPlaying={isPlaying}
@@ -914,11 +965,19 @@ useEffect(() => {
             <AlbumView
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis} 
-              onAlbumClick={handleAlbumClick}
-              onArtistClick={handleArtistClick}
+               onAlbumClick={handleAlbumClick}
+               onArtistClick={handleArtistClick}
                id={selectedAlbumId}
+               title={selectedAlbumTitle}
+               artist={selectedAlbumArtist}
                onPlay={handlePlayAlbum}
                onAddToQueue={handleAddToQueue}
+               playlists={playlists}
+               onAddToPlaylist={(t: YTSong, pId: string) => {
+                 setPlaylists(prev => prev.map(p => p.id === pId ? { ...p, songs: [...p.songs, t] } : p));
+                 showToast('Added to playlist');
+               }}
+               onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
                currentTrackId={currentTrack?.videoId}
                currentTrack={currentTrack}
                isPlaying={isPlaying}
@@ -962,28 +1021,28 @@ useEffect(() => {
              <QueueList
                onStartRadio={handleStartRadio}
                onMoreLikeThis={handleMoreLikeThis} 
-              onAlbumClick={handleAlbumClick}
-              onArtistClick={handleArtistClick}
-                queue={queue} currentTrack={currentTrack}
-                     playlists={playlists}
-                     onAddToPlaylist={(t, pId) => {
-                       setPlaylists(prev => prev.map(p => p.id === pId ? { ...p, songs: [...p.songs, t] } : p));
-                       showToast("Added to playlist");
-                     }}
-                     onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
-                currentTrackIndex={null}
-                onPlay={(i) => {
-                  const track = queue[i];
-                  setQueue(prev => prev.slice(i + 1));
-                  handlePlayTrack(track, false);
-                }}
-                onReorder={setQueue}
-                onRemove={(i) => setQueue(prev => prev.filter((_, idx) => idx !== i))}
+               onAlbumClick={handleAlbumClick}
+               onArtistClick={handleArtistClick}
+               queue={queue}
+               currentTrack={currentTrack}
+               playlists={playlists}
+               onAddToPlaylist={(t, pId) => {
+                 setPlaylists(prev => prev.map(p => p.id === pId ? { ...p, songs: [...p.songs, t] } : p));
+                 showToast("Added to playlist");
+               }}
+               onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+               currentTrackIndex={null}
+               onPlay={(i) => {
+                 const track = queue[i];
+                 setQueue(prev => prev.slice(i + 1));
+                 handlePlayTrack(track, false);
+               }}
+               onReorder={setQueue}
+               onRemove={(i) => setQueue(prev => prev.filter((_, idx) => idx !== i))}
              />
           </div>
         </div>
       )}
-      
       
       {isSyncModalOpen && (
         <DeviceSyncModal
@@ -1005,6 +1064,63 @@ useEffect(() => {
           showToast={showToast} 
         />
       )}
+
+      {shareState.isOpen && (
+        <ShareDialog
+          isOpen={shareState.isOpen}
+          onClose={() => setShareState(prev => ({ ...prev, isOpen: false }))}
+          type={shareState.type}
+          track={shareState.track}
+          id={shareState.id}
+          name={shareState.name}
+          artist={shareState.artist}
+        />
+      )}
+
+      {createPlaylistTrack && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+            <h3 className="text-[var(--text-primary)] font-black text-xl mb-1">Create New Playlist</h3>
+            <p className="text-xs text-[var(--text-secondary)] mb-4 truncate">
+              Starting with "{createPlaylistTrack.name}"
+            </p>
+            <input
+              type="text"
+              value={newTrackPlaylistName}
+              onChange={(e) => setNewTrackPlaylistName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  submitCreatePlaylistWithTrack(newTrackPlaylistName.trim() || 'New Playlist', newTrackPlaylistDesc.trim());
+                  setNewTrackPlaylistName('');
+                  setNewTrackPlaylistDesc('');
+                }
+              }}
+              placeholder="Playlist name..."
+              autoFocus
+              className="w-full px-4 py-3 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-bold text-sm focus:outline-none focus:border-[var(--accent)] mb-4"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => { setCreatePlaylistTrack(null); setNewTrackPlaylistName(''); setNewTrackPlaylistDesc(''); }}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  submitCreatePlaylistWithTrack(newTrackPlaylistName.trim() || 'New Playlist', newTrackPlaylistDesc.trim());
+                  setNewTrackPlaylistName('');
+                  setNewTrackPlaylistDesc('');
+                }}
+                className="px-5 py-2.5 rounded-xl text-xs font-black bg-[var(--accent)] text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)] transition cursor-pointer"
+              >
+                Create & Add
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

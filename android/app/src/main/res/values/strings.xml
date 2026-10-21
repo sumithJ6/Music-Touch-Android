@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Music Touch</string>
-    <string name="title_activity_main">Music Touch</string>
-    <string name="package_name">com.musictouch.app</string>
-    <string name="custom_url_scheme">com.musictouch.app</string>
-</resources>

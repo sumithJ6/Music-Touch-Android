@@ -168,36 +168,87 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const fetchAutoQueue = async () => {
-      if (queue.length < 2 && currentTrack) {
+      if (queue.length < 10 && currentTrack) {
         try {
-          const actions = getActions();
-          const res = await fetch('/api/recommend', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              aiEnabled,
-              history: history.slice(0, 10),
-              queue: queue.slice(0, 5),
-              currentTrack,
-              recentActions: Array.isArray(actions) ? actions.slice(0, 15) : []
-            })
-          });
-          if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) return;
-          const data = await res.json().catch(() => null);
-          if (active && data?.song) {
-            // only add if it's not already in the queue recently
-            if (!queue.some(q => q.videoId === data.song.videoId)) {
-               setQueue(prev => [...prev, data.song]);
+          let customAi: any = undefined;
+          try {
+            const savedAi = localStorage.getItem('userAiConfig');
+            if (savedAi) customAi = JSON.parse(savedAi);
+          } catch {}
+
+          const seedTrack = queue.length > 0 ? queue[queue.length - 1] : currentTrack;
+          const seedArtist = getArtistName(seedTrack.artist) || getArtistName(currentTrack.artist) || 'Top Hits';
+
+          const [radioRes, recRes] = await Promise.all([
+            fetch(`/api/radio?track=${encodeURIComponent(seedTrack.name)}&artist=${encodeURIComponent(seedArtist)}`)
+              .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json')) ? r.json() : null)
+              .catch(() => null),
+            aiEnabled && customAi?.apiKey
+              ? fetch('/api/recommend', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    aiEnabled,
+                    customAi,
+                    history: history.slice(0, 10),
+                    queue: queue.slice(0, 5),
+                    currentTrack,
+                    recentActions: Array.isArray(getActions()) ? getActions().slice(0, 15) : []
+                  })
+                })
+                  .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json')) ? r.json() : null)
+                  .catch(() => null)
+              : Promise.resolve(null)
+          ]);
+
+          if (!active) return;
+
+          let candidatePool: YTSong[] = [];
+          if (recRes?.song) candidatePool.push(recRes.song);
+          if (Array.isArray(radioRes?.results)) candidatePool.push(...radioRes.results);
+
+          // If pool still needs more tracks to guarantee >= 10, pull top tracks from /api/explore
+          if (candidatePool.length < 12) {
+            const expRes = await fetch('/api/explore')
+              .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json')) ? r.json() : null)
+              .catch(() => null);
+            if (Array.isArray(expRes?.results)) {
+              candidatePool.push(...expRes.results.filter((t: any) => t.type === 'SONG'));
             }
           }
+
+          if (!active || candidatePool.length === 0) return;
+
+          setQueue(prev => {
+            if (prev.length >= 10) return prev;
+            const existingIds = new Set(prev.map(q => q.videoId));
+            const existingNames = new Set(prev.map(q => q.name.toLowerCase()));
+            if (currentTrack) {
+              existingIds.add(currentTrack.videoId);
+              existingNames.add(currentTrack.name.toLowerCase());
+            }
+
+            const additions: YTSong[] = [];
+            for (const item of candidatePool) {
+              if (!item || !item.videoId || !item.name) continue;
+              const normName = item.name.toLowerCase();
+              if (existingIds.has(item.videoId) || existingNames.has(normName)) continue;
+              existingIds.add(item.videoId);
+              existingNames.add(normName);
+              additions.push(item);
+              if (prev.length + additions.length >= 15) break;
+            }
+
+            return additions.length > 0 ? [...prev, ...additions] : prev;
+          });
         } catch {
           // Silently ignore transient auto-queue network errors
         }
       }
     };
-    
-    // debounce slightly to avoid multiple calls
-    const timeout = setTimeout(fetchAutoQueue, 1500);
+
+    // Debounce slightly to avoid duplicate concurrent calls
+    const timeout = setTimeout(fetchAutoQueue, 600);
     return () => { active = false; clearTimeout(timeout); };
   }, [queue.length, currentTrack, aiEnabled]);
 useEffect(() => {
@@ -410,22 +461,23 @@ useEffect(() => {
     setCurrentTrack(track);
     setIsPlaying(true);
     
-    // Auto-queue next 20-30 songs if queue is empty
-    if (autoQueue) {
-      setQueue(prevQueue => {
-         if (prevQueue.length === 0) {
-             const artistName = Array.isArray(track.artist) ? track.artist[0]?.name : track.artist?.name || 'Unknown Artist';
-             fetch(`/api/radio?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artistName)}`)
-             .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json')) ? r.json() : null)
-             .then(data => {
-                if (data?.results && data.results.length > 0) {
-                   setQueue(currentQ => currentQ.length === 0 ? data.results : currentQ);
-                }
-             })
-             .catch(() => {});
-         }
-         return prevQueue;
-      });
+    // Ensure at least 10 upcoming songs in the queue
+    if (autoQueue && queueRef.current.length < 10) {
+      const artistName = Array.isArray(track.artist) ? track.artist[0]?.name : track.artist?.name || 'Unknown Artist';
+      fetch(`/api/radio?track=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artistName)}`)
+        .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json')) ? r.json() : null)
+        .then(data => {
+          if (data?.results && data.results.length > 0) {
+            setQueue(currentQ => {
+              if (currentQ.length >= 10) return currentQ;
+              const existingIds = new Set(currentQ.map(q => q.videoId));
+              existingIds.add(track.videoId);
+              const toAdd = data.results.filter((s: YTSong) => s && s.videoId && !existingIds.has(s.videoId));
+              return [...currentQ, ...toAdd].slice(0, Math.max(currentQ.length, 20));
+            });
+          }
+        })
+        .catch(() => {});
     }
     
     // Add to history

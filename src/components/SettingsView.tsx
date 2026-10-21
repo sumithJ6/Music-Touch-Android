@@ -68,7 +68,45 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
 
   const [streamingQuality, setStreamingQuality] = React.useState(localStorage.getItem('streamingQuality') || 'hd1080');
 
- 
+  const [aiProvider, setAiProvider] = React.useState<'gemini' | 'openai' | 'openrouter'>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('userAiConfig') || '{}');
+      return saved.provider || 'gemini';
+    } catch {
+      return 'gemini';
+    }
+  });
+  const [aiApiKey, setAiApiKey] = React.useState<string>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('userAiConfig') || '{}');
+      return saved.apiKey || '';
+    } catch {
+      return '';
+    }
+  });
+  const [aiModel, setAiModel] = React.useState<string>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('userAiConfig') || '{}');
+      return saved.model || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const handleSaveAiConfig = () => {
+    const cleanKey = aiApiKey.trim();
+    if (!cleanKey) {
+      localStorage.removeItem('userAiConfig');
+      showToast('User AI API key removed. Using standard iTunes catalog discovery.');
+      return;
+    }
+    localStorage.setItem('userAiConfig', JSON.stringify({
+      provider: aiProvider,
+      apiKey: cleanKey,
+      model: aiModel.trim()
+    }));
+    showToast('Your personal AI API key has been saved locally on this device.');
+  };
   const [isEditingProfile, setIsEditingProfile] = React.useState(false);
  const [editName, setEditName] = React.useState('');
  const [editUsername, setEditUsername] = React.useState('');
@@ -370,7 +408,7 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
  <div className="flex items-start justify-between gap-4 bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl">
  <div className="min-w-0 pr-4">
  <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none"><Repeat className="w-5 h-5 text-[var(--accent)]" /> Auto-Play</h3>
- <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">Automatically appends tailored recommended songs to your play queue after finishing.</p>
+ <p className="text-sm text-[var(--text-muted)] mt-1.5 leading-relaxed">Automatically maintains at least 10 upcoming songs in your play queue.</p>
  </div>
  <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
  <input type="checkbox" checked={aiEnabled} onChange={(e) => {
@@ -379,6 +417,80 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
  }} className="sr-only peer" />
  <div className="w-12 h-7 bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-full peer peer-checked:border-[var(--accent)] peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:shadow-sm-tone peer-checked:bg-[var(--accent)] transition duration-200"></div>
  </label>
+ </div>
+
+ {/* User-Provided AI API Key (BYOK) */}
+ <div className="bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl space-y-4">
+   <div className="flex items-center justify-between">
+     <h3 className="text-[var(--text-primary)] font-bold text-base flex items-center gap-2 select-none">
+       <BrainCircuit className="w-5 h-5 text-[var(--accent)]" /> Bring Your Own AI Key (Optional)
+     </h3>
+     <span className="text-xs bg-[var(--surface-elevated)] text-[var(--accent)] font-bold px-2.5 py-1 rounded-md border border-[var(--border-subtle)]">
+       {aiApiKey.trim() ? 'Custom Key Active' : 'No Key Set'}
+     </span>
+   </div>
+   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+     No server-side AI API keys are used. Enter your own API key (stored only in your browser) to unlock AI-curated recommendations and playlist generation, or leave blank to use fast iTunes catalog discovery.
+   </p>
+   <div className="grid grid-cols-3 gap-2">
+     {[
+       { id: 'gemini' as const, label: 'Gemini' },
+       { id: 'openai' as const, label: 'OpenAI' },
+       { id: 'openrouter' as const, label: 'OpenRouter' }
+     ].map(p => (
+       <button
+         key={p.id}
+         type="button"
+         onClick={() => setAiProvider(p.id)}
+         className={`py-2 text-xs rounded-xl font-bold border transition cursor-pointer ${
+           aiProvider === p.id
+             ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-primary)]'
+             : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+         }`}
+       >
+         {p.label}
+       </button>
+     ))}
+   </div>
+   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+     <input
+       type="password"
+       value={aiApiKey}
+       onChange={e => setAiApiKey(e.target.value)}
+       placeholder="Paste your API key..."
+       className="w-full bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-xl px-3 py-2.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+     />
+     <input
+       type="text"
+       value={aiModel}
+       onChange={e => setAiModel(e.target.value)}
+       placeholder={aiProvider === 'gemini' ? 'Model (optional, e.g. gemini-3.8-flash)' : 'Model (optional, e.g. gpt-4o-mini)'}
+       className="w-full bg-[var(--surface-elevated)] border border-[var(--border-str)] rounded-xl px-3 py-2.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+     />
+   </div>
+   <div className="flex items-center justify-end gap-2">
+     {aiApiKey.trim() && (
+       <button
+         type="button"
+         onClick={() => {
+           setAiApiKey('');
+           setAiModel('');
+           localStorage.removeItem('userAiConfig');
+           showToast('Removed custom AI API key.');
+         }}
+         className="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition cursor-pointer"
+       >
+         Clear Key
+       </button>
+     )}
+     <button
+       type="button"
+       onClick={handleSaveAiConfig}
+       className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)] transition cursor-pointer"
+     >
+       Save AI Key
+     </button>
+   </div>
  </div>
 
  {/* Bedtime Sleep countdown trigger */}

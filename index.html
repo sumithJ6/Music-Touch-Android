@@ -10,18 +10,25 @@
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
     <script>
+      // Purge legacy service worker caches that held stale Vite dep chunks
+      if ('caches' in window) {
+        caches.keys().then(keys => {
+          keys.forEach(key => {
+            if (key !== 'music-touch-v4' && key !== 'audio-cache') {
+              caches.delete(key);
+            }
+          });
+        }).catch(() => {});
+      }
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').then(reg => {
-            console.log('ServiceWorker registered with scope:', reg.scope);
-          }).catch(err => {
-            console.error('ServiceWorker registration failed:', err);
-          });
+            reg.update().catch(() => {});
+          }).catch(() => {});
         });
       }
     </script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

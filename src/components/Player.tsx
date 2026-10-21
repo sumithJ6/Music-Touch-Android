@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { GripHorizontal, X, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Maximize2, Minimize2, Heart, AlignLeft, List, Expand } from 'lucide-react';
 import { YTSong } from '../types';
 import { getArtistName, cleanSongTitle } from '../utils';
-import { YouTubeEmbed } from './YouTubeEmbed';
+import { YouTubeEmbed, prewarmPlayableQuery } from './YouTubeEmbed';
 
 interface PlayerProps {
   currentTrack: YTSong | null;
@@ -47,11 +47,11 @@ export function Player({
   initialPosition,
   handedness = 'right'
 }: PlayerProps) {
-  const [played, setPlayed] = useState<number>(typeof initialPosition === 'number' && !isNaN(initialPosition) ? initialPosition : 0);
+  const [played, setPlayed] = useState<number>(!isPlaying && typeof initialPosition === 'number' && !isNaN(initialPosition) ? initialPosition : 0);
   const isFirstMount = useRef(true);
-  const [duration, setDuration] = useState<number>(0);
+  const [duration, setDuration] = useState<number>(currentTrack?.duration || 0);
   const [isMuted, setIsMuted] = useState(false);
-  const [seekTo, setSeekTo] = useState<number | undefined>(initialPosition);
+  const [seekTo, setSeekTo] = useState<number | undefined>(undefined);
   const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'video' | 'upnext' | 'lyrics'>('video');
   const [lyrics, setLyrics] = useState<string>('');
@@ -107,16 +107,16 @@ export function Player({
   useEffect(() => {
     if (isFirstMount.current) {
       isFirstMount.current = false;
-      if (initialPosition) {
-         setPlayed(initialPosition);
-         setSeekTo(initialPosition);
-         setTimeout(() => setSeekTo(undefined), 500);
+      if (!isPlaying && initialPosition && initialPosition > 0) {
+        setPlayed(initialPosition);
+      } else {
+        setPlayed(0);
       }
     } else {
       setPlayed(0);
-      // Removed setSeekTo(0): YouTube automatically begins at 0 on video load.
-      // Eliminates the audio restart bug on the previous song!
+      setSeekTo(undefined);
     }
+    setDuration(currentTrack?.duration || 0);
     setLyrics('');
 
     if ('mediaSession' in navigator && currentTrack) {
@@ -133,17 +133,18 @@ export function Player({
     }
   }, [currentTrack]);
 
-  // Prefetch & pre-warm next track in queue for instant playback transitions
+  // Prefetch & pre-warm next tracks in queue for instant 0ms playback transitions
   useEffect(() => {
-    if (!queue || queue.length === 0 || !isPlaying) return;
-    const nextTrack = queue[0];
-    if (!nextTrack) return;
-    const prewarmQuery = `${getArtistName(nextTrack.artist)} ${nextTrack.name}`;
+    if (!queue || queue.length === 0) return;
     const timer = setTimeout(() => {
-      fetch(`/api/find-playable?q=${encodeURIComponent(prewarmQuery)}`).catch(() => {});
-    }, 1200);
+      queue.slice(0, 3).forEach(t => {
+        if (t?.name) {
+          prewarmPlayableQuery(`${getArtistName(t.artist)} ${t.name}`);
+        }
+      });
+    }, 600);
     return () => clearTimeout(timer);
-  }, [queue, currentTrack, isPlaying]);
+  }, [queue, currentTrack]);
 
   useEffect(() => {
     if ('mediaSession' in navigator) {

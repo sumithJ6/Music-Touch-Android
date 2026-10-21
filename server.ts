@@ -996,36 +996,57 @@ app.get("/api/find-playable", async (req, res) => {
   }
 });
 
-// Quota-resilient Gemini helper using gemini-3.8-flash
-let geminiQuotaCooldownUntil = 0;
+// User-provided AI helper (strictly BYOK — no server-side AI keys used)
+async function generateUserAiText(
+  prompt: string,
+  customAi?: { apiKey?: string; model?: string; provider?: string }
+): Promise<string | null> {
+  const userKey = customAi?.apiKey ? String(customAi.apiKey).trim() : '';
+  if (!userKey) return null;
 
-async function generateGeminiText(prompt: string): Promise<string | null> {
-  if (!process.env.GEMINI_API_KEY) return null;
-  if (Date.now() < geminiQuotaCooldownUntil) return null;
+  const provider = (customAi?.provider || (userKey.startsWith('sk-or-') ? 'openrouter' : userKey.startsWith('sk-') ? 'openai' : 'gemini')).toLowerCase();
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    if (provider === 'openai' || provider === 'openrouter') {
+      const endpoint = provider === 'openrouter'
+        ? 'https://openrouter.ai/api/v1/chat/completions'
+        : 'https://api.openai.com/v1/chat/completions';
+      const model = customAi?.model?.trim() || (provider === 'openrouter' ? 'openai/gpt-4o-mini' : 'gpt-4o-mini');
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${userKey}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.7
+        })
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content?.trim() || null;
+    }
+
+    const ai = new GoogleGenAI({ apiKey: userKey });
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: customAi?.model?.trim() || 'gemini-3.8-flash',
       contents: prompt
     });
     return response.text?.trim() || null;
-  } catch (err: any) {
-    const msg = String(err?.message || err?.status || '');
-    if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('quota')) {
-      // Enter a 15-minute cooldown when quota is reached so subsequent requests use fast iTunes fallback silently
-      geminiQuotaCooldownUntil = Date.now() + 15 * 60 * 1000;
-    }
+  } catch {
     return null;
   }
 }
 
 app.post("/api/recommend", async (req, res) => {
   try {
-    const { aiEnabled, history, queue, currentTrack, recentActions } = req.body || {};
+    const { aiEnabled, history, queue, currentTrack, recentActions, customAi, customConfig } = req.body || {};
+    const userAi = customAi || customConfig;
     let recommendedQuery = "";
 
-    if (aiEnabled) {
+    if (aiEnabled && userAi?.apiKey) {
       const safeActions = Array.isArray(recentActions) ? recentActions : [];
       const context = safeActions.slice(0, 15).map((a: any) => {
         if (a?.type === 'play') return `Played: ${a.data?.name} by ${a.data?.artistName}`;
@@ -1038,8 +1059,9 @@ app.post("/api/recommend", async (req, res) => {
         ? (Array.isArray(currentTrack.artist) ? currentTrack.artist[0]?.name : currentTrack.artist.name)
         : '';
 
-      const aiText = await generateGeminiText(
-        `You are an expert music recommendation system. Based on the user's recent activity, recommend ONE single track that they would love right now.\nRecent Activity:\n${context || 'No recent activity.'}\nCurrently Playing: ${currentTrack ? `${currentTrack.name} by ${currentArtistName}` : 'None'}\nReply with ONLY the search query for the track in this format: "Artist Name - Track Name". Do not include any other text, reasoning, or quotes.`
+      const aiText = await generateUserAiText(
+        `You are an expert music recommendation system. Based on the user's recent activity, recommend ONE single track that they would love right now.\nRecent Activity:\n${context || 'No recent activity.'}\nCurrently Playing: ${currentTrack ? `${currentTrack.name} by ${currentArtistName}` : 'None'}\nReply with ONLY the search query for the track in this format: "Artist Name - Track Name". Do not include any other text, reasoning, or quotes.`,
+        userAi
       );
       if (aiText) {
         recommendedQuery = aiText.replace(/['"]/g, '').replace(/\baudio\b$/i, '').trim();
@@ -1159,15 +1181,6 @@ app.get("/api/ytlyrics", async (req, res) => {
       }
     } catch {}
 
-    const aiLyrics = await generateGeminiText(
-      `Return ONLY the lyrics for the song: "${trackName || q}" ${artistName ? `by "${artistName}"` : ''}. Format the lyrics as an LRC file with timestamps like [mm:ss.xx] for each line. No intro, no outro, no additional text.`
-    );
-
-    if (aiLyrics) {
-      setCached(cacheKey, aiLyrics, 1000 * 60 * 60);
-      return res.json({ lyrics: aiLyrics });
-    }
-
     return res.json({ lyrics: "No lyrics found." });
   } catch {
     return res.json({ lyrics: "No lyrics found." });
@@ -1176,11 +1189,43 @@ app.get("/api/ytlyrics", async (req, res) => {
 
 app.post("/api/ai/recommendations", async (req, res) => {
   try {
-    const { activityLog = [], followedArtists = [] } = req.body || {};
+    const { activityLog = [], followedArtists = [], customConfig, customAi } = req.body || {};
+    const userAi = customAi || customConfig;
     const recentTracks = Array.isArray(activityLog) ? activityLog.slice(0, 5).map((a: any) => a?.song?.name || '').filter(Boolean) : [];
     const artistSeed = recentTracks.length > 0
       ? (activityLog[0]?.song?.artist?.name || activityLog[0]?.song?.name || 'Popular')
       : (followedArtists[0]?.name || followedArtists[0] || 'Top Hits');
+
+    if (userAi?.apiKey) {
+      const aiText = await generateUserAiText(
+        `Based on recent tracks [${recentTracks.join(', ')}] and artist "${artistSeed}", return ONLY a JSON array of 8 song queries in the format ["Song Name - Artist Name", ...]. No markdown.`,
+        userAi
+      );
+      if (aiText) {
+        try {
+          const cleaned = aiText.replace(/```json/g, "").replace(/```/g, "").trim();
+          const parsed = JSON.parse(cleaned);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const resolved = await Promise.all(
+              parsed.slice(0, 8).map(async (q: string) => {
+                try {
+                  const resItunes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=1`);
+                  if (resItunes.ok) {
+                    const data = await resItunes.json();
+                    if (data.results?.[0]) return formatItunesTrack(data.results[0]);
+                  }
+                } catch {}
+                return null;
+              })
+            );
+            const validSongs = resolved.filter(Boolean);
+            if (validSongs.length > 0) {
+              return res.json({ songs: validSongs });
+            }
+          }
+        } catch {}
+      }
+    }
 
     const cacheKey = `ai_rec_itunes:${String(artistSeed).toLowerCase()}`;
     const cached = getCached<any[]>(cacheKey);
@@ -1202,28 +1247,26 @@ app.post("/api/ai/recommendations", async (req, res) => {
 
 app.post("/api/ytmusic/ai-playlist", async (req, res) => {
   try {
-    const { prompt } = req.body || {};
+    const { prompt, customAi, customConfig } = req.body || {};
+    const userAi = customAi || customConfig;
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) {
       return res.status(400).json({ error: "Please enter a playlist vibe or description." });
     }
 
-    const cacheKey = `ai_playlist_v2:${cleanPrompt.toLowerCase()}`;
-    const cached = getCached<any[]>(cacheKey);
-    if (cached && cached.length > 0) {
-      return res.json({ songs: cached });
-    }
-
     let queries: string[] = [];
-    const aiText = await generateGeminiText(
-      `Create a playlist of 10 songs matching this vibe/description: "${cleanPrompt}". Return ONLY a raw JSON array of strings in the format ["Song Name - Artist Name", ...]. No markdown.`
-    );
-    if (aiText) {
-      try {
-        const cleaned = aiText.replace(/```json/g, "").replace(/```/g, "").trim();
-        const parsed = JSON.parse(cleaned);
-        if (Array.isArray(parsed)) queries = parsed.slice(0, 10);
-      } catch {}
+    if (userAi?.apiKey) {
+      const aiText = await generateUserAiText(
+        `Create a playlist of 12 songs matching this vibe/description: "${cleanPrompt}". Return ONLY a raw JSON array of strings in the format ["Song Name - Artist Name", ...]. No markdown.`,
+        userAi
+      );
+      if (aiText) {
+        try {
+          const cleaned = aiText.replace(/```json/g, "").replace(/```/g, "").trim();
+          const parsed = JSON.parse(cleaned);
+          if (Array.isArray(parsed)) queries = parsed.slice(0, 12);
+        } catch {}
+      }
     }
 
     let songs: any[] = [];
@@ -1248,10 +1291,6 @@ app.post("/api/ytmusic/ai-playlist", async (req, res) => {
     if (songs.length === 0) {
       const itunesSongs = await fetchItunesSearch(cleanPrompt).catch(() => []);
       songs = itunesSongs.slice(0, 15);
-    }
-
-    if (songs.length > 0) {
-      setCached(cacheKey, songs, 1000 * 60 * 30);
     }
 
     res.json({ songs });
@@ -1347,6 +1386,41 @@ app.get("/api/version", (req, res) => {
 // Prevent any unmatched /api/* route from falling through to Vite SPA index.html
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "API route not found", results: [], songs: [], song: null });
+});
+
+// Ensure /sw.js is never cached by the browser HTTP cache
+app.get("/sw.js", (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  next();
+});
+
+// Intercept stale requests to old /node_modules/.vite/deps/* chunks cached by legacy ServiceWorkers
+app.use("/node_modules/.vite/deps", (req, res) => {
+  res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  return res.status(200).send(`
+    if (typeof window !== 'undefined') {
+      (async () => {
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+        } catch (e) {}
+        if (!sessionStorage.getItem('vite_chunk_recovered')) {
+          sessionStorage.setItem('vite_chunk_recovered', '1');
+          window.location.reload();
+        }
+      })();
+    }
+    export default {};
+  `);
 });
 
 // ----------------- START SERVER & VITE MIDDLEWARES -----------------

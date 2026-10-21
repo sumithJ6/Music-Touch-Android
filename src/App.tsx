@@ -2,7 +2,7 @@ import { Toast } from "./components/Toast";
 import { getArtistName } from './utils';
 import { logAction, getActions } from './tracking';
 import { TrackList } from './components/TrackList';
-import { Disc, History, Sparkles, Heart } from 'lucide-react';
+import { Disc, History, Sparkles, Heart, Smartphone, X } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { Sidebar } from './components/Sidebar';
@@ -17,7 +17,6 @@ import { ArtistView } from './components/ArtistView';
 import { ShareDialog } from './components/ShareDialog';
 import { AdminView } from './components/AdminView';
 import { PrivacyPolicyView, TermsView } from './components/LegalViews';
-import { EntrancePolicyModal } from './components/EntrancePolicyModal';
 import { DeviceSyncModal } from './components/DeviceSyncModal';
 import { AuthModal } from './components/AuthModal';
 import { LandingPages } from './components/LandingPages';
@@ -25,6 +24,7 @@ import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
 
 export default function App() {
   const [enteredApp, setEnteredApp] = useState(false);
+  const [showAndroidNotice, setShowAndroidNotice] = useState(true);
   const [userProfile, setUserProfile] = useState<{ username: string; pin?: string; fullName?: string; sessionToken?: string } | null>(null);
   const [shareState, setShareState] = useState<{ isOpen: boolean; type: 'track' | 'album' | 'artist'; track?: YTSong; id?: string; name?: string; artist?: string }>({ isOpen: false, type: 'track' });
   const [newTrackPlaylistName, setNewTrackPlaylistName] = useState('');
@@ -620,12 +620,62 @@ useEffect(() => {
     return <TermsView />;
   }
 
+  const androidNoticePopup = showAndroidNotice ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`fixed z-[9999] top-3 left-3 right-3 md:top-auto md:left-auto ${
+        enteredApp && currentTrack ? 'md:bottom-28' : 'md:bottom-6'
+      } md:right-6 md:w-[390px] bg-[var(--surface-raised)]/95 backdrop-blur-xl border border-[var(--accent)]/40 rounded-2xl p-4 shadow-2xl shadow-black/50 animate-in fade-in slide-in-from-top-4 md:slide-in-from-bottom-4 duration-300`}
+    >
+      <div className="flex items-start gap-3.5">
+        <div className="w-10 h-10 rounded-xl bg-[var(--accent)]/15 border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)] shrink-0 mt-0.5">
+          <Smartphone className="w-5 h-5" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
+              <h4 className="text-xs sm:text-sm font-black text-[var(--text-primary)] tracking-tight">
+                Android App in Development
+              </h4>
+            </div>
+            <button
+              onClick={() => setShowAndroidNotice(false)}
+              aria-label="Dismiss notification"
+              className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+            Our dedicated Android application is currently being developed. Please be patient and wait for the official release, as the direct download feature from Google Chrome has been terminated.
+          </p>
+          <div className="mt-3 flex justify-end">
+            <button
+              onClick={() => setShowAndroidNotice(false)}
+              className="px-3.5 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] text-xs font-bold transition-colors cursor-pointer"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (!enteredApp) {
-    return <LandingPages onEnterApp={handleEnterApp} onSaveProfile={handleSaveProfile} showToast={showToast} />;
+    return (
+      <>
+        {androidNoticePopup}
+        <LandingPages onEnterApp={handleEnterApp} onSaveProfile={handleSaveProfile} showToast={showToast} />
+      </>
+    );
   }
 
   return (
     <div className="flex h-[100dvh] bg-[var(--surface-base)] text-[var(--text-primary)] font-sans overflow-hidden">
+      {androidNoticePopup}
       <Sidebar privacyMode={privacyMode} 
         viewMode={viewMode}
         setViewMode={setViewMode}

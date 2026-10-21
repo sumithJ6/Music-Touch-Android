@@ -4,7 +4,7 @@ import { Play, ArrowLeft, Heart, Loader2, Music, Share2 } from 'lucide-react';
 import { TrackList } from './TrackList';
 import { YTSong } from '../types';
 
-export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onArtistClick, onSearch, currentTrackId, currentTrack, isPlaying }: any) {
+export function AlbumView({ id, title, artist, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onArtistClick, onSearch, currentTrackId, currentTrack, isPlaying }: any) {
  const [album, setAlbum] = useState<any>(null);
  const [loading, setLoading] = useState(true);
   

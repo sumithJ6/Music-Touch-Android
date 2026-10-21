@@ -1388,14 +1388,6 @@ app.use("/api", (req, res) => {
   res.status(404).json({ error: "API route not found", results: [], songs: [], song: null });
 });
 
-// Ensure /sw.js is never cached by the browser HTTP cache
-app.get("/sw.js", (req, res, next) => {
-  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
-  res.setHeader("Pragma", "no-cache");
-  res.setHeader("Expires", "0");
-  next();
-});
-
 // Intercept stale requests to old /node_modules/.vite/deps/* chunks cached by legacy ServiceWorkers
 app.use("/node_modules/.vite/deps", (req, res) => {
   res.setHeader("Content-Type", "application/javascript; charset=utf-8");

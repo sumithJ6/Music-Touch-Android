@@ -5,28 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Music Touch</title>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#5e7a67" />
   </head>
   <body>
     <div id="root"></div>
     <script>
-      // Purge legacy service worker caches that held stale Vite dep chunks
+      // Prevent Google Chrome direct install / PWA download prompt
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+      });
+      // Unregister any legacy service workers and clear PWA caches
       if ('caches' in window) {
         caches.keys().then(keys => {
           keys.forEach(key => {
-            if (key !== 'music-touch-v4' && key !== 'audio-cache') {
+            if (key !== 'audio-cache') {
               caches.delete(key);
             }
           });
         }).catch(() => {});
       }
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').then(reg => {
-            reg.update().catch(() => {});
-          }).catch(() => {});
-        });
+        navigator.serviceWorker.getRegistrations().then(regs => {
+          regs.forEach(reg => reg.unregister());
+        }).catch(() => {});
       }
     </script>
     <script type="module" src="/src/main.tsx"></script>

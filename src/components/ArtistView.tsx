@@ -4,7 +4,7 @@ import { Play, ArrowLeft, Loader2, Music, Check, Plus, Share, Globe, Search, Dis
 import { TrackList } from './TrackList';
 import { YTSearchResult } from '../types';
 
-export function ArtistView({ id, name, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, onDownload, downloadedIds, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onAlbumClick, onArtistClick, currentTrackId, currentTrack, isPlaying }: any) {
+export function ArtistView({ id, name, onBack, onPlay, onAddToQueue, onStartRadio, onMoreLikeThis, playlists, onAddToPlaylist, onCreatePlaylistWithTrack, onAlbumClick, onArtistClick, currentTrackId, currentTrack, isPlaying }: any) {
   const [artist, setArtist] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [biography, setBiography] = useState<string | null>(null);

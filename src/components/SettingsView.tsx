@@ -1,6 +1,17 @@
 import React from 'react';
 import { Compass, Shield, Database, Trash2, ShieldCheck, PieChart, Settings, Repeat, Clock, Sparkles, Plus, Play, Info, Layers, CheckCircle2, History, ListMusic, BrainCircuit, User, Smartphone, Sliders, RefreshCw } from 'lucide-react';
-import { PlayActivityInfo } from '../types';
+import { PlayActivityInfo, YTSong } from '../types';
+import { getArtistName } from '../utils';
+
+function formatActivitySeconds(seconds: number): string {
+  const safe = Math.max(0, Math.round(seconds || 0));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  if (mins > 0) {
+    return `${mins}m ${secs}s`;
+  }
+  return `${secs}s`;
+}
 
 interface SettingsViewProps {
  exploreConfig?: { isBlank: boolean, bgUrl: string, bgColor: string, showRecommendations: boolean };
@@ -15,6 +26,8 @@ interface SettingsViewProps {
  onClearCache?: () => void;
  showToast: (msg: string) => void;
  activityLog: PlayActivityInfo[];
+ currentTrack?: YTSong | null;
+ isPlaying?: boolean;
  privacyMode?: boolean;
  setPrivacyMode?: (enabled: boolean) => void;
  userProfile?: any | null;
@@ -26,7 +39,7 @@ interface SettingsViewProps {
   onSetHandedness?: (mode: 'right' | 'left') => void;
 }
 
-export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAiEnabled, sleepSecondsLeft, sleepTimerOption, handleSetSleepTimer, onClearHistory, onClearPlaylists, onClearCache, showToast, activityLog, privacyMode, setPrivacyMode, userProfile, onSaveProfile, onOpenAuthModal, onOpenSyncModal, activeDevices, handedness = 'right', onSetHandedness }: SettingsViewProps) {
+export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAiEnabled, sleepSecondsLeft, sleepTimerOption, handleSetSleepTimer, onClearHistory, onClearPlaylists, onClearCache, showToast, activityLog, currentTrack, isPlaying, privacyMode, setPrivacyMode, userProfile, onSaveProfile, onOpenAuthModal, onOpenSyncModal, activeDevices, handedness = 'right', onSetHandedness }: SettingsViewProps) {
   const [showCustomTimerInput, setShowCustomTimerInput] = React.useState(false);
   const [customTimerValue, setCustomTimerValue] = React.useState('');
  
@@ -681,42 +694,137 @@ export function SettingsView({ exploreConfig, setExploreConfig, aiEnabled, setAi
 
 {/* MY ACTIVITY SECTION */}
  <div className="pt-8 mt-8 border-t border-[var(--border-subtle)]">
- <h3 className="text-[var(--text-primary)] font-bold text-xl flex items-center gap-2 select-none mb-2 tracking-tight">
- <History className="w-6 h-6 text-[var(--accent)]" /> My Activity
- </h3>
- <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
- Every detail used to power your recommendations. We track sessions to understand your engagement level with tracks.
+ <div className="flex items-center justify-between mb-2">
+   <h3 className="text-[var(--text-primary)] font-bold text-xl flex items-center gap-2 select-none tracking-tight">
+     <History className="w-6 h-6 text-[var(--accent)]" /> My Activity
+   </h3>
+   {activityLog && activityLog.length > 0 && (
+     <span className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface-raised)] border border-[var(--border-subtle)] px-2.5 py-1 rounded-lg">
+       {activityLog.length} {activityLog.length === 1 ? 'session' : 'sessions'}
+     </span>
+   )}
+ </div>
+ <p className="text-sm text-[var(--text-muted)] mb-5 leading-relaxed">
+ Every detail used to power your recommendations. We track real playback duration, completion rate, and skips in real time.
  </p>
+
+ {activityLog && activityLog.length > 0 && (() => {
+   const totalSecondsListened = activityLog.reduce((sum, item) => sum + Math.max(0, Math.round(item.playedDuration || 0)), 0);
+   const completedCount = activityLog.filter(item => !item.skipped).length;
+   const completionRate = Math.round((completedCount / activityLog.length) * 100);
+   return (
+     <div className="grid grid-cols-3 gap-3 mb-5">
+       <div className="bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3.5 rounded-xl">
+         <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Tracks Logged</div>
+         <div className="text-xl font-black text-[var(--text-primary)] mt-1">{activityLog.length}</div>
+       </div>
+       <div className="bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3.5 rounded-xl">
+         <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Time Listened</div>
+         <div className="text-xl font-black text-[var(--text-primary)] mt-1">{formatActivitySeconds(totalSecondsListened)}</div>
+       </div>
+       <div className="bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3.5 rounded-xl">
+         <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Completion Rate</div>
+         <div className="text-xl font-black text-[var(--text-primary)] mt-1">{completionRate}%</div>
+       </div>
+     </div>
+   );
+ })()}
  
- <div className="bg-[var(--surface-elevated)]/50 rounded-2xl border border-[var(--border-subtle)] p-1 overflow-hidden">
+ <div className="bg-[var(--surface-elevated)]/50 rounded-2xl border border-[var(--border-subtle)] p-2 overflow-hidden">
  {activityLog && activityLog.length > 0 ? (
- <div className="max-h-[500px] overflow-y-auto">
- {activityLog.map((log, i) => (
- <div key={i} className="flex items-center gap-4 py-1.5 px-3 rounded-xl transition-all duration-200 border bg-[var(--surface-base)] border-transparent hover:bg-[var(--surface-raised)] mb-1">
- <div className="shrink-0 mt-1">
- {log.skipped ? (
- <div className="w-8 h-8 rounded-full bg-[var(--color-red-500)]/10 text-[var(--color-red-400)] flex items-center justify-center border border-[var(--color-red-500)]/20" title="Skipped">
- <span className="text-[10px] font-black">SKIP</span>
- </div>
- ) : (
- <div className="w-8 h-8 rounded-full bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/20" title="Completed">
- <CheckCircle2 className="w-4 h-4" />
- </div>
- )}
- </div>
- <div className="min-w-0 flex-1 flex flex-col gap-1">
- <div className="flex items-start justify-between gap-4 bg-[var(--surface-raised)] border border-[var(--border-str)] p-5 rounded-2xl"><div className="font-bold text-[var(--text-primary)] text-sm truncate flex-1">{log.song.name}</div><div className="text-[10px] text-[var(--text-muted)] font-mono shrink-0 whitespace-nowrap">{new Date(log.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div></div><div className="text-xs text-[var(--text-secondary)] font-medium truncate">{log.song.artist?.name || 'Unknown Artist'}</div>
- <div className="text-[10px] flex items-center gap-2 mt-1">
- <span className="bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-0.5 rounded text-[var(--text-secondary)] font-mono">
- Duration: {Math.round(log.playedDuration)}s / {Math.round(log.totalDuration)}s
- </span>
- <span className="bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-0.5 rounded text-[var(--text-secondary)] font-mono">
- {Math.round((log.playedDuration / Math.max(log.totalDuration, 1)) * 100)}% Match
- </span>
- </div>
- </div>
- </div>
- ))}
+ <div className="max-h-[500px] overflow-y-auto space-y-2 pr-1">
+ {activityLog.map((log, i) => {
+   const isCurrentTrack = Boolean(
+     i === 0 &&
+     currentTrack &&
+     log.song &&
+     ((currentTrack.videoId && log.song.videoId && String(currentTrack.videoId).trim() === String(log.song.videoId).trim()) ||
+       (currentTrack.name && log.song.name && currentTrack.name.toLowerCase() === log.song.name.toLowerCase()))
+   );
+   const rawTotal = log.totalDuration && log.totalDuration > 0
+     ? Math.round(log.totalDuration)
+     : (log.song?.duration && log.song.duration > 0 ? Math.round(log.song.duration) : 180);
+   const rawPlayed = Math.min(Math.max(0, Math.round(log.playedDuration || 0)), rawTotal);
+   const listenedPct = rawTotal > 0 ? Math.min(100, Math.round((rawPlayed / rawTotal) * 100)) : 0;
+   const artistDisplay = getArtistName(log.song?.artist);
+   const thumbUrl = log.song?.thumbnails?.[0]?.url || log.song?.thumbnails?.[1]?.url;
+
+   return (
+     <div
+       key={`${log.song?.videoId || log.song?.name || 'item'}-${log.timestamp || i}`}
+       className={`flex items-center gap-3.5 p-3.5 rounded-xl transition-all duration-200 border ${
+         isCurrentTrack
+           ? 'bg-[var(--surface-raised)] border-[var(--accent)]/40'
+           : 'bg-[var(--surface-base)] border-[var(--border-subtle)] hover:bg-[var(--surface-raised)]'
+       }`}
+     >
+       <div className="relative shrink-0">
+         {thumbUrl ? (
+           <img
+             src={thumbUrl}
+             alt={log.song?.name || 'Track'}
+             className="w-11 h-11 rounded-lg object-cover border border-[var(--border-subtle)]"
+           />
+         ) : (
+           <div className="w-11 h-11 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center">
+             <Play className="w-4 h-4 text-[var(--text-muted)]" />
+           </div>
+         )}
+         <div className="absolute -bottom-1 -right-1">
+           {isCurrentTrack && isPlaying ? (
+             <div className="w-5 h-5 rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center shadow" title="Playing Now">
+               <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
+             </div>
+           ) : log.skipped ? (
+             <div className="px-1.5 py-0.5 rounded bg-[var(--color-red-500)] text-white text-[8px] font-black tracking-wider shadow" title="Skipped">
+               SKIP
+             </div>
+           ) : (
+             <div className="w-5 h-5 rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center shadow" title="Listened">
+               <CheckCircle2 className="w-3 h-3" />
+             </div>
+           )}
+         </div>
+       </div>
+
+       <div className="min-w-0 flex-1 flex flex-col gap-1">
+         <div className="flex items-start justify-between gap-3">
+           <div className="font-bold text-[var(--text-primary)] text-sm truncate flex-1">
+             {log.song?.name || 'Unknown Track'}
+           </div>
+           <div className="text-[10px] text-[var(--text-muted)] font-mono shrink-0 whitespace-nowrap">
+             {log.timestamp
+               ? new Date(log.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+               : 'Just now'}
+           </div>
+         </div>
+         <div className="text-xs text-[var(--text-secondary)] font-medium truncate">
+           {artistDisplay}
+         </div>
+         <div className="text-[10px] flex flex-wrap items-center gap-2 mt-1">
+           <span className="bg-[var(--surface-elevated)] border border-[var(--border-str)] px-2 py-0.5 rounded text-[var(--text-secondary)] font-mono">
+             Listened: {formatActivitySeconds(rawPlayed)} / {formatActivitySeconds(rawTotal)}
+           </span>
+           <span
+             className={`px-2 py-0.5 rounded font-mono font-bold border ${
+               isCurrentTrack && isPlaying
+                 ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent)]'
+                 : log.skipped
+                 ? 'bg-[var(--color-red-500)]/10 border-[var(--color-red-500)]/30 text-[var(--color-red-400)]'
+                 : 'bg-[var(--surface-elevated)] border border-[var(--border-str)] text-[var(--text-secondary)]'
+             }`}
+           >
+             {isCurrentTrack && isPlaying
+               ? `Playing • ${listenedPct}%`
+               : log.skipped
+               ? `Skipped • ${listenedPct}%`
+               : `${listenedPct}% Listened`}
+           </span>
+         </div>
+       </div>
+     </div>
+   );
+ })}
  </div>
  ) : (
  <div className="p-8 text-center text-sm text-[var(--text-muted)] font-medium">

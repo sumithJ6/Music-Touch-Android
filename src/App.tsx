@@ -22,6 +22,83 @@ import { AuthModal } from './components/AuthModal';
 import { LandingPages } from './components/LandingPages';
 import { YTSearchResult, YTSong, YTPlaylist, ActivityLogItem } from './types';
 
+function normalizeTrackText(str?: string): string {
+  return (str || '')
+    .toLowerCase()
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s*\[[^\]]*\]\s*/g, ' ')
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isSameTrack(a?: YTSong | null, b?: YTSong | null): boolean {
+  if (!a || !b) return false;
+  const idA = a.videoId ? String(a.videoId).trim() : '';
+  const idB = b.videoId ? String(b.videoId).trim() : '';
+  if (idA && idB && idA === idB) return true;
+
+  const nameA = normalizeTrackText(a.name);
+  const nameB = normalizeTrackText(b.name);
+  const artistA = normalizeTrackText(getArtistName(a.artist));
+  const artistB = normalizeTrackText(getArtistName(b.artist));
+  if (nameA && nameB && nameA === nameB && artistA && artistB && artistA === artistB) {
+    return true;
+  }
+  return false;
+}
+
+function deduplicateHistory(items: ActivityLogItem[], repairLegacy: boolean = false): ActivityLogItem[] {
+  if (!Array.isArray(items)) return [];
+  const result: ActivityLogItem[] = [];
+  let lastSavedPos = 0;
+  if (repairLegacy) {
+    try {
+      lastSavedPos = parseFloat(localStorage.getItem('last_playback_position') || '0') || 0;
+    } catch {}
+  }
+
+  for (let idx = 0; idx < items.length; idx++) {
+    const item = items[idx];
+    if (!item || !item.song || (!item.song.videoId && !item.song.name)) continue;
+    const alreadyExists = result.some(existing => isSameTrack(existing.song, item.song));
+    if (!alreadyExists) {
+      let totalDuration = typeof item.totalDuration === 'number' && !isNaN(item.totalDuration) && item.totalDuration > 0
+        ? Math.round(item.totalDuration)
+        : (item.song.duration && item.song.duration > 0 ? Math.round(item.song.duration) : 0);
+      let playedDuration = typeof item.playedDuration === 'number' && !isNaN(item.playedDuration) && item.playedDuration >= 0
+        ? Math.round(item.playedDuration)
+        : 0;
+
+      if (repairLegacy) {
+        if (totalDuration <= 0) {
+          totalDuration = 180;
+        }
+        if (playedDuration <= 0 && !item.skipped) {
+          if (result.length === 0 && lastSavedPos > 0) {
+            playedDuration = Math.min(Math.round(lastSavedPos), totalDuration);
+          } else if (result.length > 0) {
+            playedDuration = totalDuration;
+          }
+        }
+      }
+
+      if (totalDuration > 0 && playedDuration > totalDuration) {
+        playedDuration = totalDuration;
+      }
+
+      result.push({
+        ...item,
+        playedDuration,
+        totalDuration,
+        skipped: Boolean(item.skipped)
+      });
+    }
+    if (result.length >= 50) break;
+  }
+  return result;
+}
+
 export default function App() {
   const [enteredApp, setEnteredApp] = useState(false);
   const [showAndroidNotice, setShowAndroidNotice] = useState(true);
@@ -53,7 +130,14 @@ export default function App() {
     }
   });
   const [isPlaying, setIsPlaying] = useState(false);
-  const [queue, setQueue] = useState<YTSong[]>([]);
+  const [queue, setQueue] = useState<YTSong[]>(() => {
+    try {
+      const stQ = localStorage.getItem('music_queue');
+      return stQ ? JSON.parse(stQ) : [];
+    } catch {
+      return [];
+    }
+  });
   const queueRef = useRef<YTSong[]>(queue);
   useEffect(() => {
     queueRef.current = queue;
@@ -61,7 +145,18 @@ export default function App() {
 
   const [selectedAlbumTitle, setSelectedAlbumTitle] = useState<string>('');
   const [selectedAlbumArtist, setSelectedAlbumArtist] = useState<string>('');
-  const [history, setHistory] = useState<ActivityLogItem[]>([]);
+  const [history, setHistory] = useState<ActivityLogItem[]>(() => {
+    try {
+      const stH = localStorage.getItem('music_history');
+      return stH ? deduplicateHistory(JSON.parse(stH), true) : [];
+    } catch {
+      return [];
+    }
+  });
+  const lastPositionRef = useRef<number>(initialPosition > 0 ? initialPosition : 0);
+  const accumulatedPlayedRef = useRef<number>(initialPosition > 0 ? initialPosition : 0);
+  const activeDurationRef = useRef<number>(currentTrack?.duration || 0);
+  const trackCompletedNaturallyRef = useRef<boolean>(false);
   const [likedSongsMeta, setLikedSongsMeta] = useState<{name: string, description: string}>(() => {
     try { return JSON.parse(localStorage.getItem('likedSongsMeta') || '{"name":"Liked Songs","description":"Your favorite tracks"}'); } catch { return {name:"Liked Songs",description:"Your favorite tracks"}; }
   });
@@ -255,7 +350,7 @@ useEffect(() => {
     if (searchQuery) logAction('search', searchQuery);
   }, [searchQuery]);
 
-useEffect(() => {
+  useEffect(() => {
     try {
       const storedProfile = localStorage.getItem('userProfile');
       if (storedProfile) {
@@ -270,7 +365,7 @@ useEffect(() => {
       const stQ = localStorage.getItem('music_queue');
       if (stQ) setQueue(JSON.parse(stQ));
       const stH = localStorage.getItem('music_history');
-      if (stH) setHistory(JSON.parse(stH));
+      if (stH) setHistory(deduplicateHistory(JSON.parse(stH), true));
       const stP = localStorage.getItem('music_playlists');
       if (stP) setPlaylists(JSON.parse(stP));
     } catch (e) {}
@@ -278,15 +373,15 @@ useEffect(() => {
 
   useEffect(() => {
     if (!privacyMode) localStorage.setItem('music_queue', JSON.stringify(queue));
-  }, [queue]);
+  }, [queue, privacyMode]);
   
   useEffect(() => {
     if (!privacyMode) localStorage.setItem('music_history', JSON.stringify(history));
-  }, [history]);
+  }, [history, privacyMode]);
 
   useEffect(() => {
     if (!privacyMode) localStorage.setItem('music_playlists', JSON.stringify(playlists));
-  }, [playlists]);
+  }, [playlists, privacyMode]);
 
   const handleEnterApp = () => {
     setEnteredApp(true);
@@ -308,7 +403,7 @@ useEffect(() => {
 
   const handleSyncComplete = (data: any) => {
     if (data.queue) setQueue(data.queue);
-    if (data.history) setHistory(data.history);
+    if (data.history) setHistory(deduplicateHistory(data.history, true));
     if (data.playlists) setPlaylists(data.playlists);
     if (data.userProfile !== undefined) setUserProfile(data.userProfile);
     if (data.privacyMode !== undefined) setPrivacyMode(data.privacyMode);
@@ -369,7 +464,7 @@ useEffect(() => {
     }
     
     const urlSong = params.get('play') || params.get('v');
-    if (urlSong) {
+    if (urlSong && (!currentTrackRef.current || String(currentTrackRef.current.videoId).trim() !== String(urlSong).trim())) {
       fetch(`/api/song/${encodeURIComponent(urlSong)}`)
         .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json')) ? r.json() : null)
         .then(data => {
@@ -456,7 +551,27 @@ useEffect(() => {
     showToast(`Created playlist: ${name}`);
   };
 
-  const handlePlayTrack = (track: YTSong, autoQueue: boolean = true) => {
+  const handlePlayTrack = (track: YTSong, autoQueue: boolean = true, endedNaturally: boolean = false) => {
+    if (!track || (!track.videoId && !track.name)) return;
+
+    const previousTrack = currentTrackRef.current;
+    const isContinuingSameTrack = Boolean(previousTrack && isSameTrack(previousTrack, track));
+    const prevPlayed = Math.round(accumulatedPlayedRef.current);
+    const prevTotal = Math.round(activeDurationRef.current || previousTrack?.duration || 0);
+    const wasPrevCompleted = endedNaturally || trackCompletedNaturallyRef.current;
+
+    if (!isContinuingSameTrack) {
+      if (previousTrack && !wasPrevCompleted && prevPlayed > 0 && prevPlayed < 30 && (prevTotal <= 0 || prevPlayed / prevTotal < 0.35)) {
+        logAction('skip', { name: previousTrack.name, artistName: getArtistName(previousTrack.artist), videoId: previousTrack.videoId });
+      }
+      lastPositionRef.current = 0;
+      accumulatedPlayedRef.current = 0;
+      activeDurationRef.current = track.duration || 0;
+      trackCompletedNaturallyRef.current = false;
+    } else if (track.duration && track.duration > 0 && activeDurationRef.current <= 0) {
+      activeDurationRef.current = track.duration;
+    }
+
     logAction('play', { name: track.name, artistName: getArtistName(track.artist), videoId: track.videoId });
     setCurrentTrack(track);
     setIsPlaying(true);
@@ -470,9 +585,8 @@ useEffect(() => {
           if (data?.results && data.results.length > 0) {
             setQueue(currentQ => {
               if (currentQ.length >= 10) return currentQ;
-              const existingIds = new Set(currentQ.map(q => q.videoId));
-              existingIds.add(track.videoId);
-              const toAdd = data.results.filter((s: YTSong) => s && s.videoId && !existingIds.has(s.videoId));
+              const existingTracks = [...currentQ, track];
+              const toAdd = data.results.filter((s: YTSong) => s && s.videoId && !existingTracks.some(ex => isSameTrack(ex, s)));
               return [...currentQ, ...toAdd].slice(0, Math.max(currentQ.length, 20));
             });
           }
@@ -480,11 +594,49 @@ useEffect(() => {
         .catch(() => {});
     }
     
-    // Add to history
+    // Add to history without consecutive or duplicate repeats, finalizing outgoing track metrics
     if (!privacyMode) {
       setHistory(prev => {
-        const newItem: ActivityLogItem = { song: track, playedDuration: 0, totalDuration: track.duration, skipped: false, timestamp: Date.now() };
-        return [newItem, ...prev].slice(0, 50);
+        const now = Date.now();
+        const updatedPrev = prev.map((item, idx) => {
+          if (idx === 0 && previousTrack && !isContinuingSameTrack && isSameTrack(item.song, previousTrack)) {
+            const finalTotal = item.totalDuration > 0 ? item.totalDuration : (prevTotal > 0 ? prevTotal : 180);
+            const finalPlayed = wasPrevCompleted
+              ? finalTotal
+              : Math.min(Math.max(item.playedDuration || 0, prevPlayed), finalTotal);
+            const isSkipped = !wasPrevCompleted && finalPlayed < 30 && (finalTotal <= 0 || finalPlayed / finalTotal < 0.35);
+            return {
+              ...item,
+              playedDuration: finalPlayed,
+              totalDuration: finalTotal,
+              skipped: isSkipped
+            };
+          }
+          return item;
+        });
+
+        if (updatedPrev.length > 0 && isSameTrack(updatedPrev[0].song, track)) {
+          const resolvedTotal = track.duration || updatedPrev[0].totalDuration || activeDurationRef.current || 0;
+          const updatedTop: ActivityLogItem = {
+            ...updatedPrev[0],
+            song: { ...updatedPrev[0].song, ...track },
+            totalDuration: resolvedTotal,
+            skipped: false,
+            timestamp: now
+          };
+          return deduplicateHistory([updatedTop, ...updatedPrev.slice(1)]);
+        }
+
+        const existingMatch = updatedPrev.find(item => isSameTrack(item.song, track));
+        const newItem: ActivityLogItem = {
+          song: track,
+          playedDuration: existingMatch ? existingMatch.playedDuration : 0,
+          totalDuration: track.duration || existingMatch?.totalDuration || 0,
+          skipped: false,
+          timestamp: now
+        };
+        const filteredPrev = updatedPrev.filter(item => !isSameTrack(item.song, track));
+        return deduplicateHistory([newItem, ...filteredPrev]);
       });
     }
   };
@@ -543,17 +695,15 @@ useEffect(() => {
     }
   };
 
-  
-  
-    const [isFetchingRadio, setIsFetchingRadio] = useState(false);
+  const [isFetchingRadio, setIsFetchingRadio] = useState(false);
 
-  const handleNext = async () => {
+  const handleNext = async (endedNaturally: boolean = false) => {
     const currentQ = queueRef.current;
     if (currentQ.length > 0) {
       const next = currentQ[0];
       const remaining = currentQ.slice(1);
       setQueue(remaining);
-      handlePlayTrack(next, false);
+      handlePlayTrack(next, false, endedNaturally);
     } else if (currentTrackRef.current) {
       const curr = currentTrackRef.current;
       if (isFetchingRadio) return;
@@ -568,7 +718,7 @@ useEffect(() => {
         if (data.results && data.results.length > 0) {
           const next = data.results[0];
           setQueue(data.results.slice(1));
-          handlePlayTrack(next, false);
+          handlePlayTrack(next, false, endedNaturally);
           showToast(`Autoplaying: ${next.name}`);
         } else {
           showToast("End of queue.");
@@ -582,6 +732,27 @@ useEffect(() => {
     } else {
       setIsPlaying(false);
     }
+  };
+
+  const handleTrackEnded = () => {
+    trackCompletedNaturallyRef.current = true;
+    const activeTrack = currentTrackRef.current;
+    if (activeTrack && !privacyMode) {
+      setHistory(prev => {
+        if (prev.length === 0 || !isSameTrack(prev[0].song, activeTrack)) return prev;
+        const resolvedTotal = Math.round(
+          activeDurationRef.current || prev[0].totalDuration || activeTrack.duration || lastPositionRef.current || 180
+        );
+        const updatedTop: ActivityLogItem = {
+          ...prev[0],
+          playedDuration: resolvedTotal,
+          totalDuration: resolvedTotal,
+          skipped: false
+        };
+        return [updatedTop, ...prev.slice(1)];
+      });
+    }
+    handleNext(true);
   };
 
   const handlePrevious = () => {
@@ -858,10 +1029,17 @@ useEffect(() => {
                  if (mins > 0) setSleepSecondsLeft(mins * 60);
                  else setSleepSecondsLeft(null);
                }}
-               onClearHistory={() => setHistory([])}
+               onClearHistory={() => {
+                 setHistory([]);
+                 localStorage.removeItem('music_history');
+                 localStorage.removeItem('music_user_actions');
+                 showToast('Listening history & activity cleared');
+               }}
                onClearPlaylists={() => setPlaylists([])}
                showToast={showToast}
                activityLog={history}
+               currentTrack={currentTrack}
+               isPlaying={isPlaying}
                privacyMode={privacyMode}
                setPrivacyMode={setPrivacyMode}
                userProfile={userProfile}
@@ -1013,7 +1191,7 @@ useEffect(() => {
                      onPlay={(track) => handlePlayTrack(track)}
                      onAddToQueue={handleAddToQueue}
                      onRemove={(track) => {
-                       setHistory(prev => prev.filter(h => h.song.videoId !== track.videoId));
+                       setHistory(prev => prev.filter(h => !isSameTrack(h.song, track)));
                        showToast("Removed from history");
                      }}
                      playlists={playlists}
@@ -1094,7 +1272,7 @@ useEffect(() => {
         </main>
         
         {toastMsg && <Toast message={toastMsg} onClose={() => setToastMsg('')} />}
-        {currentTrack && (
+          {currentTrack && (
           <Player 
             onToggleLike={() => handleToggleLike(currentTrack)}
             isLiked={likedSongs.some(t => t.videoId === currentTrack.videoId)}
@@ -1103,16 +1281,55 @@ useEffect(() => {
             onPlayStateChange={setIsPlaying}
             onPlayPause={() => setIsPlaying(!isPlaying)}
             onSetIsPlaying={setIsPlaying}
-            onNext={handleNext}
+            onNext={() => handleNext(false)}
+            onTrackEnded={handleTrackEnded}
             onPrevious={handlePrevious}
             onToggleQueue={() => setIsQueueVisible(!isQueueVisible)}
             isQueueVisible={isQueueVisible}
             queue={queue}
             volume={volume}
             onVolumeChange={(vol) => setVolume(vol)}
-            onPositionChange={(time) => {
-              if (typeof time === 'number' && !isNaN(time)) {
+            onPositionChange={(time, duration) => {
+              if (typeof duration === 'number' && !isNaN(duration) && duration > 0) {
+                activeDurationRef.current = Math.round(duration);
+              }
+              if (typeof time === 'number' && !isNaN(time) && time >= 0) {
                 localStorage.setItem('last_playback_position', time.toString());
+                const delta = time - lastPositionRef.current;
+                if (delta > 0 && delta <= 5) {
+                  accumulatedPlayedRef.current += delta;
+                } else if (accumulatedPlayedRef.current === 0 && time > 0 && time <= 5) {
+                  accumulatedPlayedRef.current = time;
+                }
+                if (delta >= 0 && delta <= 5 && time > accumulatedPlayedRef.current) {
+                  accumulatedPlayedRef.current = time;
+                }
+                lastPositionRef.current = time;
+
+                const activeTrack = currentTrackRef.current;
+                if (activeTrack && !privacyMode) {
+                  const resolvedTotal = Math.round(activeDurationRef.current || activeTrack.duration || 0);
+                  const resolvedPlayed = Math.min(
+                    Math.round(Math.max(accumulatedPlayedRef.current, time)),
+                    resolvedTotal > 0 ? resolvedTotal : Infinity
+                  );
+                  setHistory(prev => {
+                    if (prev.length === 0 || !isSameTrack(prev[0].song, activeTrack)) return prev;
+                    const top = prev[0];
+                    const nextPlayed = Math.max(top.playedDuration || 0, resolvedPlayed);
+                    const nextTotal = resolvedTotal > 0 ? resolvedTotal : (top.totalDuration || 0);
+                    if (nextPlayed === top.playedDuration && nextTotal === top.totalDuration) {
+                      return prev;
+                    }
+                    const updatedTop: ActivityLogItem = {
+                      ...top,
+                      playedDuration: nextTotal > 0 ? Math.min(nextPlayed, nextTotal) : nextPlayed,
+                      totalDuration: nextTotal,
+                      skipped: (nextPlayed >= 30 || (nextTotal > 0 && nextPlayed / nextTotal >= 0.35)) ? false : top.skipped
+                    };
+                    return [updatedTop, ...prev.slice(1)];
+                  });
+                }
               }
             }}
             initialPosition={initialPosition}

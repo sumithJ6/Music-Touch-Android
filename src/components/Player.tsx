@@ -12,13 +12,14 @@ interface PlayerProps {
   onPlayStateChange?: (isPlaying: boolean) => void;
   onSetIsPlaying: (state: boolean) => void;
   onNext?: () => void;
+  onTrackEnded?: () => void;
   onPrevious?: () => void;
   onToggleQueue?: () => void;
   isQueueVisible?: boolean;
   volume: number;
   onVolumeChange: (vol: number) => void;
   initialPosition?: number;
-  onPositionChange: (time: number) => void;
+  onPositionChange: (time: number, duration?: number) => void;
   onArtistClick?: (id: string, name?: string) => void;
   sleepSecondsLeft?: number | null;
   onToggleLike?: (track: YTSong) => void;
@@ -34,6 +35,7 @@ export function Player({
    onSetIsPlaying,
   onPlayStateChange,
   onNext, 
+  onTrackEnded,
    onPrevious, 
    onToggleQueue,
   isQueueVisible,
@@ -59,9 +61,9 @@ export function Player({
 
   useEffect(() => {
     if (typeof played === 'number' && !isNaN(played)) {
-      onPositionChange(played);
+      onPositionChange(played, duration);
     }
-  }, [played, onPositionChange]);
+  }, [played, duration, onPositionChange]);
 
   const parsedLyrics = useMemo(() => {
     if (!lyrics) return [];
@@ -289,8 +291,11 @@ export function Player({
            query={`${getArtistName(currentTrack.artist)} ${currentTrack.name}`} 
            isPlaying={isPlaying} 
            volume={activeVolume} 
-           onEnded={() => onNext && onNext()} 
-           onDurationChange={(d) => { if (typeof d === 'number' && !isNaN(d) && d >= 0) setDuration(d); }} 
+           onEnded={() => {
+             if (onTrackEnded) onTrackEnded();
+             else if (onNext) onNext();
+           }} 
+           onDurationChange={(d) => { if (typeof d === 'number' && !isNaN(d) && d > 0) setDuration(d); }} 
            onProgress={(p) => { if (typeof p === 'number' && !isNaN(p) && p >= 0) setPlayed(p); }} 
            seekTo={seekTo}
            onPlayStateChange={onPlayStateChange} 

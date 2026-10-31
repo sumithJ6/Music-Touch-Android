@@ -7,13 +7,14 @@ export interface YTThumbnail {
 export interface YTArtist { name: string; browseId?: string; artistId?: string; }
 
 export interface YTSong {
- type: string;
- videoId: string;
- name: string;
- artist: YTArtist | YTArtist[];
- album?: { name: string; browseId: string };
- duration: number;
- thumbnails: YTThumbnail[];
+  type: string;
+  videoId: string;
+  name: string;
+  artist: YTArtist | YTArtist[];
+  album?: { name: string; browseId: string };
+  duration: number;
+  thumbnails: YTThumbnail[];
+  previewUrl?: string;
 }
 
 export interface YTPlaylist {

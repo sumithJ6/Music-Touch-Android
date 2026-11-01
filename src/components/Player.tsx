@@ -163,13 +163,22 @@ export default function Player({
     }
   }, [activeLyricIndex, showLyrics]);
 
+  const clampVideoOffset = (dx: number, dy: number) => {
+    if (typeof window === 'undefined') return { x: dx, y: dy };
+    const maxLeftShift = -Math.max(0, window.innerWidth - 340);
+    const maxRightShift = 16;
+    const maxUpShift = -Math.max(0, window.innerHeight - 280);
+    const maxDownShift = 80;
+    return {
+      x: Math.max(maxLeftShift, Math.min(maxRightShift, dx)),
+      y: Math.max(maxUpShift, Math.min(maxDownShift, dy))
+    };
+  };
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDragging) return;
-      setVideoPos({
-        x: e.clientX - dragStart.x,
-        y: e.clientY - dragStart.y
-      });
+      setVideoPos(clampVideoOffset(e.clientX - dragStart.x, e.clientY - dragStart.y));
     };
     const handleMouseUp = () => setIsDragging(false);
 
@@ -193,18 +202,25 @@ export default function Player({
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (!isDragging) return;
-    setVideoPos({
-      x: e.touches[0].clientX - dragStart.x,
-      y: e.touches[0].clientY - dragStart.y
-    });
+    setVideoPos(
+      clampVideoOffset(
+        e.touches[0].clientX - dragStart.x,
+        e.touches[0].clientY - dragStart.y
+      )
+    );
   };
 
-  if (!currentTrack) {
-    return null;
-  }
+  const activeTrack = currentTrack || {
+    id: 'standby-blinding-lights',
+    title: 'Blinding Lights',
+    artist: 'The Weeknd',
+    album: 'After Hours',
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/2d/c0/6f2dc02c-c094-414b-a1a7-1c074a57c705/20UMGIM11048.rgb.jpg/600x600bb.jpg',
+    duration: 200000
+  };
 
   const effectiveDuration =
-    duration > 0 ? duration : currentTrack?.duration ? Math.round(currentTrack.duration / 1000) : 180;
+    duration > 0 ? duration : activeTrack?.duration ? Math.round(activeTrack.duration / 1000) : 180;
 
   const formatTime = (seconds: number) => {
     if (!seconds || isNaN(seconds) || seconds < 0) return '0:00';
@@ -263,7 +279,7 @@ export default function Player({
     if (onPositionChange) onPositionChange(scrubTime, effectiveDuration);
   };
 
-  const searchQuery = `${currentTrack.artist} - ${currentTrack.title} official audio`;
+  const searchQuery = `${activeTrack.artist} - ${activeTrack.title} official audio`;
 
   const handleProgressUpdate = (p: number, d: number) => {
     if (!isScrubbingRef.current) {
@@ -286,191 +302,221 @@ export default function Player({
 
   return (
     <>
-      {/* Always-Present Draggable Picture-in-Picture Video Player */}
+      {/* Unified Persistent Video & Fullscreen Player Container (Never Unmounts) */}
       <div
         style={{
-          transform: !isVideoFullscreen ? `translate(${videoPos.x}px, ${videoPos.y}px)` : 'none'
+          transform:
+            !isExpanded && !isVideoFullscreen
+              ? `translate(${videoPos.x}px, ${videoPos.y}px)`
+              : 'none'
         }}
         className={
           isVideoFullscreen
             ? 'fixed inset-0 z-[70] bg-black flex flex-col justify-center items-center'
             : isExpanded
-            ? 'fixed top-20 right-4 md:right-10 z-[60] w-72 md:w-96 aspect-video rounded-xl overflow-hidden shadow-2xl border border-[var(--border-str)] bg-black transition-shadow'
-            : 'fixed bottom-40 md:bottom-24 right-4 md:right-8 z-[45] w-64 sm:w-72 md:w-80 aspect-video rounded-xl overflow-hidden shadow-2xl border border-[var(--border-str)] bg-black transition-shadow'
+            ? 'fixed inset-0 bg-[var(--surface-base)] z-50 flex flex-col justify-between p-4 sm:p-6 md:p-10 overflow-y-auto animate-in slide-in-from-bottom-full duration-200'
+            : 'fixed bottom-40 md:bottom-24 right-4 md:right-8 z-[45] w-64 sm:w-72 md:w-80 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-[var(--border-str)] bg-black transition-shadow'
         }
       >
+        {/* Top Bar (Visible in Fullscreen Player Mode) */}
         <div
-          onMouseDown={e => {
-            if (isVideoFullscreen) return;
-            setIsDragging(true);
-            setDragStart({ x: e.clientX - videoPos.x, y: e.clientY - videoPos.y });
-          }}
-          onTouchStart={e => {
-            if (isVideoFullscreen) return;
-            handleTouchStart(e);
-          }}
-          onTouchMove={e => {
-            if (isVideoFullscreen) return;
-            handleTouchMove(e);
-          }}
-          onTouchEnd={() => setIsDragging(false)}
-          className={`absolute top-0 left-0 right-0 h-9 bg-gradient-to-b from-black/85 via-black/50 to-transparent z-20 flex items-center justify-between px-3 ${
-            isVideoFullscreen ? '' : 'cursor-move'
-          }`}
+          className={
+            isExpanded && !isVideoFullscreen
+              ? 'flex items-center justify-between w-full max-w-5xl mx-auto shrink-0'
+              : 'hidden'
+          }
         >
-          <div className="flex items-center space-x-1.5 text-white/85">
-            {!isVideoFullscreen && <Move className="w-3.5 h-3.5 text-[var(--accent)]" />}
-            <span className="text-[10px] font-mono uppercase tracking-wider select-none">
-              {isVideoFullscreen ? 'Fullscreen Video' : 'Drag Video Player'}
+          <button
+            onClick={() => setIsExpanded(false)}
+            className="p-2 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          >
+            <ChevronDown className="w-6 h-6" />
+          </button>
+          <div className="text-center">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] block font-semibold">
+              Now Playing
+            </span>
+            <span className="text-xs text-[var(--text-secondary)] truncate max-w-[200px] block">
+              {activeTrack.album || 'Single'}
             </span>
           </div>
-          <div className="flex items-center space-x-1.5">
+          <div className="flex items-center space-x-2">
             <button
-              onClick={e => {
-                e.stopPropagation();
-                setIsVideoFullscreen(!isVideoFullscreen);
+              onClick={() => {
+                setShowLyrics(!showLyrics);
+                if (!showLyrics) setShowQueue(false);
               }}
-              title={isVideoFullscreen ? 'Exit Fullscreen Video' : 'Fullscreen Video'}
-              className="text-white/85 hover:text-white p-1 rounded bg-black/50 hover:bg-black/75 transition-colors"
-            >
-              {isVideoFullscreen ? (
-                <Minimize2 className="w-3.5 h-3.5" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <div className="w-full h-full">
-          <YouTubeEmbed
-            query={searchQuery}
-            previewUrl={currentTrack.previewUrl}
-            isPlaying={isPlaying}
-            onPlayStateChange={() => {}}
-            onEnded={onNext}
-            volume={isMuted ? 0 : volume}
-            seekTo={seekTo}
-            initialPosition={initialPosition}
-            onProgress={handleProgressUpdate}
-            showVideo={true}
-            onAvailabilityChange={setHasVideo}
-          />
-        </div>
-      </div>
-
-      {/* Fullscreen Expanded Player Modal */}
-      {isExpanded && (
-        <div className="fixed inset-0 bg-[var(--surface-base)] z-50 flex flex-col justify-between p-5 md:p-10 overflow-y-auto animate-in slide-in-from-bottom-full duration-200">
-          {/* Top Bar */}
-          <div className="flex items-center justify-between w-full max-w-5xl mx-auto">
-            <button
-              onClick={() => setIsExpanded(false)}
-              className="p-2 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-            >
-              <ChevronDown className="w-6 h-6" />
-            </button>
-            <div className="text-center">
-              <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] block font-semibold">
-                Now Playing
-              </span>
-              <span className="text-xs text-[var(--text-secondary)] truncate max-w-[200px] block">
-                {currentTrack.album || 'Single'}
-              </span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={() => {
-                  setShowLyrics(!showLyrics);
-                  if (!showLyrics) setShowQueue(false);
-                }}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
-                  showLyrics
-                    ? 'bg-[var(--accent)] text-white'
-                    : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-                }`}
-              >
-                <Mic2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Lyrics</span>
-              </button>
-              <button
-                onClick={() => {
-                  setShowQueue(!showQueue);
-                  if (!showQueue) setShowLyrics(false);
-                }}
-                className={`p-2 rounded-lg transition-colors ${
-                  showQueue
-                    ? 'bg-[var(--accent)] text-white'
-                    : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-                }`}
-              >
-                <ListMusic className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Main Content Area */}
-          <div className="flex-1 flex flex-col lg:flex-row items-center justify-center gap-8 md:gap-12 my-auto py-6 w-full max-w-5xl mx-auto overflow-hidden">
-            {/* Artwork & Track Controls */}
-            <div
-              className={`flex flex-col items-center w-full max-w-md transition-all duration-300 ${
-                showQueue || showLyrics ? 'hidden lg:flex lg:w-1/2' : 'w-full'
+              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
+                showLyrics
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
               }`}
             >
-              <div className="w-60 h-60 sm:w-72 sm:h-72 md:w-80 md:h-80 rounded-2xl overflow-hidden shadow-2xl mb-6 border border-[var(--border-subtle)] bg-[var(--surface-raised)] shrink-0">
-                <img
-                  src={currentTrack.artworkUrl}
-                  alt={currentTrack.title}
-                  className="w-full h-full object-cover"
-                />
+              <Mic2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Lyrics</span>
+            </button>
+            <button
+              onClick={() => {
+                setShowQueue(!showQueue);
+                if (!showQueue) setShowLyrics(false);
+              }}
+              className={`p-2 rounded-lg transition-colors ${
+                showQueue
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              <ListMusic className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Main Content Area */}
+        <div
+          className={
+            isVideoFullscreen
+              ? 'w-full h-full'
+              : isExpanded
+              ? 'flex-1 flex flex-col lg:flex-row items-center justify-center gap-6 md:gap-10 my-auto py-4 w-full max-w-5xl mx-auto'
+              : 'w-full h-full'
+          }
+        >
+          {/* Video Stage & Track Controls Column (Never hidden so video never disappears) */}
+          <div
+            className={
+              isVideoFullscreen
+                ? 'w-full h-full'
+                : isExpanded
+                ? `flex flex-col items-center w-full transition-all duration-300 ${
+                    showQueue || showLyrics ? 'lg:w-1/2 max-w-lg' : 'max-w-lg'
+                  }`
+                : 'w-full h-full'
+            }
+          >
+            {/* Video Player Stage (Replaces Album Cover in Fullscreen Mode & Acts as PiP in Dock Mode) */}
+            <div
+              className={
+                isVideoFullscreen
+                  ? 'relative w-full h-full bg-black overflow-hidden'
+                  : isExpanded
+                  ? 'relative w-full aspect-video rounded-2xl overflow-hidden shadow-2xl mb-5 border border-[var(--border-str)] bg-black shrink-0'
+                  : 'relative w-full h-full bg-black overflow-hidden'
+              }
+            >
+              <div
+                onMouseDown={e => {
+                  if (isExpanded || isVideoFullscreen) return;
+                  setIsDragging(true);
+                  setDragStart({ x: e.clientX - videoPos.x, y: e.clientY - videoPos.y });
+                }}
+                onTouchStart={e => {
+                  if (isExpanded || isVideoFullscreen) return;
+                  handleTouchStart(e);
+                }}
+                onTouchMove={e => {
+                  if (isExpanded || isVideoFullscreen) return;
+                  handleTouchMove(e);
+                }}
+                onTouchEnd={() => setIsDragging(false)}
+                className={`absolute top-0 left-0 right-0 h-9 bg-gradient-to-b from-black/85 via-black/50 to-transparent z-20 flex items-center justify-between px-3 ${
+                  !isExpanded && !isVideoFullscreen ? 'cursor-move' : ''
+                }`}
+              >
+                <div className="flex items-center space-x-1.5 text-white/85">
+                  {!isExpanded && !isVideoFullscreen && (
+                    <Move className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  )}
+                  <span className="text-[10px] font-mono uppercase tracking-wider select-none">
+                    {isVideoFullscreen
+                      ? 'Fullscreen Video'
+                      : isExpanded
+                      ? 'Live Video Stage'
+                      : 'Drag Video Player'}
+                  </span>
+                </div>
+                <div className="flex items-center space-x-1.5">
+                  <button
+                    onClick={e => {
+                      e.stopPropagation();
+                      setIsVideoFullscreen(!isVideoFullscreen);
+                    }}
+                    title={isVideoFullscreen ? 'Exit Fullscreen Video' : 'Fullscreen Video'}
+                    className="text-white/85 hover:text-white p-1 rounded bg-black/50 hover:bg-black/75 transition-colors"
+                  >
+                    {isVideoFullscreen ? (
+                      <Minimize2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
               </div>
 
+              <div className="w-full h-full">
+                <YouTubeEmbed
+                  query={searchQuery}
+                  previewUrl={activeTrack.previewUrl}
+                  isPlaying={isPlaying}
+                  onPlayStateChange={() => {}}
+                  onEnded={onNext}
+                  volume={isMuted ? 0 : volume}
+                  seekTo={seekTo}
+                  initialPosition={initialPosition}
+                  onProgress={handleProgressUpdate}
+                  showVideo={true}
+                  onAvailabilityChange={setHasVideo}
+                />
+              </div>
+            </div>
+
+            {/* Fullscreen Track Info, Scrubber, Transport & Volume Controls */}
+            <div className={isExpanded && !isVideoFullscreen ? 'w-full flex flex-col items-center' : 'hidden'}>
               {/* Track Info */}
               <div className="w-full flex items-center justify-between mb-5">
                 <div className="min-w-0 flex-1 pr-4">
                   <h2 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] truncate tracking-tight">
-                    {currentTrack.title}
+                    {activeTrack.title}
                   </h2>
                   <div className="flex items-center space-x-2 mt-1">
                     <p
                       onClick={() => {
-                        if (currentTrack.artistId && onSelectArtist) {
+                        if (activeTrack.artistId && onSelectArtist) {
                           setIsExpanded(false);
-                          onSelectArtist(currentTrack.artistId);
+                          onSelectArtist(activeTrack.artistId);
                         }
                       }}
                       className={`text-sm text-[var(--text-secondary)] truncate ${
-                        currentTrack.artistId && onSelectArtist
+                        activeTrack.artistId && onSelectArtist
                           ? 'hover:text-[var(--accent)] cursor-pointer'
                           : ''
                       }`}
                     >
-                      {currentTrack.artist}
+                      {activeTrack.artist}
                     </p>
-                    {currentTrack.album && (
+                    {activeTrack.album && (
                       <>
                         <span className="text-[var(--text-secondary)]">•</span>
                         <p
                           onClick={() => {
-                            if (currentTrack.albumId && onSelectAlbum) {
+                            if (activeTrack.albumId && onSelectAlbum) {
                               setIsExpanded(false);
-                              onSelectAlbum(currentTrack.albumId);
+                              onSelectAlbum(activeTrack.albumId);
                             }
                           }}
                           className={`text-sm text-[var(--text-secondary)] truncate ${
-                            currentTrack.albumId && onSelectAlbum
+                            activeTrack.albumId && onSelectAlbum
                               ? 'hover:text-[var(--accent)] cursor-pointer'
                               : ''
                           }`}
                         >
-                          {currentTrack.album}
+                          {activeTrack.album}
                         </p>
                       </>
                     )}
                   </div>
                 </div>
                 <button
-                  onClick={() => onToggleLike(currentTrack)}
+                  onClick={() => onToggleLike(activeTrack)}
                   className={`p-2.5 rounded-xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] transition-colors ${
                     isLiked ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
@@ -547,7 +593,7 @@ export default function Player({
                   max={100}
                   value={isMuted ? 0 : volume}
                   onChange={e => {
-                    setVolume( parseInt(e.target.value, 10));
+                    setVolume(parseInt(e.target.value, 10));
                     setIsMuted(false);
                   }}
                   className="flex-1 h-1.5 bg-[var(--surface-elevated)] rounded-lg appearance-none cursor-pointer accent-[var(--accent)]"
@@ -557,83 +603,83 @@ export default function Player({
                 </span>
               </div>
             </div>
-
-            {/* Queue Drawer inside Fullscreen */}
-            {showQueue && (
-              <div className="w-full lg:w-1/2 h-[55vh] flex flex-col bg-[var(--surface-raised)] rounded-2xl p-5 border border-[var(--border-subtle)]">
-                <h3 className="text-base font-bold text-[var(--text-primary)] mb-3 flex items-center">
-                  <ListMusic className="w-4 h-4 mr-2 text-[var(--accent)]" />
-                  Up Next
-                </h3>
-                <div className="flex-1 overflow-y-auto pr-1">
-                  <QueueList
-                    queue={queue}
-                    currentTrack={currentTrack}
-                    isPlaying={isPlaying}
-                    onPlayTrack={onPlayTrack}
-                    onRemoveFromQueue={onRemoveFromQueue}
-                    onReorderQueue={onReorderQueue}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Synchronized Lyrics Drawer inside Fullscreen */}
-            {showLyrics && (
-              <div className="w-full lg:w-1/2 h-[55vh] flex flex-col bg-[var(--surface-raised)] rounded-2xl p-5 border border-[var(--border-subtle)]">
-                <h3 className="text-base font-bold text-[var(--text-primary)] mb-3 flex items-center">
-                  <Mic2 className="w-4 h-4 mr-2 text-[var(--accent)]" />
-                  Sing-Along Words
-                </h3>
-                <div
-                  ref={lyricsContainerRef}
-                  className="flex-1 overflow-y-auto pr-2 space-y-5 text-center py-8 scrollbar-none"
-                >
-                  {loadingLyrics ? (
-                    <div className="flex flex-col items-center justify-center h-full text-[var(--text-secondary)]">
-                      <Loader2 className="w-6 h-6 animate-spin mb-2 text-[var(--accent)]" />
-                      <p className="text-xs font-mono">Deciphering what the singer is mumbling...</p>
-                    </div>
-                  ) : lyricsData?.syncedLyrics ? (
-                    lyricsData.syncedLyrics.map((line, idx) => {
-                      const isActive = idx === activeLyricIndex;
-                      const isPast = idx < activeLyricIndex;
-                      return (
-                        <p
-                          key={idx}
-                          onClick={() => {
-                            setPlayed(line.time);
-                            setSeekTo(line.time);
-                            if (onPositionChange) onPositionChange(line.time, effectiveDuration);
-                          }}
-                          className={`transition-all duration-300 cursor-pointer hover:text-[var(--text-primary)] px-4 ${
-                            isActive
-                              ? 'text-xl md:text-2xl font-bold text-[var(--accent)] scale-105'
-                              : isPast
-                              ? 'text-base text-[var(--text-secondary)]/50'
-                              : 'text-base text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {line.text || '♪'}
-                        </p>
-                      );
-                    })
-                  ) : lyricsData?.plainLyrics ? (
-                    <div className=" whitespace-pre-wrap text-[var(--text-primary)] text-sm leading-relaxed">
-                      {lyricsData.plainLyrics}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-[var(--text-secondary)]">
-                      <Mic2 className="w-8 h-8 mb-2 opacity-30" />
-                      <p className="text-xs font-mono">Even the internet doesn't know the words to this one. Just hum along.</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
+
+          {/* Queue Drawer inside Fullscreen */}
+          {isExpanded && !isVideoFullscreen && showQueue && (
+            <div className="w-full lg:w-1/2 h-[45vh] lg:h-[55vh] flex flex-col bg-[var(--surface-raised)] rounded-2xl p-5 border border-[var(--border-subtle)]">
+              <h3 className="text-base font-bold text-[var(--text-primary)] mb-3 flex items-center">
+                <ListMusic className="w-4 h-4 mr-2 text-[var(--accent)]" />
+                Up Next
+              </h3>
+              <div className="flex-1 overflow-y-auto pr-1">
+                <QueueList
+                  queue={queue}
+                  currentTrack={activeTrack}
+                  isPlaying={isPlaying}
+                  onPlayTrack={onPlayTrack}
+                  onRemoveFromQueue={onRemoveFromQueue}
+                  onReorderQueue={onReorderQueue}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Synchronized Lyrics Drawer inside Fullscreen */}
+          {isExpanded && !isVideoFullscreen && showLyrics && (
+            <div className="w-full lg:w-1/2 h-[45vh] lg:h-[55vh] flex flex-col bg-[var(--surface-raised)] rounded-2xl p-5 border border-[var(--border-subtle)]">
+              <h3 className="text-base font-bold text-[var(--text-primary)] mb-3 flex items-center">
+                <Mic2 className="w-4 h-4 mr-2 text-[var(--accent)]" />
+                Sing-Along Words
+              </h3>
+              <div
+                ref={lyricsContainerRef}
+                className="flex-1 overflow-y-auto pr-2 space-y-5 text-center py-8 scrollbar-none"
+              >
+                {loadingLyrics ? (
+                  <div className="flex flex-col items-center justify-center h-full text-[var(--text-secondary)]">
+                    <Loader2 className="w-6 h-6 animate-spin mb-2 text-[var(--accent)]" />
+                    <p className="text-xs font-mono">Deciphering what the singer is mumbling...</p>
+                  </div>
+                ) : lyricsData?.syncedLyrics ? (
+                  lyricsData.syncedLyrics.map((line, idx) => {
+                    const isActive = idx === activeLyricIndex;
+                    const isPast = idx < activeLyricIndex;
+                    return (
+                      <p
+                        key={idx}
+                        onClick={() => {
+                          setPlayed(line.time);
+                          setSeekTo(line.time);
+                          if (onPositionChange) onPositionChange(line.time, effectiveDuration);
+                        }}
+                        className={`transition-all duration-300 cursor-pointer hover:text-[var(--text-primary)] px-4 ${
+                          isActive
+                            ? 'text-xl md:text-2xl font-bold text-[var(--accent)] scale-105'
+                            : isPast
+                            ? 'text-base text-[var(--text-secondary)]/50'
+                            : 'text-base text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {line.text || '♪'}
+                      </p>
+                    );
+                  })
+                ) : lyricsData?.plainLyrics ? (
+                  <div className=" whitespace-pre-wrap text-[var(--text-primary)] text-sm leading-relaxed">
+                    {lyricsData.plainLyrics}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-full text-[var(--text-secondary)]">
+                    <Mic2 className="w-8 h-8 mb-2 opacity-30" />
+                    <p className="text-xs font-mono">Even the internet doesn't know the words to this one. Just hum along.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Dock Mini-Player with Interactive Drag Scrubber */}
       <div
@@ -677,14 +723,14 @@ export default function Player({
         {/* Left: Track Info */}
         <div className="flex items-center space-x-3.5 flex-1 md:w-1/3 min-w-0 pr-3">
           <img
-            src={currentTrack.artworkUrl}
-            alt={currentTrack.title}
+            src={activeTrack.artworkUrl}
+            alt={activeTrack.title}
             className="w-12 h-12 rounded-xl object-cover shadow-md border border-[var(--border-subtle)] flex-shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[var(--text-primary)] truncate">{currentTrack.title}</p>
+            <p className="text-sm font-semibold text-[var(--text-primary)] truncate">{activeTrack.title}</p>
             <div className="flex items-center space-x-2 text-xs text-[var(--text-secondary)]">
-              <span className="truncate">{currentTrack.artist}</span>
+              <span className="truncate">{activeTrack.artist}</span>
               <span className="hidden sm:inline font-mono text-[10px] text-[var(--text-secondary)]">
                 • {formatTime(displayedDockTime)} / {formatTime(effectiveDuration)}
               </span>
@@ -693,7 +739,7 @@ export default function Player({
           <button
             onClick={e => {
               e.stopPropagation();
-              onToggleLike(currentTrack);
+              onToggleLike(activeTrack);
             }}
             className={`hidden sm:block p-2 rounded-lg transition-colors ${
               isLiked ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

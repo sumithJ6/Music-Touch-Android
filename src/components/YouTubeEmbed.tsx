@@ -56,6 +56,10 @@ export default function YouTubeEmbed({
   const isPlayingRef = useRef(isPlaying);
   const volumeRef = useRef(volume);
   const initialPositionRef = useRef(initialPosition);
+  const videoIdsRef = useRef<string[]>(videoIds);
+  const previewUrlRef = useRef<string | null>(previewUrl);
+  const propPreviewUrlRef = useRef<string | undefined>(propPreviewUrl);
+  const queryRef = useRef<string>(query);
   const onPlayStateChangeRef = useRef(onPlayStateChange);
   const onEndedRef = useRef(onEnded);
   const onProgressRef = useRef(onProgress);
@@ -64,6 +68,10 @@ export default function YouTubeEmbed({
   useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
   useEffect(() => { volumeRef.current = volume; }, [volume]);
   useEffect(() => { initialPositionRef.current = initialPosition; }, [initialPosition]);
+  useEffect(() => { videoIdsRef.current = videoIds; }, [videoIds]);
+  useEffect(() => { previewUrlRef.current = previewUrl; }, [previewUrl]);
+  useEffect(() => { propPreviewUrlRef.current = propPreviewUrl; }, [propPreviewUrl]);
+  useEffect(() => { queryRef.current = query; }, [query]);
   useEffect(() => { onPlayStateChangeRef.current = onPlayStateChange; }, [onPlayStateChange]);
   useEffect(() => { onEndedRef.current = onEnded; }, [onEnded]);
   useEffect(() => { onProgressRef.current = onProgress; }, [onProgress]);
@@ -73,7 +81,7 @@ export default function YouTubeEmbed({
 
   useEffect(() => {
     if (onAvailabilityChangeRef.current) {
-      onAvailabilityChangeRef.current(!!currentVideoId && !usePreview);
+      onAvailabilityChangeRef.current(true);
     }
   }, [currentVideoId, usePreview]);
 
@@ -342,25 +350,29 @@ export default function YouTubeEmbed({
         },
         onError: () => {
           setCurrentIndex((prevIndex) => {
-            if (prevIndex + 1 < videoIds.length) {
+            const latestIds = videoIdsRef.current;
+            const latestPreview = previewUrlRef.current;
+            const latestQuery = queryRef.current;
+            const latestPropPreview = propPreviewUrlRef.current;
+
+            if (prevIndex + 1 < latestIds.length) {
               return prevIndex + 1;
-            } else if (previewUrl) {
+            } else if (retryCountRef.current < MAX_RETRIES) {
+              retryCountRef.current += 1;
+              const fallbackQuery = retryCountRef.current === 1
+                ? latestQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' video'
+                : latestQuery.split('-')[0].trim() + ' audio';
+              setTimeout(() => fetchPlayableMedia(fallbackQuery, latestPropPreview), 250);
+              return prevIndex;
+            } else if (latestPreview) {
               setUsePreview(true);
               setError(null);
               return prevIndex;
             } else {
-              if (retryCountRef.current < MAX_RETRIES) {
-                retryCountRef.current += 1;
-                const fallbackQuery = retryCountRef.current === 1
-                  ? query.replace(/official audio|lyric video|audio/gi, '').trim() + ' topic'
-                  : query.split('-')[0].trim() + ' audio';
-                setTimeout(() => fetchPlayableMedia(fallbackQuery, propPreviewUrl), 250);
-              } else {
-                setError('Video decided to take a personal day. Moving on...');
-                setTimeout(() => {
-                  onEndedRef.current();
-                }, 1200);
-              }
+              setError('Video decided to take a personal day. Moving on...');
+              setTimeout(() => {
+                onEndedRef.current();
+              }, 1200);
               return prevIndex;
             }
           });
@@ -434,21 +446,13 @@ export default function YouTubeEmbed({
     };
   }, []);
 
-  if (!query) return null;
-
   return (
-    <div
-      className={
-        showVideo
-          ? 'relative w-full h-full bg-[var(--surface-base)] overflow-hidden'
-          : 'fixed -bottom-[1000px] -right-[1000px] w-1 h-1 opacity-0 pointer-events-none overflow-hidden'
-      }
-    >
+    <div className="relative w-full h-full bg-black overflow-hidden">
       {loading && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--surface-base)]/90 z-10 backdrop-blur-sm">
           <Loader2 className="h-6 w-6 text-[var(--accent)] animate-spin mb-2" />
           <span className="text-[11px] font-mono text-[var(--text-secondary)]">
-            {retryCountRef.current > 0 ? 'Bribing the drummer...' : 'Summoning the audio...'}
+            {retryCountRef.current > 0 ? 'Bribing the drummer...' : 'Summoning the video...'}
           </span>
         </div>
       )}
@@ -457,7 +461,7 @@ export default function YouTubeEmbed({
           <span className="text-xs font-mono text-red-500">{error}</span>
         </div>
       )}
-      {usePreview && showVideo && (
+      {usePreview && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--surface-base)] z-10 p-6 text-center">
           <div className="w-14 h-14 rounded-2xl bg-[var(--accent)]/10 border border-[var(--accent)]/20 flex items-center justify-center mb-3">
             <Music className="w-7 h-7 text-[var(--accent)] animate-pulse" />

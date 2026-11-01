@@ -210,17 +210,49 @@ export default function Player({
     );
   };
 
-  const activeTrack = currentTrack || {
-    id: 'standby-blinding-lights',
-    title: 'Blinding Lights',
-    artist: 'The Weeknd',
-    album: 'After Hours',
-    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/2d/c0/6f2dc02c-c094-414b-a1a7-1c074a57c705/20UMGIM11048.rgb.jpg/600x600bb.jpg',
-    duration: 200000
-  };
+  // Always trust the user's clicked song (currentTrack) or the active/next song in queue
+  const activeTrack = React.useMemo(() => {
+    const base =
+      currentTrack ||
+      queue[0] || {
+        id: 'standby-blinding-lights',
+        title: 'Blinding Lights',
+        artist: 'The Weeknd',
+        album: 'After Hours',
+        artworkUrl:
+          'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/2d/c0/6f2dc02c-c094-414b-a1a7-1c074a57c705/20UMGIM11048.rgb.jpg/600x600bb.jpg',
+        duration: 200000
+      };
+
+    const matchedInQueue = queue.find(
+      t =>
+        t &&
+        (t.id === base.id ||
+          (t.title &&
+            t.artist &&
+            String(t.title).toLowerCase() === String(base.title).toLowerCase() &&
+            String(t.artist).toLowerCase() === String(base.artist).toLowerCase()))
+    );
+
+    if (matchedInQueue) {
+      return {
+        ...matchedInQueue,
+        ...base,
+        title: base.title || matchedInQueue.title,
+        artist: base.artist || matchedInQueue.artist,
+        artworkUrl: base.artworkUrl || matchedInQueue.artworkUrl,
+        previewUrl: base.previewUrl || matchedInQueue.previewUrl
+      };
+    }
+    return base;
+  }, [currentTrack, queue]);
+
+  const rawTrackDuration = activeTrack?.duration ? Number(activeTrack.duration) : 0;
+  const normalizedTrackDurationSec =
+    rawTrackDuration > 1000 ? Math.round(rawTrackDuration / 1000) : Math.round(rawTrackDuration);
 
   const effectiveDuration =
-    duration > 0 ? duration : activeTrack?.duration ? Math.round(activeTrack.duration / 1000) : 180;
+    duration > 0 ? duration : normalizedTrackDurationSec > 0 ? normalizedTrackDurationSec : 180;
 
   const formatTime = (seconds: number) => {
     if (!seconds || isNaN(seconds) || seconds < 0) return '0:00';
@@ -454,6 +486,9 @@ export default function Player({
 
               <div className="w-full h-full">
                 <YouTubeEmbed
+                  trackId={String(activeTrack.id || '')}
+                  trackTitle={String(activeTrack.title || '')}
+                  trackArtist={String(activeTrack.artist || '')}
                   query={searchQuery}
                   previewUrl={activeTrack.previewUrl}
                   isPlaying={isPlaying}
@@ -480,14 +515,15 @@ export default function Player({
                   <div className="flex items-center space-x-2 mt-1">
                     <p
                       onClick={() => {
-                        if (activeTrack.artistId && onSelectArtist) {
+                        const targetArtist = activeTrack.artistId || activeTrack.artist;
+                        if (targetArtist && onSelectArtist) {
                           setIsExpanded(false);
-                          onSelectArtist(activeTrack.artistId);
+                          onSelectArtist(String(targetArtist));
                         }
                       }}
                       className={`text-sm text-[var(--text-secondary)] truncate ${
-                        activeTrack.artistId && onSelectArtist
-                          ? 'hover:text-[var(--accent)] cursor-pointer'
+                        (activeTrack.artistId || activeTrack.artist) && onSelectArtist
+                          ? 'hover:text-[var(--accent)] hover:underline cursor-pointer'
                           : ''
                       }`}
                     >
@@ -498,14 +534,15 @@ export default function Player({
                         <span className="text-[var(--text-secondary)]">•</span>
                         <p
                           onClick={() => {
-                            if (activeTrack.albumId && onSelectAlbum) {
+                            const targetAlbum = activeTrack.albumId || activeTrack.album;
+                            if (targetAlbum && onSelectAlbum) {
                               setIsExpanded(false);
-                              onSelectAlbum(activeTrack.albumId);
+                              onSelectAlbum(String(targetAlbum));
                             }
                           }}
                           className={`text-sm text-[var(--text-secondary)] truncate ${
-                            activeTrack.albumId && onSelectAlbum
-                              ? 'hover:text-[var(--accent)] cursor-pointer'
+                            (activeTrack.albumId || activeTrack.album) && onSelectAlbum
+                              ? 'hover:text-[var(--accent)] hover:underline cursor-pointer'
                               : ''
                           }`}
                         >
@@ -730,7 +767,20 @@ export default function Player({
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-[var(--text-primary)] truncate">{activeTrack.title}</p>
             <div className="flex items-center space-x-2 text-xs text-[var(--text-secondary)]">
-              <span className="truncate">{activeTrack.artist}</span>
+              <span
+                onClick={e => {
+                  e.stopPropagation();
+                  const targetArtist = activeTrack.artistId || activeTrack.artist;
+                  if (targetArtist && onSelectArtist) {
+                    setIsExpanded(false);
+                    onSelectArtist(String(targetArtist));
+                  }
+                }}
+                className="truncate hover:text-[var(--accent)] hover:underline cursor-pointer"
+                title={`Open ${activeTrack.artist}'s profile`}
+              >
+                {activeTrack.artist}
+              </span>
               <span className="hidden sm:inline font-mono text-[10px] text-[var(--text-secondary)]">
                 • {formatTime(displayedDockTime)} / {formatTime(effectiveDuration)}
               </span>

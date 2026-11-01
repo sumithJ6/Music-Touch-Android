@@ -10,6 +10,9 @@ declare global {
 }
 
 interface YouTubeEmbedProps {
+  trackId?: string;
+  trackTitle?: string;
+  trackArtist?: string;
   query: string;
   previewUrl?: string;
   isPlaying: boolean;
@@ -26,6 +29,9 @@ interface YouTubeEmbedProps {
 const MAX_RETRIES = 2;
 
 export default function YouTubeEmbed({
+  trackId,
+  trackTitle,
+  trackArtist,
   query,
   previewUrl: propPreviewUrl,
   isPlaying,
@@ -50,8 +56,12 @@ export default function YouTubeEmbed({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const progressInterval = useRef<NodeJS.Timeout | null>(null);
+  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const activeRequestIdRef = useRef<number>(0);
   const retryCountRef = useRef<number>(0);
   const hasAppliedInitialSeekRef = useRef<boolean>(false);
+  const loadedVideoTrackKeyRef = useRef<string>('');
 
   const isPlayingRef = useRef(isPlaying);
   const volumeRef = useRef(volume);
@@ -60,6 +70,7 @@ export default function YouTubeEmbed({
   const previewUrlRef = useRef<string | null>(previewUrl);
   const propPreviewUrlRef = useRef<string | undefined>(propPreviewUrl);
   const queryRef = useRef<string>(query);
+  const trackKeyRef = useRef<string>(`${trackId || ''}:::${query}`);
   const onPlayStateChangeRef = useRef(onPlayStateChange);
   const onEndedRef = useRef(onEnded);
   const onProgressRef = useRef(onProgress);
@@ -72,6 +83,9 @@ export default function YouTubeEmbed({
   useEffect(() => { previewUrlRef.current = previewUrl; }, [previewUrl]);
   useEffect(() => { propPreviewUrlRef.current = propPreviewUrl; }, [propPreviewUrl]);
   useEffect(() => { queryRef.current = query; }, [query]);
+  useEffect(() => {
+    trackKeyRef.current = `${trackId || ''}:::${trackTitle || ''}:::${trackArtist || ''}:::${query}`;
+  }, [trackId, trackTitle, trackArtist, query]);
   useEffect(() => { onPlayStateChangeRef.current = onPlayStateChange; }, [onPlayStateChange]);
   useEffect(() => { onEndedRef.current = onEnded; }, [onEnded]);
   useEffect(() => { onProgressRef.current = onProgress; }, [onProgress]);
@@ -120,13 +134,36 @@ export default function YouTubeEmbed({
     return () => clearInterval(checkInterval);
   }, []);
 
-  const fetchPlayableMedia = async (searchQuery: string, fallbackPreview?: string) => {
+  const fetchPlayableMedia = async (
+    searchQuery: string,
+    fallbackPreview: string | undefined,
+    reqId: number
+  ) => {
+    if (reqId !== activeRequestIdRef.current) return;
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setLoading(true);
     setError(null);
+
     try {
       const previewParam = fallbackPreview ? `&previewUrl=${encodeURIComponent(fallbackPreview)}` : '';
-      const res = await fetch(getApiUrl(`/api/find-playable?q=${encodeURIComponent(searchQuery)}${previewParam}`));
+      const titleParam = trackTitle ? `&title=${encodeURIComponent(trackTitle)}` : '';
+      const artistParam = trackArtist ? `&artist=${encodeURIComponent(trackArtist)}` : '';
+      const res = await fetch(
+        getApiUrl(
+          `/api/find-playable?q=${encodeURIComponent(searchQuery)}${titleParam}${artistParam}${previewParam}`
+        ),
+        { signal: controller.signal }
+      );
       const data = await res.json();
+
+      // Always verify that the user hasn't clicked a different song or advanced the queue while fetching
+      if (reqId !== activeRequestIdRef.current) return;
 
       if (!res.ok) {
         throw new Error(data.error || 'Could not locate audio for this song');
@@ -153,11 +190,12 @@ export default function YouTubeEmbed({
         retryCountRef.current += 1;
         const fallbackQuery =
           retryCountRef.current === 1
-            ? searchQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' official audio'
+            ? `${trackTitle || ''} ${trackArtist || ''} official audio`.trim() ||
+              searchQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' official audio'
             : searchQuery.replace(/official audio|lyric video|audio/gi, '').trim();
-        setTimeout(() => {
-          fetchPlayableMedia(fallbackQuery, fallbackPreview);
-        }, 200);
+        retryTimeoutRef.current = setTimeout(() => {
+          fetchPlayableMedia(fallbackQuery, fallbackPreview, reqId);
+        }, 180);
       } else if (resolvedPreview) {
         setVideoIds([]);
         setUsePreview(true);
@@ -166,17 +204,23 @@ export default function YouTubeEmbed({
         throw new Error('This track is playing hide and seek right now');
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError' || reqId !== activeRequestIdRef.current) return;
+
       if (retryCountRef.current < MAX_RETRIES) {
         retryCountRef.current += 1;
         let fallbackQuery = searchQuery;
         if (retryCountRef.current === 1) {
-          fallbackQuery = searchQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' topic';
+          fallbackQuery =
+            `${trackTitle || ''} ${trackArtist || ''} topic`.trim() ||
+            searchQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' topic';
         } else if (retryCountRef.current === 2) {
-          fallbackQuery = searchQuery.split('-')[0].trim() + ' song';
+          fallbackQuery =
+            `${trackTitle || ''} ${trackArtist || ''}`.trim() ||
+            searchQuery.split('-')[0].trim() + ' song';
         }
-        setTimeout(() => {
-          fetchPlayableMedia(fallbackQuery, fallbackPreview);
-        }, 250);
+        retryTimeoutRef.current = setTimeout(() => {
+          fetchPlayableMedia(fallbackQuery, fallbackPreview, reqId);
+        }, 200);
       } else if (fallbackPreview) {
         setPreviewUrl(fallbackPreview);
         setVideoIds([]);
@@ -185,14 +229,29 @@ export default function YouTubeEmbed({
       } else {
         setError('This song refused to show up to work today.');
         setLoading(false);
-        setTimeout(() => {
-          onEndedRef.current();
+        retryTimeoutRef.current = setTimeout(() => {
+          if (reqId === activeRequestIdRef.current) {
+            onEndedRef.current();
+          }
         }, 1200);
       }
     }
   };
 
+  // Authoritative sync whenever the user clicks a song or advances to the next track in queue
   useEffect(() => {
+    if (retryTimeoutRef.current) {
+      clearTimeout(retryTimeoutRef.current);
+      retryTimeoutRef.current = null;
+    }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
+    const nextReqId = activeRequestIdRef.current + 1;
+    activeRequestIdRef.current = nextReqId;
+
     if (!query) {
       setVideoIds([]);
       setCurrentIndex(0);
@@ -201,12 +260,23 @@ export default function YouTubeEmbed({
       return;
     }
 
+    // Stop any previous track's video/audio immediately so old audio never bleeds into the newly selected song
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.src = '';
+      } catch {}
+    }
+
     hasAppliedInitialSeekRef.current = false;
+    setVideoIds([]);
+    setCurrentIndex(0);
     setPreviewUrl(propPreviewUrl || null);
     setUsePreview(false);
     retryCountRef.current = 0;
-    fetchPlayableMedia(query, propPreviewUrl);
-  }, [query, propPreviewUrl]);
+
+    fetchPlayableMedia(query, propPreviewUrl, nextReqId);
+  }, [trackId, trackTitle, trackArtist, query, propPreviewUrl]);
 
   useEffect(() => {
     if (!usePreview || !previewUrl) {
@@ -281,6 +351,8 @@ export default function YouTubeEmbed({
       ? Math.floor(initialPositionRef.current)
       : 0;
 
+    loadedVideoTrackKeyRef.current = `${trackKeyRef.current}:::${currentVideoId}`;
+
     if (playerRef.current && typeof playerRef.current.loadVideoById === 'function') {
       if (isPlayingRef.current) {
         playerRef.current.loadVideoById({ videoId: currentVideoId, startSeconds: startSec });
@@ -318,6 +390,12 @@ export default function YouTubeEmbed({
               hasAppliedInitialSeekRef.current = true;
             } catch (e) {}
           }
+          // Ensure loaded video matches the latest authoritative track from Player
+          const latestVideoId = videoIdsRef.current[0];
+          if (latestVideoId && latestVideoId !== currentVideoId) {
+            event.target.loadVideoById({ videoId: latestVideoId, startSeconds: 0 });
+            return;
+          }
           if (isPlayingRef.current) {
             event.target.playVideo();
           } else if (initialPositionRef.current > 0) {
@@ -326,10 +404,23 @@ export default function YouTubeEmbed({
         },
         onStateChange: (event: any) => {
           if (event.data === window.YT.PlayerState.PLAYING) {
+            // Double-check that the currently playing YouTube video ID belongs to the current active track
+            try {
+              const playingUrl = event.target?.getVideoUrl?.() || '';
+              const activeIds = videoIdsRef.current;
+              if (
+                activeIds.length > 0 &&
+                playingUrl &&
+                !activeIds.some((id: string) => playingUrl.includes(id))
+              ) {
+                event.target.loadVideoById({ videoId: activeIds[0], startSeconds: 0 });
+                return;
+              }
+            } catch {}
+
             onPlayStateChangeRef.current(true);
             setError(null);
             if (progressInterval.current) clearInterval(progressInterval.current);
-            // Synchronize player scrubber with video every 1 second without interrupting playback
             progressInterval.current = setInterval(() => {
               if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
                 const current = playerRef.current.getCurrentTime();
@@ -349,6 +440,7 @@ export default function YouTubeEmbed({
           }
         },
         onError: () => {
+          const reqIdAtError = activeRequestIdRef.current;
           setCurrentIndex((prevIndex) => {
             const latestIds = videoIdsRef.current;
             const latestPreview = previewUrlRef.current;
@@ -362,7 +454,10 @@ export default function YouTubeEmbed({
               const fallbackQuery = retryCountRef.current === 1
                 ? latestQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' video'
                 : latestQuery.split('-')[0].trim() + ' audio';
-              setTimeout(() => fetchPlayableMedia(fallbackQuery, latestPropPreview), 250);
+              retryTimeoutRef.current = setTimeout(
+                () => fetchPlayableMedia(fallbackQuery, latestPropPreview, reqIdAtError),
+                200
+              );
               return prevIndex;
             } else if (latestPreview) {
               setUsePreview(true);
@@ -370,8 +465,10 @@ export default function YouTubeEmbed({
               return prevIndex;
             } else {
               setError('Video decided to take a personal day. Moving on...');
-              setTimeout(() => {
-                onEndedRef.current();
+              retryTimeoutRef.current = setTimeout(() => {
+                if (reqIdAtError === activeRequestIdRef.current) {
+                  onEndedRef.current();
+                }
               }, 1200);
               return prevIndex;
             }
@@ -432,6 +529,8 @@ export default function YouTubeEmbed({
   useEffect(() => {
     return () => {
       if (progressInterval.current) clearInterval(progressInterval.current);
+      if (retryTimeoutRef.current) clearTimeout(retryTimeoutRef.current);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
       if (playerRef.current && typeof playerRef.current.destroy === 'function') {
         try {
           playerRef.current.destroy();

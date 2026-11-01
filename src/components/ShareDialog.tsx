@@ -12,13 +12,35 @@ export default function ShareDialog({ playlist, isOpen, onClose }: ShareDialogPr
 
   if (!isOpen || !playlist) return null;
 
-  const shareData = btoa(JSON.stringify(playlist));
+  const shareData = btoa(unescape(encodeURIComponent(JSON.stringify(playlist))));
   const shareUrl = `${window.location.origin}${window.location.pathname}?playlist=${encodeURIComponent(shareData)}`;
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    let copiedOk = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        copiedOk = true;
+      }
+    } catch {}
+    if (!copiedOk) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        copiedOk = true;
+      } catch {}
+    }
+    if (copiedOk) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (

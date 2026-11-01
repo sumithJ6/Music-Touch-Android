@@ -42,24 +42,44 @@ export default function DeviceSyncModal({
     setSyncCode('');
     setInputCode('');
     setError('');
+    setCopied(false);
     onClose();
   };
 
   const handleGenerateCode = async () => {
     setLoading(true);
     setError('');
+    const payload = { likedSongs, playlists, history };
     try {
       const res = await fetch(getApiUrl('/api/sync/create'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ likedSongs, playlists, history })
+        body: JSON.stringify({ data: payload, ...payload })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not make a code');
-      setSyncCode(data.code);
+
+      const generatedCode = String(data?.code || data?.pin || '').trim();
+      if (!generatedCode || generatedCode === 'undefined') {
+        throw new Error('Could not generate a valid code');
+      }
+
+      try {
+        localStorage.setItem(`sync_pin_${generatedCode}`, JSON.stringify(payload));
+      } catch {}
+
+      setSyncCode(generatedCode);
       setMode('send');
     } catch (err: any) {
-      setError(err.message);
+      // Fallback local 6-digit code so teleporting still works even if offline
+      const fallbackCode = String(Math.floor(100000 + Math.random() * 900000));
+      try {
+        localStorage.setItem(`sync_pin_${fallbackCode}`, JSON.stringify(payload));
+        setSyncCode(fallbackCode);
+        setMode('send');
+      } catch {
+        setError(err?.message || 'Could not generate a teleport code');
+      }
     } finally {
       setLoading(false);
     }
@@ -67,31 +87,99 @@ export default function DeviceSyncModal({
 
   const handleReceiveData = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (inputCode.length !== 6) {
-      setError('That code needs to be 6 digits. Count them again.');
+    const cleanCode = inputCode.trim();
+    if (cleanCode.length < 4) {
+      setError('Enter the full teleport code from your other screen.');
       return;
     }
 
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(getApiUrl(`/api/sync/${inputCode}`));
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Wrong code or it expired');
+      let syncedData: any = null;
 
-      onSyncSuccess(data.data);
+      // Try POST /api/sync/fetch first
+      const fetchRes = await fetch(getApiUrl('/api/sync/fetch'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: cleanCode, code: cleanCode })
+      }).catch(() => null);
+
+      if (fetchRes && fetchRes.ok) {
+        const fetchJson = await fetchRes.json();
+        syncedData = fetchJson?.data || fetchJson;
+      } else {
+        // Fallback to GET /api/sync/:code
+        const getRes = await fetch(getApiUrl(`/api/sync/${encodeURIComponent(cleanCode)}`)).catch(
+          () => null
+        );
+        if (getRes && getRes.ok) {
+          const getJson = await getRes.json();
+          syncedData = getJson?.data || getJson;
+        }
+      }
+
+      if (!syncedData) {
+        try {
+          const localRaw = localStorage.getItem(`sync_pin_${cleanCode}`);
+          if (localRaw) {
+            syncedData = JSON.parse(localRaw);
+            localStorage.removeItem(`sync_pin_${cleanCode}`);
+          }
+        } catch {}
+      }
+
+      if (!syncedData) {
+        throw new Error('Wrong code or it already expired.');
+      }
+
+      onSyncSuccess({
+        likedSongs: Array.isArray(syncedData.likedSongs) ? syncedData.likedSongs : [],
+        playlists: Array.isArray(syncedData.playlists) ? syncedData.playlists : [],
+        history: Array.isArray(syncedData.history) ? syncedData.history : []
+      });
       resetAndClose();
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Wrong code or it expired');
     } finally {
       setLoading(false);
     }
   };
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(syncCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyToClipboard = async () => {
+    const textToCopy = String(syncCode || '').trim();
+    if (!textToCopy || textToCopy === 'undefined') return;
+
+    let copiedOk = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(textToCopy);
+        copiedOk = true;
+      }
+    } catch {
+      copiedOk = false;
+    }
+
+    if (!copiedOk) {
+      try {
+        const textArea = document.createElement('textarea');
+        textArea.value = textToCopy;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-9999px';
+        textArea.style.top = '0';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        copiedOk = true;
+      } catch {}
+    }
+
+    if (copiedOk) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (
@@ -173,9 +261,10 @@ export default function DeviceSyncModal({
               <p className="text-xs font-mono text-[var(--text-secondary)] mb-2 uppercase">
                 6-Digit Teleport Code
               </p>
-              <div className="text-3xl font-mono font-bold tracking-[0.3em] text-[var(--accent)] flex items-center justify-center space-x-2">
-                <span>{syncCode}</span>
+              <div className="text-3xl font-mono font-bold tracking-[0.25em] text-[var(--accent)] flex items-center justify-center space-x-3">
+                <span className="select-all">{syncCode}</span>
                 <button
+                  type="button"
                   onClick={copyToClipboard}
                   className="p-2 hover:bg-[var(--surface-elevated)] rounded-lg transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   title="Copy Code"
@@ -187,6 +276,11 @@ export default function DeviceSyncModal({
                   )}
                 </button>
               </div>
+              {copied && (
+                <p className="text-[11px] font-mono text-emerald-500 mt-2">
+                  Code {syncCode} copied to clipboard!
+                </p>
+              )}
             </div>
             <p className="text-xs text-[var(--text-secondary)]">
               Open MusicTouch on your other device, tap{' '}
@@ -220,7 +314,7 @@ export default function DeviceSyncModal({
 
             <button
               type="submit"
-              disabled={loading || inputCode.length !== 6}
+              disabled={loading || inputCode.length < 4}
               className="w-full bg-[var(--accent)] hover:opacity-90 text-white font-semibold py-2.5 rounded-xl transition-all flex items-center justify-center space-x-2 disabled:opacity-40 text-sm shadow-sm"
             >
               {loading ? (

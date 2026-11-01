@@ -38,6 +38,7 @@ function getTrackTitle(track: any): string {
 interface ExploreViewProps {
   onPlayTrack: (track: any, customQueue?: any[]) => void;
   onReplaceQueueWithMix?: (tracks: any[]) => void;
+  onOpenMix?: (mix: any) => void;
   onAddToQueue: (track: any) => void;
   onToggleLike: (track: any) => void;
   likedSongs: any[];
@@ -48,8 +49,10 @@ interface ExploreViewProps {
   userHistory: any[];
 }
 
-const SESSION_STORAGE_KEY = 'musictouch_user_session_v3';
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
+const SESSION_STORAGE_KEY = 'musictouch_user_session_v4';
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const ONE_DAY_SEC = 24 * 60 * 60;
+const INITIAL_PRELOAD_WAVES = 4;
 
 const DEFAULT_FALLBACK_MIXES = [
   {
@@ -73,6 +76,14 @@ const DEFAULT_FALLBACK_MIXES = [
     query: 'Dua Lipa'
   }
 ];
+
+interface InfiniteWave {
+  id: string;
+  title: string;
+  subtitle: string;
+  tracks: any[];
+  albums: any[];
+}
 
 interface UserExploreSession {
   sessionId: string;
@@ -147,6 +158,7 @@ function saveSessionState(updater: (prev: UserExploreSession) => UserExploreSess
 export default function ExploreView({
   onPlayTrack,
   onReplaceQueueWithMix,
+  onOpenMix,
   onAddToQueue,
   onToggleLike,
   likedSongs,
@@ -183,13 +195,31 @@ export default function ExploreView({
   );
   const [aiLoading, setAiLoading] = useState(false);
   const [generatingPlaylist, setGeneratingPlaylist] = useState<string | null>(null);
-  const [nextRefreshInSec, setNextRefreshInSec] = useState<number>(300);
+  const [nextRefreshInSec, setNextRefreshInSec] = useState<number>(ONE_DAY_SEC);
   const previewingTrackId = useHoverPreviewId();
+
+  // Proactive Listener-Driven Infinite Feed State
+  const [infiniteWaves, setInfiniteWaves] = useState<InfiniteWave[]>([]);
+  const waveIndexRef = useRef(0);
+  const isFetchingWaveRef = useRef(false);
+  const seenTrackIdsRef = useRef<Set<string>>(new Set());
+  const seenAlbumIdsRef = useRef<Set<string>>(new Set());
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const lastSeedTrackIdRef = useRef<string>('');
 
   const likedSongsRef = useRef(likedSongs);
   const userHistoryRef = useRef(userHistory);
+  const currentTrackRef = useRef(currentTrack);
   useEffect(() => { likedSongsRef.current = likedSongs; }, [likedSongs]);
   useEffect(() => { userHistoryRef.current = userHistory; }, [userHistory]);
+  useEffect(() => { currentTrackRef.current = currentTrack; }, [currentTrack]);
+
+  // Track already displayed song and album IDs so infinite scroll never repeats
+  useEffect(() => {
+    aiRecommendations.forEach(t => t?.id && seenTrackIdsRef.current.add(String(t.id)));
+    exploreData.trendingSongs.forEach(t => t?.id && seenTrackIdsRef.current.add(String(t.id)));
+    exploreData.newReleases.forEach(a => a?.id && seenAlbumIdsRef.current.add(String(a.id)));
+  }, [aiRecommendations, exploreData.trendingSongs, exploreData.newReleases]);
 
   const fetchCustomizedExplore = useCallback(async (forceAiRefresh = false) => {
     const currentSession = loadOrCreateSession();
@@ -200,7 +230,7 @@ export default function ExploreView({
       currentSession.aiPlaylists.length > 0 &&
       currentSession.exploreData.trendingSongs.length > 0;
 
-    if (!forceAiRefresh && hasCachedData && timeSinceLastRefresh < FIVE_MINUTES_MS) {
+    if (!forceAiRefresh && hasCachedData && timeSinceLastRefresh < ONE_DAY_MS) {
       setExploreData(currentSession.exploreData);
       setAiRecommendations(currentSession.aiRecommendations);
       setAiPlaylists(currentSession.aiPlaylists);
@@ -211,7 +241,8 @@ export default function ExploreView({
 
     setAiLoading(true);
     try {
-      const recentTracks = [...userHistoryRef.current, ...likedSongsRef.current].slice(0, 12);
+      const activeNow = currentTrackRef.current ? [currentTrackRef.current] : [];
+      const recentTracks = [...activeNow, ...userHistoryRef.current, ...likedSongsRef.current].slice(0, 15);
       const artists = Array.from(new Set(recentTracks.map(t => getArtistName(t)).filter(Boolean))).slice(0, 6);
       const tracks = Array.from(new Set(recentTracks.map(t => getTrackTitle(t)).filter(Boolean))).slice(0, 6);
       const genres = Array.from(new Set(recentTracks.map(t => typeof t?.genre === 'string' ? t.genre : '').filter(Boolean))).slice(0, 5);
@@ -296,7 +327,7 @@ export default function ExploreView({
         newInsight = {
           headline: insightData.headline || 'Your ears have questionable yet fascinating standards.',
           subtext: insightData.subtext || insightData.summary || 'We lined up tracks that match whatever mood you are pretending not to be in.',
-          moodTag: insightData.moodTag || 'Tailored Vibes'
+          moodTag: insightData.moodTag || 'Daily Rotation'
         };
         setAiInsight(newInsight);
       }
@@ -319,7 +350,211 @@ export default function ExploreView({
     }
   }, []);
 
-  // Same-session continuity across reloads + automatic 5-minute refresh cycle
+  /**
+   * Builds a personalized wave strictly derived from the user's actual listening signals
+   * (current playing track, recent history, and liked songs) so every section down the page
+   * reflects their personal rotation.
+   */
+  const fetchNextListeningWave = useCallback(async () => {
+    if (isFetchingWaveRef.current) return;
+    isFetchingWaveRef.current = true;
+
+    try {
+      const currentWaveIdx = waveIndexRef.current;
+      waveIndexRef.current += 1;
+
+      const activeTrack = currentTrackRef.current ? normalizeTrack(currentTrackRef.current) : null;
+      const recentHistory = userHistoryRef.current
+        .filter((h: any) => !h?.skipped)
+        .map(normalizeTrack)
+        .filter(Boolean);
+      const allHistory = userHistoryRef.current.map(normalizeTrack).filter(Boolean);
+      const liked = likedSongsRef.current.map(normalizeTrack).filter(Boolean);
+
+      const combinedListeningPool = [
+        ...(activeTrack ? [activeTrack] : []),
+        ...recentHistory,
+        ...liked,
+        ...allHistory,
+        ...aiRecommendations
+      ];
+
+      const listenerArtists = Array.from(
+        new Set(
+          combinedListeningPool
+            .map(t => getArtistName(t))
+            .filter(a => a && a !== 'Unknown Artist')
+        )
+      );
+
+      const listenerTracks = Array.from(
+        new Set(combinedListeningPool.map(t => getTrackTitle(t)).filter(Boolean))
+      );
+
+      const listenerGenres = Array.from(
+        new Set(
+          combinedListeningPool
+            .map(t => (typeof t?.genre === 'string' && t.genre !== 'Music' ? t.genre : ''))
+            .filter(Boolean)
+        )
+      );
+
+      const primaryArtist =
+        listenerArtists[currentWaveIdx % Math.max(1, listenerArtists.length)] || 'The Weeknd';
+      const secondaryArtist =
+        listenerArtists[(currentWaveIdx + 1) % Math.max(1, listenerArtists.length)] || primaryArtist;
+      const anchorTrack =
+        listenerTracks[currentWaveIdx % Math.max(1, listenerTracks.length)] || 'Blinding Lights';
+      const anchorGenre =
+        listenerGenres[currentWaveIdx % Math.max(1, listenerGenres.length)] || 'Pop & Alternative';
+
+      const personalizedHeadings = [
+        {
+          title: `Because ${primaryArtist} Has A Permanent Lease In Your Headphones`,
+          subtitle: `Cut from the same sonic cloth as your recent ${primaryArtist} sessions`,
+          query: `${primaryArtist}`
+        },
+        {
+          title: `Spinning Off From "${anchorTrack}"`,
+          subtitle: `Picked to match the exact tempo and mood of what you have been playing`,
+          query: `${anchorTrack} ${primaryArtist}`
+        },
+        {
+          title:
+            secondaryArtist !== primaryArtist
+              ? `If ${primaryArtist} & ${secondaryArtist} Shared A Studio`
+              : `Deeper Into Your ${primaryArtist} Rabbit Hole`,
+          subtitle: `Zero-skip cuts tailored around your favorite artists and saved tracks`,
+          query: `${secondaryArtist} ${anchorGenre}`
+        },
+        {
+          title: `More ${anchorGenre} For Your Current Mood`,
+          subtitle: `Hand-picked around the tracks you actually finished without hitting skip`,
+          query: `${primaryArtist} ${anchorGenre}`
+        },
+        {
+          title: `Late-Night Rotation Inspired By "${anchorTrack}"`,
+          subtitle: `Built straight from your listening history so you never run out of good tracks`,
+          query: `${secondaryArtist}`
+        }
+      ];
+
+      const chosenHeading = personalizedHeadings[currentWaveIdx % personalizedHeadings.length];
+
+      const [radioRes, searchRes] = await Promise.all([
+        fetch(
+          getApiUrl(
+            `/api/radio?artist=${encodeURIComponent(primaryArtist)}&track=${encodeURIComponent(anchorTrack)}`
+          )
+        ).catch(() => null),
+        fetch(getApiUrl(`/api/search?q=${encodeURIComponent(chosenHeading.query)}`)).catch(() => null)
+      ]);
+
+      const candidateTracks: any[] = [];
+      const candidateAlbums: any[] = [];
+
+      if (radioRes && radioRes.ok) {
+        const radioData = await radioRes.json();
+        const rawRadio = Array.isArray(radioData?.results) ? radioData.results : [];
+        candidateTracks.push(...rawRadio.map(normalizeTrack).filter(Boolean));
+      }
+
+      if (searchRes && searchRes.ok) {
+        const searchData = await searchRes.json();
+        const rawSongs = Array.isArray(searchData?.songs)
+          ? searchData.songs
+          : Array.isArray(searchData?.results)
+          ? searchData.results
+          : [];
+        candidateTracks.push(...rawSongs.map(normalizeTrack).filter(Boolean));
+        if (Array.isArray(searchData?.albums)) {
+          candidateAlbums.push(...searchData.albums);
+        }
+      }
+
+      const uniqueWaveTracks: any[] = [];
+      for (const t of candidateTracks) {
+        if (!t || !t.id) continue;
+        const idStr = String(t.id);
+        if (!seenTrackIdsRef.current.has(idStr)) {
+          seenTrackIdsRef.current.add(idStr);
+          uniqueWaveTracks.push(t);
+          if (uniqueWaveTracks.length >= 12) break;
+        }
+      }
+
+      const uniqueWaveAlbums: any[] = [];
+      for (const a of candidateAlbums) {
+        if (!a || !a.id) continue;
+        const idStr = String(a.id);
+        if (!seenAlbumIdsRef.current.has(idStr)) {
+          seenAlbumIdsRef.current.add(idStr);
+          uniqueWaveAlbums.push(a);
+          if (uniqueWaveAlbums.length >= 6) break;
+        }
+      }
+
+      if (uniqueWaveTracks.length > 0 || uniqueWaveAlbums.length > 0) {
+        setInfiniteWaves(prev => [
+          ...prev,
+          {
+            id: `wave_${currentWaveIdx}_${Date.now()}`,
+            title: chosenHeading.title,
+            subtitle: chosenHeading.subtitle,
+            tracks: uniqueWaveTracks,
+            albums: uniqueWaveAlbums
+          }
+        ]);
+      }
+    } catch {
+      // Silently ignore so user never sees an error
+    } finally {
+      isFetchingWaveRef.current = false;
+    }
+  }, [aiRecommendations]);
+
+  // Proactively stay 4 full waves ahead of the user on startup without waiting for scroll
+  useEffect(() => {
+    if (!loading && infiniteWaves.length < INITIAL_PRELOAD_WAVES && !isFetchingWaveRef.current) {
+      const timer = setTimeout(() => {
+        fetchNextListeningWave();
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, infiniteWaves.length, fetchNextListeningWave]);
+
+  // Whenever the user clicks/plays a new song, proactively queue a new listening-related wave ahead of them
+  useEffect(() => {
+    const currentId = currentTrack?.id ? String(currentTrack.id) : '';
+    if (!loading && currentId && currentId !== lastSeedTrackIdRef.current) {
+      lastSeedTrackIdRef.current = currentId;
+      fetchNextListeningWave();
+    }
+  }, [currentTrack?.id, loading, fetchNextListeningWave]);
+
+  // Huge 3500px lookahead IntersectionObserver so new waves load 3-4 viewports before the user ever reaches them
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries[0]?.isIntersecting) {
+          fetchNextListeningWave();
+        }
+      },
+      {
+        root: null,
+        rootMargin: '3500px 0px',
+        threshold: 0.01
+      }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [fetchNextListeningWave, infiniteWaves.length]);
+
+  // Same-session continuity across reloads + 24-hour (1-day) refresh cycle
   useEffect(() => {
     const session = loadOrCreateSession();
     const now = Date.now();
@@ -330,30 +565,30 @@ export default function ExploreView({
     let initialTimeout: NodeJS.Timeout | null = null;
     let recurringInterval: NodeJS.Timeout | null = null;
 
-    if (!hasInitialContent || elapsed >= FIVE_MINUTES_MS) {
+    if (!hasInitialContent || elapsed >= ONE_DAY_MS) {
       fetchCustomizedExplore(true);
       recurringInterval = setInterval(() => {
         fetchCustomizedExplore(true);
-      }, FIVE_MINUTES_MS);
+      }, ONE_DAY_MS);
     } else {
-      const remainingMs = Math.max(1000, FIVE_MINUTES_MS - elapsed);
+      const remainingMs = Math.max(1000, ONE_DAY_MS - elapsed);
       initialTimeout = setTimeout(() => {
         fetchCustomizedExplore(true);
         recurringInterval = setInterval(() => {
           fetchCustomizedExplore(true);
-        }, FIVE_MINUTES_MS);
-      }, remainingMs);
+        }, ONE_DAY_MS);
+      }, Math.min(remainingMs, 2147483647));
     }
 
     const countdownTimer = setInterval(() => {
       const current = loadOrCreateSession();
       if (!current.lastAiRefreshAt) {
-        setNextRefreshInSec(300);
+        setNextRefreshInSec(ONE_DAY_SEC);
         return;
       }
       const rem = Math.max(
         0,
-        Math.ceil((FIVE_MINUTES_MS - (Date.now() - current.lastAiRefreshAt)) / 1000)
+        Math.ceil((ONE_DAY_MS - (Date.now() - current.lastAiRefreshAt)) / 1000)
       );
       setNextRefreshInSec(rem);
     }, 1000);
@@ -365,7 +600,9 @@ export default function ExploreView({
     };
   }, [fetchCustomizedExplore]);
 
-  const handlePlayAiPlaylist = async (playlist: any) => {
+  const handlePlayAiPlaylist = async (playlist: any, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+
     if (Array.isArray(playlist?.tracks) && playlist.tracks.length > 0) {
       const cleanTracks = playlist.tracks.map(normalizeTrack).filter(Boolean);
       if (cleanTracks.length > 0) {
@@ -406,11 +643,22 @@ export default function ExploreView({
     }
   };
 
+  const handleOpenMixCard = (playlist: any) => {
+    if (onOpenMix) {
+      onOpenMix(playlist);
+    } else {
+      handlePlayAiPlaylist(playlist);
+    }
+  };
+
   const isLiked = (id: string) => likedSongs.some(t => t.id === id);
 
   // Extract user's favorite artists from history + likes for customized spotlight
   const favoriteArtists = React.useMemo(() => {
-    const map = new Map<string, { name: string; artworkUrl: string; count: number; sampleTrack: any }>();
+    const map = new Map<
+      string,
+      { name: string; artistId: string; artworkUrl: string; count: number; sampleTrack: any }
+    >();
     [...likedSongs, ...userHistory].forEach((rawTrack) => {
       const track = normalizeTrack(rawTrack);
       const artistName = getArtistName(track);
@@ -419,9 +667,13 @@ export default function ExploreView({
       const existing = map.get(key);
       if (existing) {
         existing.count += 1;
+        if (!existing.artistId && track?.artistId) {
+          existing.artistId = track.artistId;
+        }
       } else {
         map.set(key, {
           name: artistName,
+          artistId: track?.artistId || artistName,
           artworkUrl: track?.artworkUrl || '',
           count: 1,
           sampleTrack: track
@@ -446,9 +698,13 @@ export default function ExploreView({
   }, [exploreData.trendingSongs, favoriteArtists]);
 
   const formatCountdown = (sec: number) => {
-    const m = Math.floor(sec / 60);
+    const hrs = Math.floor(sec / 3600);
+    const mins = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
+    if (hrs > 0) {
+      return `${hrs}h ${mins}m`;
+    }
+    return `${mins}m ${s < 10 ? '0' : ''}${s}s`;
   };
 
   if (loading) {
@@ -514,7 +770,7 @@ export default function ExploreView({
         </div>
       </div>
 
-      {/* Personalized Vibe Check & 5-Minute Live Refresh Banner */}
+      {/* Personalized Vibe Check & 24-Hour Daily Refresh Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -525,14 +781,14 @@ export default function ExploreView({
               </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-[10px] font-mono">
                 <Clock className="w-3 h-3 text-[var(--accent)]" />
-                Fresh picks in {formatCountdown(nextRefreshInSec)}
+                Next daily refresh in {formatCountdown(nextRefreshInSec)}
               </span>
             </div>
             <h3 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight">
               {aiInsight?.headline || 'Your music taste is a chaotic masterpiece, and we respect it.'}
             </h3>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl">
-              {aiInsight?.subtext || 'Everything on this page reshuffles around what you actually play every 5 minutes—even if you hit refresh like an impatient elevator passenger.'}
+              {aiInsight?.subtext || 'Your main rotation updates every 24 hours around what you actually play—while the feed below stays steps ahead of your current listening.'}
             </p>
           </div>
           <button
@@ -546,14 +802,14 @@ export default function ExploreView({
         </div>
       </div>
 
-      {/* Curated Mixes (Replaces Entire Queue on Tap) */}
+      {/* Curated Mixes (Opens Full Mix in Album Form on Click) */}
       <section>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2.5">
             <Sparkles className="w-5 h-5 text-[var(--accent)]" />
             <div>
               <h2 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">Mixes Built For Your Current Mood</h2>
-              <p className="text-xs text-[var(--text-secondary)]">Tap any mix to clear your old queue and load the full vibe</p>
+              <p className="text-xs text-[var(--text-secondary)]">Tap any mix to open the full tracklist in album view or hit play to load it straight into your queue</p>
             </div>
           </div>
         </div>
@@ -562,19 +818,26 @@ export default function ExploreView({
           {aiPlaylists.map((playlist, idx) => (
             <div
               key={idx}
-              onClick={() => handlePlayAiPlaylist(playlist)}
-              className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/40 p-5 rounded-2xl transition-all cursor-pointer group relative overflow-hidden flex flex-col justify-between min-h-[136px] shadow-sm"
+              onClick={() => handleOpenMixCard(playlist)}
+              className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/40 p-5 rounded-2xl transition-all cursor-pointer group relative overflow-hidden flex flex-col justify-between min-h-[144px] shadow-sm"
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--accent)] font-semibold">
                     Custom Mix #{idx + 1}
                   </span>
-                  {generatingPlaylist === playlist.title ? (
-                    <Loader2 className="w-4 h-4 text-[var(--accent)] animate-spin" />
-                  ) : (
-                    <Play className="w-4 h-4 text-[var(--text-secondary)] group-hover:text-[var(--accent)] transition-colors" />
-                  )}
+                  <button
+                    type="button"
+                    onClick={e => handlePlayAiPlaylist(playlist, e)}
+                    title="Play Full Mix Right Now"
+                    className="w-7 h-7 rounded-full bg-[var(--surface-elevated)] hover:bg-[var(--accent)] text-[var(--text-secondary)] hover:text-white flex items-center justify-center transition-colors shadow-sm"
+                  >
+                    {generatingPlaylist === playlist.title ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                    )}
+                  </button>
                 </div>
                 <h3 className="text-base font-bold text-[var(--text-primary)] mb-1 group-hover:text-[var(--accent)] transition-colors">
                   {playlist.title}
@@ -582,11 +845,13 @@ export default function ExploreView({
                 <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{playlist.description}</p>
               </div>
               <div className="mt-3 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between">
-                <span className="text-[11px] font-mono text-[var(--text-secondary)] truncate max-w-[80%]">
-                  {playlist.query}
+                <span className="text-[11px] font-mono text-[var(--text-secondary)] truncate max-w-[68%]">
+                  {Array.isArray(playlist.tracks) && playlist.tracks.length > 0
+                    ? `${playlist.tracks.length} tracks`
+                    : playlist.query}
                 </span>
-                <span className="text-[10px] font-mono text-[var(--accent)] opacity-0 group-hover:opacity-100 transition-opacity font-semibold">
-                  PLAY MIX →
+                <span className="text-[10px] font-mono text-[var(--accent)] opacity-80 group-hover:opacity-100 transition-opacity font-semibold">
+                  OPEN MIX →
                 </span>
               </div>
             </div>
@@ -594,7 +859,7 @@ export default function ExploreView({
         </div>
       </section>
 
-      {/* Handpicked Songs For You (Updated Every 5 Minutes) */}
+      {/* Handpicked Songs For You */}
       <section>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2.5">
@@ -627,7 +892,7 @@ export default function ExploreView({
                 className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3 rounded-2xl transition-all group cursor-pointer flex flex-col shadow-sm"
                 onMouseEnter={() => startHoverPreview(track)}
                 onMouseLeave={() => stopHoverPreview()}
-                onClick={() => onPlayTrack(track, aiRecommendations)}
+                onClick={() => onPlayTrack(track)}
               >
                 <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-3 bg-[var(--surface-elevated)]">
                   {track.artworkUrl ? (
@@ -663,14 +928,22 @@ export default function ExploreView({
                 >
                   {track.title}
                 </h4>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5 truncate w-full">{track.artist}</p>
+                <p
+                  onClick={e => {
+                    e.stopPropagation();
+                    onSelectArtist(track.artistId || getArtistName(track));
+                  }}
+                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline mt-0.5 truncate w-full"
+                >
+                  {track.artist}
+                </p>
               </div>
             );
           })}
         </div>
       </section>
 
-      {/* Artists Living Rent-Free In Your Head (Customized Artist Spotlight) */}
+      {/* Artists Living Rent-Free In Your Head (Customized Artist Spotlight — Opens Artist Profile) */}
       {favoriteArtists.length > 0 && (
         <section>
           <div className="flex items-center space-x-2.5 mb-4">
@@ -680,7 +953,7 @@ export default function ExploreView({
                 Artists Living Rent-Free In Your Head
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                The people responsible for 90% of your recent listening decisions
+                Tap any artist to open their full biography, age, debut year, albums, and songs
               </p>
             </div>
           </div>
@@ -689,7 +962,7 @@ export default function ExploreView({
             {favoriteArtists.map((artist, idx) => (
               <div
                 key={`${artist.name}-${idx}`}
-                onClick={() => onPlayTrack(artist.sampleTrack)}
+                onClick={() => onSelectArtist(artist.artistId || artist.name)}
                 className="flex items-center gap-3 p-3 rounded-2xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/40 transition-all cursor-pointer group shadow-sm"
               >
                 <div className="w-12 h-12 rounded-full overflow-hidden bg-[var(--surface-elevated)] shrink-0 border border-[var(--border-subtle)]">
@@ -761,7 +1034,15 @@ export default function ExploreView({
                   >
                     {track.title}
                   </h4>
-                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate w-full">{track.artist}</p>
+                  <p
+                    onClick={e => {
+                      e.stopPropagation();
+                      onSelectArtist(track.artistId || getArtistName(track));
+                    }}
+                    className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline mt-0.5 truncate w-full"
+                  >
+                    {track.artist}
+                  </p>
                 </div>
               );
             })}
@@ -795,7 +1076,7 @@ export default function ExploreView({
                   }`}
                   onMouseEnter={() => startHoverPreview(track)}
                   onMouseLeave={() => stopHoverPreview()}
-                  onClick={() => onPlayTrack(track, customizedDiscoverySongs)}
+                  onClick={() => onPlayTrack(track)}
                 >
                   <div className="flex items-center space-x-3 min-w-0 flex-1">
                     <span className="text-xs font-mono text-[var(--text-secondary)] w-5 text-center">
@@ -825,7 +1106,15 @@ export default function ExploreView({
                       >
                         {track.title}
                       </p>
-                      <p className="text-xs text-[var(--text-secondary)] truncate">{track.artist}</p>
+                      <p
+                        onClick={e => {
+                          e.stopPropagation();
+                          onSelectArtist(track.artistId || getArtistName(track));
+                        }}
+                        className="text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline truncate w-fit max-w-full"
+                      >
+                        {track.artist}
+                      </p>
                     </div>
                   </div>
 
@@ -898,12 +1187,156 @@ export default function ExploreView({
                 <h4 className="font-semibold text-[var(--text-primary)] text-xs truncate w-full group-hover:text-[var(--accent)] transition-colors">
                   {album.title}
                 </h4>
-                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate w-full">{album.artist}</p>
+                <p
+                  onClick={e => {
+                    e.stopPropagation();
+                    onSelectArtist(album.artistId || album.artist);
+                  }}
+                  className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline mt-0.5 truncate w-full"
+                >
+                  {album.artist}
+                </p>
               </div>
             ))}
           </div>
         </section>
       )}
+
+      {/* Proactive Listener-Driven Infinite Scroll Waves */}
+      {infiniteWaves.map((wave) => (
+        <div key={wave.id} className="space-y-8">
+          {wave.tracks.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center space-x-2.5">
+                  <Sparkles className="w-5 h-5 text-[var(--accent)]" />
+                  <div>
+                    <h2 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
+                      {wave.title}
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)]">{wave.subtitle}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => onPlayTrack(wave.tracks[0], wave.tracks)}
+                  className="text-xs font-mono text-[var(--accent)] hover:underline flex items-center gap-1.5 font-semibold"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  Play Section
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                {wave.tracks.map((track, idx) => {
+                  const isCurrent = currentTrack?.id === track.id;
+                  return (
+                    <div
+                      key={`${wave.id}-${track.id}-${idx}`}
+                      className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3 rounded-2xl transition-all group cursor-pointer flex flex-col shadow-sm"
+                      onMouseEnter={() => startHoverPreview(track)}
+                      onMouseLeave={() => stopHoverPreview()}
+                      onClick={() => onPlayTrack(track)}
+                    >
+                      <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-3 bg-[var(--surface-elevated)]">
+                        {track.artworkUrl ? (
+                          <img
+                            src={track.artworkUrl}
+                            alt={track.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Music className="w-8 h-8 text-[var(--text-secondary)]" />
+                          </div>
+                        )}
+                        <div
+                          className={`absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity ${
+                            isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                          }`}
+                        >
+                          <div className="w-10 h-10 rounded-full bg-[var(--accent)] text-white flex items-center justify-center shadow-lg">
+                            <Play className="w-4 h-4 fill-current ml-0.5" />
+                          </div>
+                        </div>
+                      </div>
+                      <h4
+                        className={`font-semibold text-sm truncate w-full ${
+                          isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {track.title}
+                      </h4>
+                      <p
+                        onClick={e => {
+                          e.stopPropagation();
+                          onSelectArtist(track.artistId || getArtistName(track));
+                        }}
+                        className="text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline mt-0.5 truncate w-full"
+                      >
+                        {track.artist}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {wave.albums.length > 0 && (
+            <section>
+              <div className="flex items-center space-x-2.5 mb-4">
+                <Disc className="w-5 h-5 text-[var(--accent)]" />
+                <div>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
+                    Full Albums Matching Your Listening
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Records connected to the artists and tracks in your rotation
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                {wave.albums.map((album, idx) => (
+                  <div
+                    key={`${wave.id}-alb-${album.id}-${idx}`}
+                    onClick={() => onSelectAlbum(album.id)}
+                    className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3 rounded-2xl transition-all cursor-pointer group flex flex-col shadow-sm"
+                  >
+                    <div className="w-full aspect-square rounded-xl overflow-hidden mb-2.5 bg-[var(--surface-elevated)]">
+                      {album.artworkUrl ? (
+                        <img
+                          src={album.artworkUrl}
+                          alt={album.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Disc className="w-8 h-8 text-[var(--text-secondary)]" />
+                        </div>
+                      )}
+                    </div>
+                    <h4 className="font-semibold text-[var(--text-primary)] text-xs truncate w-full group-hover:text-[var(--accent)] transition-colors">
+                      {album.title}
+                    </h4>
+                    <p
+                      onClick={e => {
+                        e.stopPropagation();
+                        onSelectArtist(album.artistId || album.artist);
+                      }}
+                      className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline mt-0.5 truncate w-full"
+                    >
+                      {album.artist}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      ))}
+
+      {/* Invisible Sentinel for Proactive Infinite Scroll */}
+      <div ref={loadMoreSentinelRef} className="h-4 w-full pointer-events-none" aria-hidden="true" />
     </div>
   );
 }

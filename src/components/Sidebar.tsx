@@ -3,7 +3,6 @@ import {
   Compass,
   Search,
   ListMusic,
-  Heart,
   Library,
   Settings,
   Smartphone,
@@ -28,8 +27,7 @@ export default function Sidebar({
     { id: 'explore', label: 'Explore', icon: Compass },
     { id: 'search', label: 'Search', icon: Search },
     { id: 'queue', label: 'Up Next', icon: ListMusic },
-    { id: 'playlists', label: 'Playlists', icon: Library },
-    { id: 'liked', label: 'Liked Songs', icon: Heart }
+    { id: 'playlists', label: 'Playlists', icon: Library }
   ];
 
   return (
@@ -60,7 +58,8 @@ export default function Sidebar({
           const Icon = item.icon;
           const isActive =
             activeTab === item.id ||
-            (item.id === 'explore' && (activeTab === 'artist' || activeTab === 'album'));
+            (item.id === 'explore' && (activeTab === 'artist' || activeTab === 'album')) ||
+            (item.id === 'playlists' && activeTab === 'liked');
           return (
             <button
               key={item.id}
@@ -91,7 +90,7 @@ export default function Sidebar({
             Play Store version in progress • iOS app in development
           </p>
           <a
-            href="https://docs.google.com/uc?export=download&id=1H0XnBG7upkyXYVvAo0lSi2gimftIK_RI"
+            href="https://docs.google.com/uc?export=download&id=1eE9M0_SXVbgZ9_BdpBPiJqySA2UlDKXP"
             target="_blank"
             rel="noopener noreferrer"
             className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 rounded-lg bg-[var(--accent)] hover:opacity-90 text-white text-xs font-semibold transition-colors shadow-sm"

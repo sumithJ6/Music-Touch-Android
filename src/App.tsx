@@ -75,9 +75,26 @@ export default function App() {
     } catch {}
   }, [themeMode]);
 
-  const [activeTab, setActiveTab] = useState('explore');
+  const initialUrlParams = new URLSearchParams(
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
+
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const t = initialUrlParams.get('tab');
+    if (t && ['explore', 'search', 'artist', 'album', 'queue', 'playlists'].includes(t)) {
+      return t;
+    }
+    if (initialUrlParams.get('artist')) return 'artist';
+    if (initialUrlParams.get('album')) return 'album';
+    if (initialUrlParams.get('q')) return 'search';
+    return 'explore';
+  });
+
   const [currentTrack, setCurrentTrack] = useState<any>(null);
-  const [initialPlaybackPosition, setInitialPlaybackPosition] = useState<number>(0);
+  const [initialPlaybackPosition, setInitialPlaybackPosition] = useState<number>(() => {
+    const pos = Number(initialUrlParams.get('t') || 0);
+    return !isNaN(pos) && pos > 0 ? pos : 0;
+  });
   const [queue, setQueue] = useState<any[]>([]);
   const [likedSongs, setLikedSongs] = useState<any[]>([]);
   const [playlists, setPlaylists] = useState<any[]>([]);
@@ -86,11 +103,82 @@ export default function App() {
   const [storageReady, setStorageReady] = useState(false);
 
   const [sharePlaylist, setSharePlaylist] = useState<any>(null);
-  const [selectedArtistId, setSelectedArtistId] = useState<string | null>(null);
-  const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedArtistId, setSelectedArtistId] = useState<string | null>(() => {
+    return initialUrlParams.get('artist') || null;
+  });
+  const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(() => {
+    return initialUrlParams.get('album') || null;
+  });
+  const [selectedCustomAlbum, setSelectedCustomAlbum] = useState<{
+    album: any;
+    tracks: any[];
+    query?: string;
+    isMix?: boolean;
+  } | null>(() => {
+    const mixTitle = initialUrlParams.get('mixTitle');
+    const albumParam = initialUrlParams.get('album');
+    if (mixTitle && albumParam) {
+      const mixQuery = initialUrlParams.get('mixQuery') || mixTitle;
+      const mixDesc = initialUrlParams.get('mixDesc') || '';
+      return {
+        isMix: true,
+        query: mixQuery,
+        tracks: [],
+        album: {
+          id: albumParam,
+          title: mixTitle,
+          artist: 'Curated For Your Taste',
+          description: mixDesc,
+          genre: 'Curated Mix',
+          isMix: true,
+          query: mixQuery,
+          artworkUrl: ''
+        }
+      };
+    }
+    return null;
+  });
+  const [searchQuery, setSearchQuery] = useState<string>(() => {
+    return initialUrlParams.get('q') || '';
+  });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [isPlayerExpanded, setIsPlayerExpanded] = useState(false);
+  const [isPlayerExpanded, setIsPlayerExpanded] = useState<boolean>(() => {
+    return initialUrlParams.get('expanded') === '1';
+  });
+
+  // Navigation order stack persisted across reloads and URL
+  const navStackRef = useRef<
+    Array<{
+      tab: string;
+      artistId?: string | null;
+      albumId?: string | null;
+      searchQuery?: string;
+      mixTitle?: string;
+      mixQuery?: string;
+      mixDesc?: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    try {
+      const savedStack = sessionStorage.getItem('musictouch_nav_stack_v1');
+      if (savedStack) {
+        const parsed = JSON.parse(savedStack);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          navStackRef.current = parsed;
+          return;
+        }
+      }
+    } catch {}
+    navStackRef.current = [
+      {
+        tab: activeTab,
+        artistId: selectedArtistId,
+        albumId: selectedAlbumId,
+        searchQuery
+      }
+    ];
+  }, []);
 
   const [user, setUser] = useState<any>(null);
   const [token, setToken] = useState<string | null>(localStorage.getItem('music_token'));
@@ -113,6 +201,7 @@ export default function App() {
   const currentTrackRef = useRef<any>(null);
   const playbackPosRef = useRef<number>(0);
   const queueRef = useRef<any[]>([]);
+  const isPopStateNavigatingRef = useRef<boolean>(false);
 
   useEffect(() => { currentTrackRef.current = currentTrack; }, [currentTrack]);
   useEffect(() => { queueRef.current = queue; }, [queue]);
@@ -129,28 +218,67 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    hydrateStorage().then((data) => {
+    hydrateStorage().then(async (data) => {
       if (!mounted) return;
       setLikedSongs(data.likedSongs);
       setPlaylists(data.playlists);
       setUserHistory(data.history);
       setQueue(data.queue);
 
-      if (data.lastTrack) {
-        setCurrentTrack(data.lastTrack);
-        setInitialPlaybackPosition(data.lastPosition || 0);
-        playbackPosRef.current = data.lastPosition || 0;
-        setIsPlaying(false);
-      } else {
-        const syncSnap = getExitPlaybackSnapshot();
-        if (syncSnap.lastTrack) {
-          setCurrentTrack(syncSnap.lastTrack);
-          setInitialPlaybackPosition(syncSnap.lastPosition || 0);
-          playbackPosRef.current = syncSnap.lastPosition || 0;
-          setIsPlaying(false);
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlSongId = urlParams.get('song');
+      const urlSongTitle = urlParams.get('title');
+      const urlSongArtist = urlParams.get('songArtist');
+      const urlTime = Number(urlParams.get('t') || 0);
+
+      let restoredTrack = data.lastTrack || getExitPlaybackSnapshot().lastTrack;
+      let restoredPos =
+        !isNaN(urlTime) && urlTime > 0
+          ? urlTime
+          : data.lastPosition || getExitPlaybackSnapshot().lastPosition || 0;
+
+      // If URL address specifies a song, verify or resolve it so reload always matches the address
+      if (urlSongId) {
+        const fromQueueOrHistory = [
+          ...(data.queue || []),
+          ...(data.history || []),
+          ...(data.likedSongs || [])
+        ].find((t: any) => t && String(t.id) === String(urlSongId));
+
+        if (fromQueueOrHistory) {
+          restoredTrack = normalizeTrack(fromQueueOrHistory) || fromQueueOrHistory;
+        } else if (
+          !restoredTrack ||
+          String(restoredTrack.id) !== String(urlSongId)
+        ) {
+          if (urlSongTitle && urlSongArtist) {
+            restoredTrack = normalizeTrack({
+              id: urlSongId,
+              title: urlSongTitle,
+              artist: urlSongArtist,
+              artworkUrl: urlParams.get('art') || ''
+            });
+          } else {
+            try {
+              const res = await fetch(getApiUrl(`/api/song/${encodeURIComponent(urlSongId)}`));
+              if (res.ok) {
+                const sData = await res.json();
+                const norm = normalizeTrack(sData);
+                if (norm) restoredTrack = norm;
+              }
+            } catch {}
+          }
         }
       }
-      setStorageReady(true);
+
+      if (mounted && restoredTrack) {
+        setCurrentTrack(restoredTrack);
+        setInitialPlaybackPosition(restoredPos);
+        playbackPosRef.current = restoredPos;
+        setIsPlaying(false);
+      }
+
+      if (mounted) setStorageReady(true);
     });
     return () => { mounted = false; };
   }, []);
@@ -447,58 +575,275 @@ export default function App() {
             });
             setActiveTab('playlists');
           }
-          window.history.replaceState({}, document.title, window.location.pathname);
         }
       } catch {}
     }
   }, []);
 
-  const populateAiQueueForTrack = useCallback(async (seedTrack: any) => {
-    try {
-      const cleanSeed = normalizeTrack(seedTrack) || seedTrack;
-      const res = await fetch(getApiUrl('/api/ai/recommendations'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          seedTrack: cleanSeed,
-          artists: [cleanSeed.artist, ...likedSongs.slice(0, 5).map(s => s.artist)].filter(Boolean),
-          tracks: [cleanSeed.title, ...userHistory.slice(0, 5).map(h => h.title)].filter(Boolean),
-          genres: [cleanSeed.genre].filter(Boolean),
-          likedSongs: likedSongs.slice(0, 15),
-          history: userHistory.slice(0, 20)
-        })
-      });
+  // Track last route signature so we know whether to pushState (new navigation action) or replaceState (song/player update)
+  const lastRouteSigRef = useRef<string>('');
 
-      if (res.ok) {
-        const data = await res.json();
-        const rawRecs = Array.isArray(data.recommendations)
-          ? data.recommendations
-          : Array.isArray(data.songs)
-          ? data.songs
-          : [];
-        const cleanRecs = rawRecs.map(normalizeTrack).filter(Boolean);
-        if (cleanRecs.length > 0) {
-          const filtered = cleanRecs.filter((t: any) => t.id !== cleanSeed.id);
-          setQueue(prev => {
-            if (prev.length <= 1) {
-              return [cleanSeed, ...filtered];
-            }
-            const existingIds = new Set(prev.map(item => item.id));
-            const uniqueNew = filtered.filter((t: any) => !existingIds.has(t.id));
-            return [...prev, ...uniqueNew.slice(0, 12)];
-          });
-          return;
+  // Store all page actions, page order, current page, and current song in the browser URL address
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const currentStep = {
+      tab: activeTab,
+      artistId: activeTab === 'artist' ? selectedArtistId : null,
+      albumId: activeTab === 'album' ? selectedAlbumId : null,
+      searchQuery: activeTab === 'search' ? searchQuery : '',
+      mixTitle: activeTab === 'album' && selectedCustomAlbum?.isMix ? selectedCustomAlbum.album?.title : undefined,
+      mixQuery: activeTab === 'album' && selectedCustomAlbum?.isMix ? selectedCustomAlbum.query : undefined,
+      mixDesc: activeTab === 'album' && selectedCustomAlbum?.isMix ? selectedCustomAlbum.album?.description : undefined
+    };
+
+    const routeSig = `${currentStep.tab}|${currentStep.artistId || ''}|${currentStep.albumId || ''}|${currentStep.searchQuery || ''}`;
+
+    if (!isPopStateNavigatingRef.current) {
+      const stack = navStackRef.current;
+      const top = stack[stack.length - 1];
+      const topSig = top
+        ? `${top.tab}|${top.artistId || ''}|${top.albumId || ''}|${top.searchQuery || ''}`
+        : '';
+
+      if (routeSig !== topSig) {
+        navStackRef.current = [...stack.slice(-14), currentStep];
+        try {
+          sessionStorage.setItem('musictouch_nav_stack_v1', JSON.stringify(navStackRef.current));
+        } catch {}
+      }
+    }
+
+    const params = new URLSearchParams();
+    params.set('tab', activeTab);
+
+    if (activeTab === 'artist' && selectedArtistId) {
+      params.set('artist', selectedArtistId);
+    }
+    if (activeTab === 'album' && selectedAlbumId) {
+      params.set('album', selectedAlbumId);
+      if (selectedCustomAlbum?.isMix && selectedCustomAlbum.album) {
+        params.set('mixTitle', selectedCustomAlbum.album.title || 'Custom Mix');
+        if (selectedCustomAlbum.query) params.set('mixQuery', selectedCustomAlbum.query);
+        if (selectedCustomAlbum.album.description) {
+          params.set('mixDesc', selectedCustomAlbum.album.description);
         }
       }
+    }
+    if (activeTab === 'search' && searchQuery.trim()) {
+      params.set('q', searchQuery.trim());
+    }
 
-      const fallbackRes = await fetch(getApiUrl(`/api/recommendations?artist=${encodeURIComponent(cleanSeed.artist)}&track=${encodeURIComponent(cleanSeed.title)}`));
-      const fallbackData = await fallbackRes.json();
-      if (Array.isArray(fallbackData) && fallbackData.length > 0) {
-        const cleanFallback = fallbackData.map(normalizeTrack).filter(Boolean);
-        setQueue(prev => (prev.length <= 1 ? [cleanSeed, ...cleanFallback] : prev));
+    if (currentTrack?.id) {
+      params.set('song', String(currentTrack.id));
+      if (currentTrack.title) params.set('title', String(currentTrack.title));
+      if (currentTrack.artist) params.set('songArtist', String(currentTrack.artist));
+    }
+
+    if (isPlayerExpanded) {
+      params.set('expanded', '1');
+    }
+
+    const orderTokens = navStackRef.current
+      .slice(-8)
+      .map(s => {
+        if (s.tab === 'artist' && s.artistId) return `artist:${s.artistId}`;
+        if (s.tab === 'album' && s.albumId) return `album:${s.albumId}`;
+        if (s.tab === 'search' && s.searchQuery) return `search:${s.searchQuery}`;
+        return s.tab;
+      });
+    if (orderTokens.length > 0) {
+      params.set('order', orderTokens.join('>'));
+    }
+
+    const newUrl = `${window.location.pathname}?${params.toString()}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+
+    if (newUrl !== currentUrl) {
+      if (isPopStateNavigatingRef.current) {
+        window.history.replaceState({ routeSig }, '', newUrl);
+      } else if (lastRouteSigRef.current && lastRouteSigRef.current !== routeSig) {
+        window.history.pushState({ routeSig }, '', newUrl);
+      } else {
+        window.history.replaceState({ routeSig }, '', newUrl);
       }
-    } catch {}
-  }, [likedSongs, userHistory]);
+    }
+
+    lastRouteSigRef.current = routeSig;
+    isPopStateNavigatingRef.current = false;
+  }, [
+    activeTab,
+    selectedArtistId,
+    selectedAlbumId,
+    selectedCustomAlbum,
+    searchQuery,
+    currentTrack,
+    isPlayerExpanded
+  ]);
+
+  // Listen to browser Back/Forward so URL address changes restore the exact page state & song
+  useEffect(() => {
+    const handlePopState = () => {
+      isPopStateNavigatingRef.current = true;
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab') || 'explore';
+      const artistParam = params.get('artist');
+      const albumParam = params.get('album');
+      const mixTitle = params.get('mixTitle');
+      const mixQuery = params.get('mixQuery');
+      const mixDesc = params.get('mixDesc');
+      const qParam = params.get('q') || '';
+      const expandedParam = params.get('expanded') === '1';
+      const songParam = params.get('song');
+      const songTitle = params.get('title');
+      const songArtist = params.get('songArtist');
+
+      if (artistParam) setSelectedArtistId(artistParam);
+      if (albumParam) {
+        setSelectedAlbumId(albumParam);
+        if (mixTitle) {
+          setSelectedCustomAlbum({
+            isMix: true,
+            query: mixQuery || mixTitle,
+            tracks: [],
+            album: {
+              id: albumParam,
+              title: mixTitle,
+              artist: 'Curated For Your Taste',
+              description: mixDesc || '',
+              genre: 'Curated Mix',
+              isMix: true,
+              query: mixQuery || mixTitle,
+              artworkUrl: ''
+            }
+          });
+        } else {
+          setSelectedCustomAlbum(null);
+        }
+      }
+      setSearchQuery(qParam);
+      setIsPlayerExpanded(expandedParam);
+
+      if (['explore', 'search', 'artist', 'album', 'queue', 'playlists'].includes(tabParam)) {
+        setActiveTab(tabParam);
+      } else {
+        setActiveTab('explore');
+      }
+
+      if (songParam && (!currentTrackRef.current || String(currentTrackRef.current.id) !== String(songParam))) {
+        const existing = [
+          ...(queueRef.current || []),
+          ...userHistory,
+          ...likedSongs
+        ].find((t: any) => t && String(t.id) === String(songParam));
+
+        if (existing) {
+          setCurrentTrack(normalizeTrack(existing) || existing);
+        } else if (songTitle && songArtist) {
+          setCurrentTrack(
+            normalizeTrack({
+              id: songParam,
+              title: songTitle,
+              artist: songArtist
+            })
+          );
+        }
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [userHistory, likedSongs]);
+
+  const handleNavigateBack = useCallback(() => {
+    const stack = navStackRef.current;
+    if (stack.length > 1) {
+      const nextStack = stack.slice(0, -1);
+      const prevStep = nextStack[nextStack.length - 1];
+      navStackRef.current = nextStack;
+      try {
+        sessionStorage.setItem('musictouch_nav_stack_v1', JSON.stringify(nextStack));
+      } catch {}
+
+      isPopStateNavigatingRef.current = true;
+      if (prevStep.artistId !== undefined) setSelectedArtistId(prevStep.artistId || null);
+      if (prevStep.albumId !== undefined) setSelectedAlbumId(prevStep.albumId || null);
+      if (prevStep.searchQuery !== undefined) setSearchQuery(prevStep.searchQuery || '');
+      setActiveTab(prevStep.tab || 'explore');
+    } else {
+      setActiveTab('explore');
+    }
+  }, []);
+
+  const populateAiQueueForTrack = useCallback(
+    async (seedTrack: any, replaceEntireQueue: boolean = true) => {
+      try {
+        const cleanSeed = normalizeTrack(seedTrack) || seedTrack;
+        const recentHistory = userHistory.slice(0, 20);
+        const recentLikes = likedSongs.slice(0, 15);
+
+        const res = await fetch(getApiUrl('/api/ai/recommendations'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            seedTrack: cleanSeed,
+            artists: [
+              cleanSeed.artist,
+              ...recentHistory.slice(0, 4).map(h => h.artist),
+              ...recentLikes.slice(0, 4).map(s => s.artist)
+            ].filter(Boolean),
+            tracks: [
+              cleanSeed.title,
+              ...recentHistory.slice(0, 6).map(h => h.title)
+            ].filter(Boolean),
+            genres: [cleanSeed.genre].filter(Boolean),
+            likedSongs: recentLikes,
+            history: recentHistory
+          })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const rawRecs = Array.isArray(data.recommendations)
+            ? data.recommendations
+            : Array.isArray(data.songs)
+            ? data.songs
+            : [];
+          const cleanRecs = rawRecs.map(normalizeTrack).filter(Boolean);
+          if (cleanRecs.length > 0) {
+            const filtered = cleanRecs.filter((t: any) => t.id !== cleanSeed.id);
+            setQueue(prev => {
+              // If remaking queue on song click, replace the whole queue with the newly clicked song + fresh activity recommendations
+              if (replaceEntireQueue || prev.length <= 1) {
+                return [cleanSeed, ...filtered];
+              }
+              const existingIds = new Set(prev.map(item => item.id));
+              const uniqueNew = filtered.filter((t: any) => !existingIds.has(t.id));
+              return [...prev, ...uniqueNew.slice(0, 12)];
+            });
+            return;
+          }
+        }
+
+        const fallbackRes = await fetch(
+          getApiUrl(
+            `/api/recommendations?artist=${encodeURIComponent(cleanSeed.artist)}&track=${encodeURIComponent(cleanSeed.title)}`
+          )
+        );
+        const fallbackData = await fallbackRes.json();
+        if (Array.isArray(fallbackData) && fallbackData.length > 0) {
+          const cleanFallback = fallbackData
+            .map(normalizeTrack)
+            .filter(Boolean)
+            .filter((t: any) => t.id !== cleanSeed.id);
+          setQueue(prev =>
+            replaceEntireQueue || prev.length <= 1 ? [cleanSeed, ...cleanFallback] : prev
+          );
+        }
+      } catch {}
+    },
+    [likedSongs, userHistory]
+  );
 
   const handlePlayTrack = (rawTrack: any, customQueue?: any[]) => {
     stopHoverPreview();
@@ -547,15 +892,12 @@ export default function App() {
 
     if (customQueue && customQueue.length > 0) {
       const cleanQueue = customQueue.map(normalizeTrack).filter(Boolean);
-      setQueue(cleanQueue.length > 0 ? cleanQueue : [track]);
+      const rest = cleanQueue.filter((t: any) => t.id !== track.id);
+      setQueue([track, ...rest]);
     } else {
-      const isTrackInQueue = queue.some(t => t.id === track.id);
-      if (!isTrackInQueue) {
-        setQueue([track]);
-        populateAiQueueForTrack(track);
-      } else if (queue.length <= 2) {
-        populateAiQueueForTrack(track);
-      }
+      // Always remake the whole queue with the newly clicked song and user activity
+      setQueue([track]);
+      populateAiQueueForTrack(track, true);
     }
   };
 
@@ -636,7 +978,7 @@ export default function App() {
       };
 
       if (queue.length - (currentIndex + 1) <= 2) {
-        populateAiQueueForTrack(nextTrack);
+        populateAiQueueForTrack(nextTrack, false);
       }
     } else if (queue.length > 0) {
       const nextTrack = queue[0];
@@ -644,7 +986,7 @@ export default function App() {
       playbackPosRef.current = 0;
       setCurrentTrack(nextTrack);
       setIsPlaying(true);
-      populateAiQueueForTrack(nextTrack);
+      populateAiQueueForTrack(nextTrack, false);
     } else {
       setIsPlaying(false);
     }
@@ -697,6 +1039,18 @@ export default function App() {
     showToast(`Created "${name}"`);
   };
 
+  const handleCreatePlaylistWithTracks = (name: string, tracks: any[]) => {
+    const cleanTracks = Array.isArray(tracks) ? tracks.map(normalizeTrack).filter(Boolean) : [];
+    const newPlaylist = {
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      tracks: cleanTracks
+    };
+    setPlaylists(prev => [newPlaylist, ...prev]);
+    showToast(`Saved "${name}" to Your Playlists (${cleanTracks.length} tracks)`);
+    return newPlaylist;
+  };
+
   const handleDeletePlaylist = (id: string) => {
     setPlaylists(prev => prev.filter(p => p.id !== id));
   };
@@ -716,12 +1070,40 @@ export default function App() {
   };
 
   const handleSelectArtist = (artistId: string) => {
+    if (!artistId) return;
     setSelectedArtistId(artistId);
     setActiveTab('artist');
   };
 
   const handleSelectAlbum = (albumId: string) => {
+    if (!albumId) return;
+    setSelectedCustomAlbum(null);
     setSelectedAlbumId(albumId);
+    setActiveTab('album');
+  };
+
+  const handleOpenMix = (playlist: any) => {
+    if (!playlist) return;
+    const cleanTracks = Array.isArray(playlist.tracks)
+      ? playlist.tracks.map(normalizeTrack).filter(Boolean)
+      : [];
+    const mixId = `mix_${playlist.title || Date.now()}`;
+    setSelectedAlbumId(mixId);
+    setSelectedCustomAlbum({
+      isMix: true,
+      query: playlist.query || playlist.searchQueries?.[0] || playlist.title || 'Top Hits',
+      tracks: cleanTracks,
+      album: {
+        id: mixId,
+        title: playlist.title || 'Custom Mix',
+        artist: 'Curated For Your Taste',
+        description: playlist.description || '',
+        genre: 'Curated Mix',
+        isMix: true,
+        query: playlist.query || playlist.searchQueries?.[0] || playlist.title || 'Top Hits',
+        artworkUrl: cleanTracks[0]?.artworkUrl || ''
+      }
+    });
     setActiveTab('album');
   };
 
@@ -757,8 +1139,7 @@ export default function App() {
     { id: 'explore', label: 'Explore', icon: Compass },
     { id: 'search', label: 'Search', icon: Search },
     { id: 'queue', label: 'Queue', icon: ListMusic },
-    { id: 'playlists', label: 'Library', icon: Library },
-    { id: 'liked', label: 'Liked', icon: Heart }
+    { id: 'playlists', label: 'Playlists', icon: Library }
   ];
 
   return (
@@ -861,6 +1242,7 @@ export default function App() {
                 <ExploreView
                   onPlayTrack={handlePlayTrack}
                   onReplaceQueueWithMix={handleReplaceQueueWithMix}
+                  onOpenMix={handleOpenMix}
                   onAddToQueue={handleAddToQueue}
                   onToggleLike={handleToggleLike}
                   likedSongs={likedSongs}
@@ -890,7 +1272,7 @@ export default function App() {
               {activeTab === 'artist' && selectedArtistId && (
                 <ArtistView
                   artistId={selectedArtistId}
-                  onBack={() => setActiveTab('explore')}
+                  onBack={handleNavigateBack}
                   onPlayTrack={handlePlayTrack}
                   onAddToQueue={handleAddToQueue}
                   onToggleLike={handleToggleLike}
@@ -904,14 +1286,17 @@ export default function App() {
               {activeTab === 'album' && selectedAlbumId && (
                 <AlbumView
                   albumId={selectedAlbumId}
-                  onBack={() => setActiveTab('explore')}
+                  customAlbumData={selectedCustomAlbum}
+                  onBack={handleNavigateBack}
                   onPlayTrack={handlePlayTrack}
+                  onReplaceQueueWithMix={handleReplaceQueueWithMix}
                   onAddToQueue={handleAddToQueue}
                   onToggleLike={handleToggleLike}
                   likedSongs={likedSongs}
                   currentTrack={currentTrack}
                   isPlaying={isPlaying}
                   onSelectArtist={handleSelectArtist}
+                  onSaveAsPlaylist={handleCreatePlaylistWithTracks}
                 />
               )}
 
@@ -977,7 +1362,10 @@ export default function App() {
                   </div>
                   <PlaylistsView
                     playlists={playlists}
+                    likedSongs={likedSongs}
+                    onToggleLike={handleToggleLike}
                     onCreatePlaylist={handleCreatePlaylist}
+                    onCreatePlaylistWithTracks={handleCreatePlaylistWithTracks}
                     onDeletePlaylist={handleDeletePlaylist}
                     onSelectPlaylist={playlist => {
                       if (playlist.tracks.length > 0) {

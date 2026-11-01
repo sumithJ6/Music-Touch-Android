@@ -1247,19 +1247,19 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
     if (subRoute === 'songs') {
       if (isNumeric) {
         try {
-          const data = await fetchWithCorsFallback(`https://itunes.apple.com/lookup?id=${rawId}&entity=song&limit=50`, 2600);
+          const data = await fetchWithCorsFallback(`https://itunes.apple.com/lookup?id=${rawId}&entity=song&limit=200`, 2800);
           const songs = (data?.results || []).filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
           if (songs.length > 0) return jsonResponse(songs);
         } catch {}
       }
-      const songs = await queryItunesSongs(queryName, 50).catch(() => []);
+      const songs = await queryItunesSongs(queryName, 120).catch(() => []);
       return jsonResponse(songs);
     }
 
     if (subRoute === 'albums') {
       if (isNumeric) {
         try {
-          const data = await fetchWithCorsFallback(`https://itunes.apple.com/lookup?id=${rawId}&entity=album&limit=40`, 2600);
+          const data = await fetchWithCorsFallback(`https://itunes.apple.com/lookup?id=${rawId}&entity=album&limit=100`, 2800);
           const albums = (data?.results || [])
             .filter((r: any) => r.wrapperType === 'collection')
             .map((c: any) => ({
@@ -1267,6 +1267,7 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
               albumId: c.collectionId.toString(),
               title: c.collectionName,
               type: 'ALBUM',
+              trackCount: c.trackCount || 0,
               artworkUrl: (c.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
               releaseDate: c.releaseDate,
               year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024',
@@ -1277,7 +1278,7 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
         } catch {}
       }
       const encoded = encodeURIComponent(queryName);
-      const data = await fetchWithCorsFallback(`https://itunes.apple.com/search?term=${encoded}&entity=album&limit=25`, 2600).catch(() => ({
+      const data = await fetchWithCorsFallback(`https://itunes.apple.com/search?term=${encoded}&entity=album&limit=80`, 2800).catch(() => ({
         results: [],
       }));
       const albums = (data?.results || []).map((c: any) => ({
@@ -1285,6 +1286,7 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
         albumId: c.collectionId?.toString() || Math.random().toString(),
         title: c.collectionName,
         type: 'ALBUM',
+        trackCount: c.trackCount || 0,
         artworkUrl: (c.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
         releaseDate: c.releaseDate,
         year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024',
@@ -1300,11 +1302,26 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
     let topSongs: any[] = [];
     let albums: any[] = [];
 
-    if (isNumeric) {
+    if (!isNumeric) {
+      try {
+        const artistLookup = await fetchWithCorsFallback(
+          `https://itunes.apple.com/search?term=${encodeURIComponent(artistName)}&entity=musicArtist&limit=5`,
+          2400
+        );
+        const match = (artistLookup?.results || [])[0];
+        if (match?.artistId) {
+          resolvedId = String(match.artistId);
+          artistName = match.artistName || artistName;
+          artistGenre = match.primaryGenreName || artistGenre;
+        }
+      } catch {}
+    }
+
+    if (/^\d+$/.test(resolvedId)) {
       try {
         const [songsData, albumsData] = await Promise.all([
-          fetchWithCorsFallback(`https://itunes.apple.com/lookup?id=${rawId}&entity=song&limit=25`, 2600).catch(() => ({ results: [] })),
-          fetchWithCorsFallback(`https://itunes.apple.com/lookup?id=${rawId}&entity=album&limit=20`, 2600).catch(() => ({ results: [] })),
+          fetchWithCorsFallback(`https://itunes.apple.com/lookup?id=${resolvedId}&entity=song&limit=200`, 3000).catch(() => ({ results: [] })),
+          fetchWithCorsFallback(`https://itunes.apple.com/lookup?id=${resolvedId}&entity=album&limit=100`, 3000).catch(() => ({ results: [] })),
         ]);
         const artistObj = songsData?.results?.find((r: any) => r.wrapperType === 'artist');
         if (artistObj?.artistName) artistName = artistObj.artistName;
@@ -1317,15 +1334,108 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
             id: c.collectionId?.toString() || Math.random().toString(),
             albumId: c.collectionId?.toString() || Math.random().toString(),
             title: c.collectionName,
+            artist: c.artistName || artistName,
+            trackCount: c.trackCount || 0,
             artworkUrl: (c.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
             releaseDate: c.releaseDate,
+            year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024',
           }));
       } catch {}
     }
 
-    if (topSongs.length === 0) {
-      topSongs = await queryItunesSongs(artistName, 25).catch(() => []);
+    if (topSongs.length < 30) {
+      const searchedSongs = await queryItunesSongs(artistName, 120).catch(() => []);
+      const seenTitles = new Set<string>();
+      topSongs = [...topSongs, ...searchedSongs].filter((s: any) => {
+        if (!s || !s.title) return false;
+        const k = String(s.title).toLowerCase().trim();
+        if (seenTitles.has(k)) return false;
+        seenTitles.add(k);
+        return true;
+      });
+    } else {
+      const seenTitles = new Set<string>();
+      topSongs = topSongs.filter((s: any) => {
+        if (!s || !s.title) return false;
+        const k = String(s.title).toLowerCase().trim();
+        if (seenTitles.has(k)) return false;
+        seenTitles.add(k);
+        return true;
+      });
     }
+
+    if (albums.length < 10) {
+      const albData = await fetchWithCorsFallback(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(artistName)}&entity=album&limit=80`,
+        2600
+      ).catch(() => ({ results: [] }));
+      const extraAlbs = (albData?.results || []).map((c: any) => ({
+        id: c.collectionId?.toString() || Math.random().toString(),
+        albumId: c.collectionId?.toString() || Math.random().toString(),
+        title: c.collectionName,
+        artist: c.artistName || artistName,
+        trackCount: c.trackCount || 0,
+        artworkUrl: (c.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+        releaseDate: c.releaseDate,
+        year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024',
+      }));
+      albums = [...albums, ...extraAlbs];
+    }
+
+    const seenAlbTitles = new Set<string>();
+    albums = albums
+      .filter((a: any) => {
+        if (!a || !a.title) return false;
+        const k = String(a.title).toLowerCase().trim();
+        if (seenAlbTitles.has(k)) return false;
+        seenAlbTitles.add(k);
+        return true;
+      })
+      .sort((a: any, b: any) => {
+        const yA = a.releaseDate ? new Date(a.releaseDate).getTime() : 0;
+        const yB = b.releaseDate ? new Date(b.releaseDate).getTime() : 0;
+        return yB - yA;
+      });
+
+    const years = albums
+      .map((a: any) => (a.releaseDate ? new Date(a.releaseDate).getFullYear() : NaN))
+      .filter((y: number) => !isNaN(y) && y > 1940 && y <= new Date().getFullYear());
+    const catalogDebut = years.length > 0 ? String(Math.min(...years)) : '2014';
+
+    let biography = `${artistName} is a standout ${artistGenre} artist whose catalog spans chart-topping anthems, acclaimed albums, and essential deep cuts.`;
+    let age = 'Active Artist';
+    let debutYear = catalogDebut;
+    let origin = 'International';
+
+    try {
+      const wikiRes = await fetchJsonWithTimeout(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(artistName.replace(/\s+/g, '_'))}`,
+        2200
+      ).catch(() => null);
+      if (wikiRes?.extract && wikiRes.type !== 'disambiguation') {
+        biography = String(wikiRes.extract);
+        const curY = new Date().getFullYear();
+        const bMatch = biography.match(/\bborn\b[^)]*?(\b19\d{2}\b|\b200\d\b)/i);
+        if (bMatch?.[1]) {
+          age = `${curY - parseInt(bMatch[1], 10)} years old (Born ${bMatch[1]})`;
+        }
+      }
+    } catch {}
+
+    try {
+      const bioPrompt = `Return ONLY valid JSON for artist "${artistName}" (${artistGenre}):
+{"biography":"3-4 sentence artist biography","age":"Age & birth year OR band formation year","debutYear":"4-digit debut year","origin":"City/Country"}`;
+      const { text: aiBio } = await generateMultiTierAiText(bioPrompt, undefined, 2500);
+      if (aiBio) {
+        const parsed = extractJsonFromText(aiBio);
+        if (parsed) {
+          biography = String(parsed.biography || biography);
+          age = String(parsed.age || age);
+          debutYear = String(parsed.debutYear || debutYear);
+          origin = String(parsed.origin || origin);
+        }
+      }
+    } catch {}
 
     const thumb = topSongs[0]?.artworkUrl || albums[0]?.artworkUrl || '';
     return jsonResponse({
@@ -1334,12 +1444,22 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
         name: artistName,
         genre: artistGenre,
         artworkUrl: thumb,
+        biography,
+        age,
+        debutYear,
+        origin,
       },
       name: artistName,
       artistId: resolvedId,
+      biography,
+      age,
+      debutYear,
+      origin,
       thumbnails: thumb ? [{ url: thumb, width: 600, height: 600 }] : [],
       topSongs,
+      allSongs: topSongs,
       albums,
+      allAlbums: albums,
     });
   }
 
@@ -1450,16 +1570,23 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
 
   // 14. Device Sync (/api/sync/*)
   if (path === '/api/sync/create' && method === 'POST') {
-    const pin = String(Math.floor(1000 + Math.random() * 9000));
-    localSyncStore.set(pin, bodyData?.data || {});
+    const pin = String(Math.floor(100000 + Math.random() * 900000));
+    const syncPayload = bodyData?.data || bodyData || {};
+    localSyncStore.set(pin, syncPayload);
     try {
-      localStorage.setItem(`sync_pin_${pin}`, JSON.stringify(bodyData?.data || {}));
+      localStorage.setItem(`sync_pin_${pin}`, JSON.stringify(syncPayload));
     } catch {}
-    return jsonResponse({ pin });
+    return jsonResponse({ code: pin, pin });
   }
 
-  if (path === '/api/sync/fetch' && method === 'POST') {
-    const pin = String(bodyData?.pin || '').trim();
+  if (
+    (path === '/api/sync/fetch' && method === 'POST') ||
+    (path.startsWith('/api/sync/') && method === 'GET')
+  ) {
+    const pin =
+      method === 'GET'
+        ? decodeURIComponent(path.replace('/api/sync/', '')).trim()
+        : String(bodyData?.pin || bodyData?.code || '').trim();
     let data = localSyncStore.get(pin);
     if (!data) {
       try {
@@ -1469,14 +1596,18 @@ Return ONLY a JSON array of strings ["Song Title - Artist Name", ...].`,
     }
     if (!data) return jsonResponse({ error: 'That code expired or never existed.' }, 404);
     localSyncStore.delete(pin);
-    localStorage.removeItem(`sync_pin_${pin}`);
+    try {
+      localStorage.removeItem(`sync_pin_${pin}`);
+    } catch {}
     return jsonResponse({ data });
   }
 
   if (path === '/api/sync/deactivate' && method === 'POST') {
-    const pin = String(bodyData?.pin || '').trim();
+    const pin = String(bodyData?.pin || bodyData?.code || '').trim();
     localSyncStore.delete(pin);
-    localStorage.removeItem(`sync_pin_${pin}`);
+    try {
+      localStorage.removeItem(`sync_pin_${pin}`);
+    } catch {}
     return jsonResponse({ success: true });
   }
 

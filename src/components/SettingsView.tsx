@@ -736,7 +736,7 @@ export default function SettingsView({
                 </p>
               </div>
               <a
-                href="https://docs.google.com/uc?export=download&id=1H0XnBG7upkyXYVvAo0lSi2gimftIK_RI"
+                href="https://docs.google.com/uc?export=download&id=1eE9M0_SXVbgZ9_BdpBPiJqySA2UlDKXP"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:opacity-90 text-white text-xs font-semibold shrink-0 transition-colors shadow-sm"
@@ -788,7 +788,7 @@ export default function SettingsView({
                   • <strong className="text-[var(--text-primary)]">Remembers Where You Left Off:</strong> Close the tab mid-chorus and come back tomorrow—your song will be waiting at that exact second.
                 </p>
                 <p className="text-[var(--text-secondary)]">
-                  • <strong className="text-[var(--text-primary)]">5-Minute Fresh Picks:</strong> Your Explore page updates every 5 minutes around your vibe, and reloading the page keeps your exact same session going.
+                  • <strong className="text-[var(--text-primary)]">Daily Fresh Picks:</strong> Your Explore page refreshes every 24 hours around your vibe, and reloading the page keeps your exact same session going.
                 </p>
                 <p className="text-[var(--text-secondary)]">
                   • <strong className="text-[var(--text-primary)]">Skip Detection:</strong> Bail on a song before 30 seconds and we'll call you out with a "RAGE-SKIPPED" badge in your receipt above.

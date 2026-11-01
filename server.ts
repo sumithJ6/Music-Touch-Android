@@ -559,32 +559,35 @@ app.post("/api/auth/delete", (req, res) => {
 const activeSyncs = new Map<string, any>();
 
 app.post("/api/sync/create", (req, res) => {
-  const data = req.body.data;
-  if (!data) return res.status(400).json({ error: "No data provided" });
+  const rawBody = req.body || {};
+  const data = rawBody.data || rawBody;
+  if (!data || typeof data !== 'object') {
+    return res.status(400).json({ error: "No data provided" });
+  }
   // Strip any sensitive session/pin fields from synced profile
   const safeData = { ...data };
   if (safeData.userProfile) {
     const { pin, pinHash, ...restProfile } = safeData.userProfile;
     safeData.userProfile = restProfile;
   }
-  let pin = "";
-  for (let i = 0; i < 4; i++) {
-    pin += crypto.randomInt(0, 10).toString();
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += crypto.randomInt(0, 10).toString();
   }
-  activeSyncs.set(pin, safeData);
+  activeSyncs.set(code, safeData);
   setTimeout(() => {
-    activeSyncs.delete(pin);
-  }, 5 * 60 * 1000); // 5 minute expiry
-  res.json({ pin });
+    activeSyncs.delete(code);
+  }, 10 * 60 * 1000); // 10 minute expiry
+  res.json({ code, pin: code });
 });
 
 app.post("/api/sync/fetch", (req, res) => {
-  const pin = (req.body.pin || '').trim();
-  if (!pin) return res.status(400).json({ error: "No PIN provided" });
+  const pin = String(req.body?.pin || req.body?.code || '').trim();
+  if (!pin) return res.status(400).json({ error: "No code provided" });
 
   const rateKey = `sync:${req.ip}`;
   if (!checkRateLimit(rateKey, 5, 10 * 60 * 1000)) {
-    return res.status(429).json({ error: "Too many invalid PIN attempts. Please wait 10 minutes." });
+    return res.status(429).json({ error: "Too many invalid code attempts. Please wait 10 minutes." });
   }
 
   const data = activeSyncs.get(pin);
@@ -597,8 +600,26 @@ app.post("/api/sync/fetch", (req, res) => {
   res.json({ data });
 });
 
+app.get("/api/sync/:code", (req, res) => {
+  const pin = String(req.params.code || '').trim();
+  if (!pin) return res.status(400).json({ error: "No code provided" });
+
+  const rateKey = `sync:${req.ip}`;
+  if (!checkRateLimit(rateKey, 5, 10 * 60 * 1000)) {
+    return res.status(429).json({ error: "Too many invalid code attempts. Please wait 10 minutes." });
+  }
+
+  const data = activeSyncs.get(pin);
+  if (!data) {
+    return res.status(404).json({ error: "Sync session not found or expired" });
+  }
+  activeSyncs.delete(pin);
+  clearRateLimit(rateKey);
+  res.json({ data });
+});
+
 app.post("/api/sync/deactivate", (req, res) => {
-  const pin = (req.body.pin || '').trim();
+  const pin = String(req.body?.pin || req.body?.code || '').trim();
   if (pin) {
     activeSyncs.delete(pin);
   }
@@ -975,7 +996,115 @@ async function resolveArtistIdentity(rawId: string, queryName?: string): Promise
   return { artistId: candidateName, artistName: candidateName, genre: 'Artist', isNumeric: false };
 }
 
-// Enhanced Artist Profile endpoint with Top Songs & Albums
+// Helper to fetch Wikipedia summary and birth/debut info for an artist
+async function fetchArtistBioAndFacts(
+  artistName: string,
+  catalogDebutYear?: string,
+  genre?: string
+): Promise<{
+  biography: string;
+  age: string;
+  debutYear: string;
+  origin: string;
+}> {
+  const cacheKey = `artist_facts_v2:${artistName.toLowerCase()}`;
+  const cached = getCached<{ biography: string; age: string; debutYear: string; origin: string }>(cacheKey);
+  if (cached) return cached;
+
+  let wikiExtract = '';
+  const candidates = [
+    artistName,
+    `${artistName} (musician)`,
+    `${artistName} (singer)`,
+    `${artistName} (band)`
+  ];
+
+  for (const title of candidates) {
+    try {
+      const res = await fetch(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/\s+/g, '_'))}`,
+        { headers: { 'User-Agent': 'MusicTouch/2.0' } }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (
+          data?.extract &&
+          data.type !== 'disambiguation' &&
+          data.extract.length > 60
+        ) {
+          wikiExtract = String(data.extract);
+          break;
+        }
+      }
+    } catch {}
+  }
+
+  // Extract birth year / age from Wikipedia extract if present (e.g., "born February 16, 1990")
+  let extractedAge = '';
+  let extractedDebut = catalogDebutYear || '';
+  const currentYear = new Date().getFullYear();
+
+  if (wikiExtract) {
+    const birthYearMatch =
+      wikiExtract.match(/\bborn\b[^)]*?(\b19\d{2}\b|\b200\d\b)/i) ||
+      wikiExtract.match(/\((\b19\d{2}\b)\s*[–-]/);
+    if (birthYearMatch && birthYearMatch[1]) {
+      const bYear = parseInt(birthYearMatch[1], 10);
+      if (bYear > 1920 && bYear < currentYear - 8) {
+        extractedAge = `${currentYear - bYear} years old (Born ${bYear})`;
+      }
+    }
+    const formedMatch = wikiExtract.match(/\b(formed|founded|active since|debuted)\s+in\s+(\b19\d{2}\b|\b20\d{2}\b)/i);
+    if (formedMatch && formedMatch[2]) {
+      if (!extractedDebut || parseInt(formedMatch[2], 10) < parseInt(extractedDebut, 10)) {
+        extractedDebut = formedMatch[2];
+      }
+      if (!extractedAge) {
+        extractedAge = `Formed in ${formedMatch[2]} (${currentYear - parseInt(formedMatch[2], 10)} yrs active)`;
+      }
+    }
+  }
+
+  // Enrich with AI Musicologist for exact biography, age, debutYear, and origin
+  try {
+    const bioPrompt = `You are a Music Encyclopedia Editor. Provide accurate biographical facts for the recording artist or band "${artistName}" (${genre || 'Music'}).
+${wikiExtract ? `Reference context: ${wikiExtract.slice(0, 500)}` : ''}
+Return ONLY valid JSON with these exact keys:
+{
+  "biography": "A rich, engaging 3-4 sentence biography covering their musical style, breakthrough era, and signature sound (no technical/AI words)",
+  "age": "Exact current age & birth year (e.g. '35 years old (Born 1990)') for solo artists, OR years active (e.g. 'Active Group (Formed 1993)') for bands",
+  "debutYear": "4-digit career or recording debut year (e.g. '2011')",
+  "origin": "City/Country of origin (e.g. 'Toronto, Canada')"
+}`;
+    const { text: aiText } = await generateMultiTierServerAiText(bioPrompt);
+    if (aiText) {
+      const parsed = parseJsonFromAi(aiText);
+      if (parsed && (parsed.biography || parsed.age || parsed.debutYear)) {
+        const result = {
+          biography: String(parsed.biography || wikiExtract || `${artistName} is a standout ${genre || 'recording'} artist known for shaping modern playlists with an unmistakable catalog of hits and deep cuts.`),
+          age: String(parsed.age || extractedAge || 'Prime Era'),
+          debutYear: String(parsed.debutYear || extractedDebut || '2015'),
+          origin: String(parsed.origin || 'Global Stage')
+        };
+        setCached(cacheKey, result, 1000 * 60 * 60 * 12);
+        return result;
+      }
+    }
+  } catch {}
+
+  const fallbackResult = {
+    biography:
+      wikiExtract ||
+      `${artistName} is an influential ${genre || 'music'} artist whose catalog spans chart-topping anthems, fan-favorite albums, and late-night rotation staples.`,
+    age: extractedAge || 'Active Artist',
+    debutYear: extractedDebut || '2014',
+    origin: 'International'
+  };
+  setCached(cacheKey, fallbackResult, 1000 * 60 * 60 * 6);
+  return fallbackResult;
+}
+
+// Enhanced Artist Profile endpoint with Biography, Age, Debut Year, All Albums & All Songs
 app.get("/api/artist/:id", async (req, res) => {
   try {
     const rawId = req.params.id;
@@ -992,8 +1121,8 @@ app.get("/api/artist/:id", async (req, res) => {
     if (resolved.isNumeric) {
       try {
         const [songsRes, albumsRes] = await Promise.all([
-          fetch(`https://itunes.apple.com/lookup?id=${resolved.artistId}&entity=song&limit=25`).catch(() => null),
-          fetch(`https://itunes.apple.com/lookup?id=${resolved.artistId}&entity=album&limit=20`).catch(() => null)
+          fetch(`https://itunes.apple.com/lookup?id=${resolved.artistId}&entity=song&limit=200`).catch(() => null),
+          fetch(`https://itunes.apple.com/lookup?id=${resolved.artistId}&entity=album&limit=100`).catch(() => null)
         ]);
 
         if (songsRes && songsRes.ok) {
@@ -1016,6 +1145,7 @@ app.get("/api/artist/:id", async (req, res) => {
               title: c.collectionName || 'Album',
               artist: c.artistName || artistName,
               artworkUrl: art,
+              trackCount: c.trackCount || 0,
               releaseDate: c.releaseDate,
               year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024'
             };
@@ -1026,48 +1156,111 @@ app.get("/api/artist/:id", async (req, res) => {
       }
     }
 
-    if (topSongs.length === 0) {
-      topSongs = await fetchItunesSearch(artistName, 25).catch(() => []);
+    // Supplement with broader iTunes search so all songs and albums are included
+    const [extraSongs, extraAlbumsRes] = await Promise.all([
+      topSongs.length < 40 ? fetchItunesSearch(artistName, 120).catch(() => []) : Promise.resolve([]),
+      albums.length < 15
+        ? fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(artistName)}&entity=album&limit=80`).catch(() => null)
+        : Promise.resolve(null)
+    ]);
+
+    if (extraSongs.length > 0) {
+      const lowerArtist = artistName.toLowerCase();
+      const matchingExtra = extraSongs.filter((s: any) =>
+        String(s.artist || '').toLowerCase().includes(lowerArtist) ||
+        lowerArtist.includes(String(s.artist || '').toLowerCase())
+      );
+      const combinedSongs = [...topSongs, ...(matchingExtra.length > 0 ? matchingExtra : extraSongs)];
+      const seenSongKeys = new Set<string>();
+      topSongs = combinedSongs.filter((s: any) => {
+        if (!s || !s.title) return false;
+        const key = `${String(s.title).toLowerCase().trim()}`;
+        if (seenSongKeys.has(key)) return false;
+        seenSongKeys.add(key);
+        return true;
+      });
+    } else if (topSongs.length > 0) {
+      const seenSongKeys = new Set<string>();
+      topSongs = topSongs.filter((s: any) => {
+        if (!s || !s.title) return false;
+        const key = `${String(s.title).toLowerCase().trim()}`;
+        if (seenSongKeys.has(key)) return false;
+        seenSongKeys.add(key);
+        return true;
+      });
     }
 
-    if (albums.length === 0) {
+    if (extraAlbumsRes && extraAlbumsRes.ok) {
       try {
-        const alRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(artistName)}&entity=album&limit=15`);
-        if (alRes.ok) {
-          const alData = await alRes.json();
-          albums = (alData.results || []).map((c: any) => {
-            const art = (c.artworkUrl100 || '').replace(/100x100bb/g, '600x600bb');
-            const idStr = c.collectionId ? c.collectionId.toString() : Math.random().toString(36).slice(2, 10);
-            return {
-              id: idStr,
-              albumId: idStr,
-              title: c.collectionName || 'Album',
-              artist: c.artistName || artistName,
-              artworkUrl: art,
-              releaseDate: c.releaseDate,
-              year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024'
-            };
-          });
-        }
+        const alData = await extraAlbumsRes.json();
+        const extraAlbums = (alData.results || []).map((c: any) => {
+          const art = (c.artworkUrl100 || '').replace(/100x100bb/g, '600x600bb');
+          const idStr = c.collectionId ? c.collectionId.toString() : Math.random().toString(36).slice(2, 10);
+          return {
+            id: idStr,
+            albumId: idStr,
+            title: c.collectionName || 'Album',
+            artist: c.artistName || artistName,
+            artworkUrl: art,
+            trackCount: c.trackCount || 0,
+            releaseDate: c.releaseDate,
+            year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024'
+          };
+        });
+        albums = [...albums, ...extraAlbums];
       } catch {}
     }
+
+    // Deduplicate albums by title and sort newest to oldest
+    const seenAlbumTitles = new Set<string>();
+    albums = albums
+      .filter((a: any) => {
+        if (!a || !a.title) return false;
+        const key = String(a.title).toLowerCase().trim();
+        if (seenAlbumTitles.has(key)) return false;
+        seenAlbumTitles.add(key);
+        return true;
+      })
+      .sort((a: any, b: any) => {
+        const yA = a.releaseDate ? new Date(a.releaseDate).getTime() : 0;
+        const yB = b.releaseDate ? new Date(b.releaseDate).getTime() : 0;
+        return yB - yA;
+      });
+
+    // Determine earliest release year from catalog
+    const allYears = albums
+      .map((a: any) => (a.releaseDate ? new Date(a.releaseDate).getFullYear() : NaN))
+      .filter((y: number) => !isNaN(y) && y > 1940 && y <= new Date().getFullYear());
+    const earliestCatalogYear = allYears.length > 0 ? String(Math.min(...allYears)) : undefined;
 
     if (!thumbnailUrl) {
       thumbnailUrl = topSongs[0]?.artworkUrl || albums[0]?.artworkUrl || '';
     }
+
+    const facts = await fetchArtistBioAndFacts(artistName, earliestCatalogYear, artistGenre);
 
     res.json({
       artist: {
         id: resolvedArtistId,
         name: artistName,
         genre: artistGenre,
-        artworkUrl: thumbnailUrl
+        artworkUrl: thumbnailUrl,
+        biography: facts.biography,
+        age: facts.age,
+        debutYear: facts.debutYear,
+        origin: facts.origin
       },
       name: artistName,
       artistId: resolvedArtistId,
+      biography: facts.biography,
+      age: facts.age,
+      debutYear: facts.debutYear,
+      origin: facts.origin,
       thumbnails: thumbnailUrl ? [{ url: thumbnailUrl, width: 600, height: 600 }] : [],
       topSongs,
-      albums
+      allSongs: topSongs,
+      albums,
+      allAlbums: albums
     });
   } catch (err) {
     console.error("Artist profile failed", err);
@@ -1077,7 +1270,9 @@ app.get("/api/artist/:id", async (req, res) => {
       artistId: req.params.id,
       thumbnails: [],
       topSongs: [],
-      albums: []
+      allSongs: [],
+      albums: [],
+      allAlbums: []
     });
   }
 });
@@ -1247,6 +1442,8 @@ app.get("/api/song/:id", async (req, res) => {
 app.get("/api/find-playable", async (req, res) => {
   try {
     const rawQuery = (req.query.q as string) || '';
+    const expectedTitle = String(req.query.title || '').trim().toLowerCase();
+    const expectedArtist = String(req.query.artist || '').trim().toLowerCase();
     const fallbackPreview = (req.query.previewUrl as string) || undefined;
     if (!rawQuery.trim()) {
       return res.status(400).json({ error: "Query required" });
@@ -1265,7 +1462,7 @@ app.get("/api/find-playable", async (req, res) => {
     }
 
     const searchQuery = cleanQuery ? `${cleanQuery} official audio` : 'audio';
-    const cacheKey = `playable_v3:${searchQuery.toLowerCase()}`;
+    const cacheKey = `playable_v4:${searchQuery.toLowerCase()}:${expectedTitle}:${expectedArtist}`;
     const cachedVideos = getCached<string[]>(cacheKey);
     if (cachedVideos && cachedVideos.length > 0) {
       return res.json({
@@ -1279,10 +1476,33 @@ app.get("/api/find-playable", async (req, res) => {
 
     const r = await ytSearch(searchQuery);
     const allVideos = Array.isArray(r?.videos) ? r.videos : [];
-    // Prefer full-length songs (between 60s and 720s) over 30s shorts or multi-hour streams
-    const fullLength = allVideos.filter((v: any) => v.seconds >= 60 && v.seconds <= 720);
-    const ordered = fullLength.length > 0 ? [...fullLength, ...allVideos] : allVideos;
-    const videos = Array.from(new Set(ordered.slice(0, 6).map((v: any) => v.videoId).filter(Boolean)));
+
+    // Score videos against the player's authoritative track title and artist
+    const scoredVideos = allVideos.map((v: any, idx: number) => {
+      const vTitle = String(v?.title || '').toLowerCase();
+      const vAuthor = String(v?.author?.name || '').toLowerCase();
+      let score = 50 - idx * 3;
+
+      if (v.seconds >= 60 && v.seconds <= 600) score += 40;
+      else if (v.seconds < 45 || v.seconds > 900) score -= 60;
+
+      if (expectedTitle && vTitle.includes(expectedTitle)) score += 60;
+      if (expectedArtist && (vTitle.includes(expectedArtist) || vAuthor.includes(expectedArtist))) {
+        score += 55;
+      }
+      if (/\b(official audio|official video|topic|vevo|official lyric)\b/i.test(`${vTitle} ${vAuthor}`)) {
+        score += 25;
+      }
+      if (/\b(karaoke|8-bit|reaction|cover by|tutorial|ringtone)\b/i.test(vTitle)) {
+        score -= 80;
+      }
+      return { videoId: v?.videoId, score };
+    });
+
+    scoredVideos.sort((a: any, b: any) => b.score - a.score);
+    const videos = Array.from(
+      new Set(scoredVideos.slice(0, 6).map((v: any) => v.videoId).filter(Boolean))
+    );
 
     if (videos.length > 0) {
       setCached(cacheKey, videos, 1000 * 60 * 60 * 4);

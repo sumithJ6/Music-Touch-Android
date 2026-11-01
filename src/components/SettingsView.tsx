@@ -1,1227 +1,820 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  Compass,
-  Shield,
-  Database,
-  Trash2,
-  ShieldCheck,
-  PieChart,
-  Settings,
-  Repeat,
-  Clock,
-  Play,
-  CheckCircle2,
-  History,
-  BrainCircuit,
+  X,
   User,
-  Smartphone,
+  Shield,
+  Activity,
+  Trash2,
+  Play,
   Sliders,
-  RefreshCw,
-  Server,
   Key,
+  HelpCircle,
+  Mail,
+  Check,
+  Smartphone,
+  Clock,
+  SkipForward,
+  CheckCircle2,
+  Database,
+  Sparkles,
   Download,
+  Sun,
+  Moon
 } from 'lucide-react';
-import { PlayActivityInfo, YTSong } from '../types';
-import { getArtistName, cleanSongTitle } from '../utils';
-import { StorageService } from '../services/storage';
-
-const ANDROID_APK_DOWNLOAD_URL = 'https://docs.google.com/uc?export=download&id=1H0XnBG7upkyXYVvAo0lSi2gimftIK_RI';
-
-function formatClockDuration(seconds: number): string {
-  const safe = Math.max(0, Math.round(seconds || 0));
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
-function formatTotalListened(seconds: number): string {
-  const safe = Math.max(0, Math.round(seconds || 0));
-  const hrs = Math.floor(safe / 3600);
-  const mins = Math.floor((safe % 3600) / 60);
-  const secs = safe % 60;
-  if (hrs > 0) return `${hrs}h ${mins}m`;
-  if (mins > 0) return `${mins}m ${secs}s`;
-  return `${secs}s`;
-}
-
-function formatRelativeTime(timestamp?: number): string {
-  if (!timestamp || isNaN(timestamp)) return 'Just now';
-  const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (diffSec < 45) return 'Just now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDays = Math.floor(diffHr / 24);
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
+import { getCustomConfig, saveCustomConfig } from '../config';
+import { ActivityEntry } from '../App';
 
 interface SettingsViewProps {
-  exploreConfig?: { isBlank: boolean; bgUrl: string; bgColor: string; showRecommendations: boolean };
-  setExploreConfig?: (config: any) => void;
-  aiEnabled: boolean;
-  setAiEnabled: (enabled: boolean) => void;
-  autoQueueEnabled?: boolean;
-  setAutoQueueEnabled?: (enabled: boolean) => void;
-  sleepSecondsLeft: number | null;
-  sleepTimerOption: number;
-  handleSetSleepTimer: (mins: number) => void;
-  onClearHistory: () => void;
-  onClearPlaylists: () => void;
-  onClearCache?: () => void;
-  showToast: (msg: string) => void;
-  activityLog: PlayActivityInfo[];
-  currentTrack?: YTSong | null;
+  isOpen: boolean;
+  onClose: () => void;
+  user: any;
+  onOpenAuth: () => void;
+  onOpenSync: () => void;
+  onLogout: () => void;
+  activityHistory: ActivityEntry[];
+  onClearActivity: () => void;
+  onPlayTrack: (track: any) => void;
+  currentTrack?: any;
   isPlaying?: boolean;
-  onPlayTrack?: (track: YTSong) => void;
-  privacyMode?: boolean;
-  setPrivacyMode?: (enabled: boolean) => void;
-  userProfile?: any | null;
-  onSaveProfile?: (profile: any) => void;
-  onOpenAuthModal?: () => void;
-  onOpenSyncModal?: () => void;
-  activeDevices?: string[];
-  handedness?: 'right' | 'left';
-  onSetHandedness?: (mode: 'right' | 'left') => void;
+  privacyMode: boolean;
+  onTogglePrivacyMode: (enabled: boolean) => void;
+  onClearAllStorage: () => void;
+  likedSongsCount: number;
+  playlistsCount: number;
+  onShowToast: (msg: string) => void;
+  themeMode: 'light' | 'dark';
+  onSetThemeMode: (mode: 'light' | 'dark') => void;
 }
 
-export function SettingsView({
-  exploreConfig,
-  setExploreConfig,
-  aiEnabled,
-  setAiEnabled,
-  autoQueueEnabled = true,
-  setAutoQueueEnabled,
-  sleepSecondsLeft,
-  sleepTimerOption,
-  handleSetSleepTimer,
-  onClearHistory,
-  onClearPlaylists,
-  onClearCache,
-  showToast,
-  activityLog,
+export default function SettingsView({
+  isOpen,
+  onClose,
+  user,
+  onOpenAuth,
+  onOpenSync,
+  onLogout,
+  activityHistory,
+  onClearActivity,
+  onPlayTrack,
   currentTrack,
   isPlaying,
-  onPlayTrack,
   privacyMode,
-  setPrivacyMode,
-  userProfile,
-  onSaveProfile,
-  onOpenAuthModal,
-  onOpenSyncModal,
-  activeDevices,
-  handedness = 'right',
-  onSetHandedness,
+  onTogglePrivacyMode,
+  onClearAllStorage,
+  likedSongsCount,
+  playlistsCount,
+  onShowToast,
+  themeMode,
+  onSetThemeMode
 }: SettingsViewProps) {
-  const [showCustomTimerInput, setShowCustomTimerInput] = React.useState(false);
-  const [customTimerValue, setCustomTimerValue] = React.useState('');
+  const initialConfig = getCustomConfig();
 
-  const [cacheSize, setCacheSize] = React.useState<string>('0.0 MB');
-  const [cachedTracks, setCachedTracks] = React.useState<number>(0);
-  const [syncedDevices, setSyncedDevices] = React.useState<number>(1);
-  const [analyticsEnabled, setAnalyticsEnabled] = React.useState<boolean>(
-    localStorage.getItem('analytics_enabled') !== 'false'
+  const [audioQuality, setAudioQuality] = useState<'high' | 'normal' | 'data-saver'>(
+    initialConfig.audioQuality || 'high'
   );
+  const [crossfadeSeconds, setCrossfadeSeconds] = useState<number>(
+    initialConfig.crossfadeSeconds ?? 3
+  );
+  const [crashLogs, setCrashLogs] = useState<boolean>(initialConfig.crashLogs ?? false);
 
-  // BYOK (Bring Your Own Keys) state for YouTube Data API, Invidious Instance, and Custom Server Endpoint
-  const initialByok = React.useMemo(() => StorageService.getByokConfigSync(), []);
-  const [youtubeApiKey, setYoutubeApiKey] = React.useState<string>(initialByok.youtubeApiKey || '');
-  const [invidiousUrl, setInvidiousUrl] = React.useState<string>(initialByok.invidiousUrl || '');
-  const [customServerUrl, setCustomServerUrl] = React.useState<string>(initialByok.customServerUrl || '');
+  const [youtubeApiKey, setYoutubeApiKey] = useState(initialConfig.youtubeApiKey || '');
+  const [invidiousInstance, setInvidiousInstance] = useState(initialConfig.invidiousInstance || '');
+  const [customApiUrl, setCustomApiUrl] = useState(initialConfig.customApiUrl || '');
+  const [aiProvider, setAiProvider] = useState<
+    'nvidia' | 'openai' | 'gemini' | 'groq' | 'openrouter' | 'custom'
+  >(initialConfig.aiProvider || 'nvidia');
+  const [aiApiKey, setAiApiKey] = useState(initialConfig.aiApiKey || '');
+  const [aiModel, setAiModel] = useState(initialConfig.aiModel || '');
+  const [aiEndpoint, setAiEndpoint] = useState(initialConfig.aiEndpoint || '');
 
-  const handleSaveByokInfrastructure = async () => {
-    const cfg = {
-      youtubeApiKey: youtubeApiKey.trim(),
-      invidiousUrl: invidiousUrl.trim(),
-      customServerUrl: customServerUrl.trim(),
-    };
-    await StorageService.setByokConfig(cfg);
-    showToast('On-device BYOK endpoints & keys saved to IndexedDB.');
+  const [activeHelpModal, setActiveHelpModal] = useState<'faq' | 'Shortcuts' | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+
+  if (!isOpen) return null;
+
+  const handleSaveEngineConfig = () => {
+    saveCustomConfig({
+      youtubeApiKey,
+      invidiousInstance,
+      customApiUrl,
+      aiProvider,
+      aiApiKey,
+      aiModel,
+      aiEndpoint,
+      audioQuality,
+      crossfadeSeconds,
+      crashLogs
+    });
+    onShowToast('Saved! Even if you barely touched anything.');
   };
 
-  const handleClearByokInfrastructure = async () => {
+  const handleResetEngineConfig = () => {
     setYoutubeApiKey('');
-    setInvidiousUrl('');
-    setCustomServerUrl('');
-    await StorageService.setByokConfig({});
-    showToast('Cleared custom BYOK infrastructure keys.');
+    setInvidiousInstance('');
+    setCustomApiUrl('');
+    setAiProvider('nvidia');
+    setAiApiKey('');
+    setAiModel('');
+    setAiEndpoint('');
+    saveCustomConfig({
+      youtubeApiKey: '',
+      invidiousInstance: '',
+      customApiUrl: '',
+      aiProvider: 'nvidia',
+      aiApiKey: '',
+      aiModel: '',
+      aiEndpoint: '',
+      audioQuality,
+      crossfadeSeconds,
+      crashLogs
+    });
+    onShowToast('Back to factory defaults. Crisis averted.');
   };
 
-  const fetchStorageData = () => {
-    if (navigator.storage && navigator.storage.estimate) {
-      navigator.storage.estimate().then(estimate => {
-        if (estimate.usage !== undefined) {
-          setCacheSize((estimate.usage / (1024 * 1024)).toFixed(1) + ' MB');
-        }
-      });
-    }
-    if ('caches' in window) {
-      caches.open('audio-cache').then(cache => {
-        cache.keys().then(keys => {
-          setCachedTracks(keys.length);
-        });
-      });
-    }
-    setSyncedDevices(activeDevices && activeDevices.length > 0 ? activeDevices.length : 1);
+  const formatDuration = (sec: number) => {
+    if (!sec || isNaN(sec)) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  React.useEffect(() => {
-    fetchStorageData();
-  }, [activeDevices, activityLog?.length]);
-
-  const toggleAnalytics = () => {
-    const newState = !analyticsEnabled;
-    setAnalyticsEnabled(newState);
-    localStorage.setItem('analytics_enabled', newState.toString());
-    showToast(newState ? 'Anonymous usage analytics enabled' : 'Anonymous usage analytics disabled');
+  const formatRelativeTime = (ts: number) => {
+    if (!ts) return 'Recently';
+    const diffSec = Math.floor((Date.now() - ts) / 1000);
+    if (diffSec < 60) return 'Just now';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    return `${Math.floor(diffSec / 86400)}d ago`;
   };
 
-  const [streamingQuality, setStreamingQuality] = React.useState(
-    localStorage.getItem('streamingQuality') || 'hd1080'
+  const totalListenedSeconds = activityHistory.reduce(
+    (acc, item) => acc + (item.playedDuration || 0),
+    0
   );
-
-  const [aiProvider, setAiProvider] = React.useState<'nvidia' | 'openai' | 'gemini' | 'groq' | 'openrouter' | 'custom'>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('userAiConfig') || '{}');
-      return saved.provider || 'nvidia';
-    } catch {
-      return 'nvidia';
-    }
-  });
-  const [aiApiKey, setAiApiKey] = React.useState<string>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('userAiConfig') || '{}');
-      return saved.apiKey || '';
-    } catch {
-      return '';
-    }
-  });
-  const [aiModel, setAiModel] = React.useState<string>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('userAiConfig') || '{}');
-      return saved.model || '';
-    } catch {
-      return '';
-    }
-  });
-  const [aiCustomEndpoint, setAiCustomEndpoint] = React.useState<string>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('userAiConfig') || '{}');
-      return saved.customEndpoint || '';
-    } catch {
-      return '';
-    }
-  });
-
-  React.useEffect(() => {
-    let mounted = true;
-    StorageService.getUserAiConfig().then(cfg => {
-      if (!mounted || !cfg) return;
-      if (cfg.provider) setAiProvider(cfg.provider);
-      if (cfg.apiKey) setAiApiKey(cfg.apiKey);
-      if (cfg.model) setAiModel(cfg.model);
-      if (cfg.customEndpoint) setAiCustomEndpoint(cfg.customEndpoint);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const handleSaveAiConfig = async () => {
-    const cleanKey = aiApiKey.trim();
-    if (!cleanKey) {
-      await StorageService.setUserAiConfig(null);
-      showToast('User AI API key removed. Using autonomous 3-tier AI cascade (NVIDIA NIM → DeepSeek-V3 → iTunes).');
-      return;
-    }
-    await StorageService.setUserAiConfig({
-      provider: aiProvider,
-      apiKey: cleanKey,
-      model: aiModel.trim(),
-      customEndpoint: aiCustomEndpoint.trim(),
-    });
-    showToast(`Saved ${aiProvider.toUpperCase()} BYOK key to localStorage & IndexedDB.`);
-  };
-
-  const [isEditingProfile, setIsEditingProfile] = React.useState(false);
-  const [editName, setEditName] = React.useState('');
-  const [editUsername, setEditUsername] = React.useState('');
-  const [editOldPin, setEditOldPin] = React.useState('');
-  const [editNewPin, setEditNewPin] = React.useState('');
-  const [isUpdating, setIsUpdating] = React.useState(false);
-  const [showDeleteModal, setShowDeleteModal] = React.useState(false);
-  const [deletePinInput, setDeletePinInput] = React.useState('');
-  const [deleteError, setDeleteError] = React.useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = React.useState(false);
-
-  React.useEffect(() => {
-    if (userProfile && isEditingProfile) {
-      setEditName(userProfile.fullName || '');
-      setEditUsername(userProfile.username || '');
-      setEditOldPin('');
-      setEditNewPin('');
-    }
-  }, [userProfile, isEditingProfile]);
-
-  const handleUpdateProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!userProfile) return;
-    setIsUpdating(true);
-    try {
-      const payload: any = {
-        username: userProfile.username,
-        pin: userProfile.pin,
-        sessionToken: userProfile.sessionToken,
-      };
-      if (editName.trim() !== (userProfile.fullName || '')) {
-        payload.newFullName = editName.trim();
-        payload.newName = editName.trim();
-      }
-      if (editUsername.trim() !== userProfile.username) {
-        payload.newUsername = editUsername.trim();
-      }
-      if (editOldPin && editNewPin) {
-        payload.oldPin = editOldPin;
-        payload.newPin = editNewPin;
-      }
-      const res = await fetch('/api/auth/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        showToast(data.message);
-        if (onSaveProfile) {
-          onSaveProfile(data.userProfile);
-        }
-        setIsEditingProfile(false);
-      } else {
-        showToast(data.error || 'Failed to update profile');
-      }
-    } catch {
-      showToast('Profile update failed');
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
-  const openDeleteModal = () => {
-    setDeletePinInput('');
-    setDeleteError(null);
-    setShowDeleteModal(true);
-  };
-
-  const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!userProfile) return;
-    if (!deletePinInput || deletePinInput.length !== 4) {
-      setDeleteError('Please enter your 4-digit security PIN to confirm.');
-      return;
-    }
-    if (userProfile.pin && deletePinInput !== userProfile.pin) {
-      setDeleteError('Incorrect 4-digit PIN.');
-      return;
-    }
-    setIsDeleting(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch('/api/auth/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: userProfile.username, pin: deletePinInput }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setDeleteError(data.error || 'Incorrect 4-digit PIN.');
-        setIsDeleting(false);
-        return;
-      }
-    } catch {}
-    localStorage.removeItem('userProfile');
-    localStorage.removeItem('followedArtists');
-    localStorage.removeItem('user_activity_log');
-    window.dispatchEvent(new Event('followedArtistsUpdated'));
-    if (onSaveProfile) onSaveProfile(null);
-    setShowDeleteModal(false);
-    setIsDeleting(false);
-    showToast('Account deleted successfully.');
-  };
-
-  const handleQualityChange = (quality: string) => {
-    setStreamingQuality(quality);
-    localStorage.setItem('streamingQuality', quality);
-    showToast(
-      `Streaming quality set to ${
-        quality === 'hd1080' ? 'Highest' : quality === 'large' ? 'Medium' : 'Data Saver'
-      }.`
-    );
-  };
-
-  const effectiveAutoQueue = setAutoQueueEnabled ? autoQueueEnabled : aiEnabled;
-  const handleToggleAutoQueue = (checked: boolean) => {
-    if (setAutoQueueEnabled) {
-      setAutoQueueEnabled(checked);
-    }
-    setAiEnabled(checked);
-    showToast(checked ? 'Auto-Queue / Continuous Play enabled' : 'Auto-Queue / Continuous Play disabled');
-  };
+  const completedCount = activityHistory.filter(item => !item.skipped).length;
 
   return (
-    <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-6 pb-32">
-      <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in duration-150">
-        <div className="border-b border-white/[0.08] pb-4 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-3 sm:p-6">
+      <div className="bg-[var(--surface-raised)] border border-[var(--border-str)] rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden text-[var(--text-primary)]">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--surface-base)]">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2.5 select-none">
-              <Settings className="w-5 h-5 text-[var(--accent)]" />
-              System & Engine Configuration
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Autonomous on-device playback engine, BYOK endpoints, IndexedDB storage, and activity telemetry.
+            <div className="flex items-center space-x-2">
+              <h2 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
+                Knobs, Switches & Evidence
+              </h2>
+              <span className="px-2 py-0.5 text-[10px] font-mono uppercase bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30 rounded font-semibold">
+                v5.0
+              </span>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Change the vibe, inspect your questionable listening habits, or tweak the nerd knobs
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-sm bg-[#18181b] border border-white/[0.08] text-[11px] font-mono text-[var(--accent)] tabular-nums">
-            ON-DEVICE v5.0
-          </span>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {/* MOBILE APPLICATIONS DOWNLOAD & ROADMAP */}
-        <div className="bg-[#18181b] border border-white/[0.08] rounded-md p-4 sm:p-5 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-sm bg-[var(--accent)]/15 border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)] shrink-0 mt-0.5">
-                <Smartphone className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-[var(--text-primary)] font-bold text-sm sm:text-base tracking-tight">
-                  Mobile Applications (Android &amp; iOS)
-                </h3>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                  Download the Android application directly below. The Google Play Store ready version is currently in progress, and the iOS application is in active development.
-                </p>
-              </div>
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+          {/* 0. Appearance / Theme Switcher */}
+          <section className="space-y-3">
+            <div className="flex items-center space-x-2 text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+              <Sun className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>Look & Feel (Pick Your Aesthetic)</span>
             </div>
-            <a
-              href={ANDROID_APK_DOWNLOAD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-sm bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold transition duration-150 shrink-0"
-            >
-              <Download className="w-4 h-4" />
-              <span>Download Android App</span>
-            </a>
-          </div>
-          <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
-            <span>Android Direct APK: Available Now</span>
-            <span aria-hidden="true">·</span>
-            <span>Google Play Store Version: In Progress</span>
-            <span aria-hidden="true">·</span>
-            <span>iOS App: In Development</span>
-          </div>
-        </div>
 
-        {/* ACCOUNT PROFILE & P2P DEVICE SYNC */}
-        <div className="bg-[#18181b] border border-white/[0.08] rounded-md p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <h3 className="text-[var(--text-primary)] font-bold text-sm sm:text-base flex items-center gap-2">
-                <User className="w-4 h-4 text-[var(--accent)]" />
-                Account Profile &amp; P2P Device Sync
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {userProfile ? `Signed in locally as @${userProfile.username}` : 'Optional local profile for P2P state transfer.'}
-              </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                onClick={() => {
+                  onSetThemeMode('light');
+                  onShowToast('Switched to Almost White & Emerald Green');
+                }}
+                className={`p-4 rounded-xl border text-left transition-all flex items-center justify-between ${
+                  themeMode === 'light'
+                    ? 'bg-[var(--accent)]/10 border-[var(--accent)] shadow-sm'
+                    : 'bg-[var(--surface-base)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#f6faf7] border border-[#10b981]/40 flex items-center justify-center shrink-0">
+                    <Sun className="w-5 h-5 text-[#10b981]" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-[var(--text-primary)]">Almost White & Green</p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Crisp daylight mint for people who touch grass
+                    </p>
+                  </div>
+                </div>
+                {themeMode === 'light' && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--accent)] text-white text-[10px] font-mono uppercase font-semibold">
+                    Active
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => {
+                  onSetThemeMode('dark');
+                  onShowToast('Switched to Dark Black & Orange');
+                }}
+                className={`p-4 rounded-xl border text-left transition-all flex items-center justify-between ${
+                  themeMode === 'dark'
+                    ? 'bg-[var(--accent)]/10 border-[var(--accent)] shadow-sm'
+                    : 'bg-[var(--surface-base)] border-[var(--border-subtle)] hover:border-[var(--border-str)]'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#121214] border border-[#e56b38]/50 flex items-center justify-center shrink-0">
+                    <Moon className="w-5 h-5 text-[#e56b38]" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-[var(--text-primary)]">Dark Mode (Black & Orange)</p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      3 AM studio cave mode for nocturnal creatures
+                    </p>
+                  </div>
+                </div>
+                {themeMode === 'dark' && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--accent)] text-white text-[10px] font-mono uppercase font-semibold">
+                    Active
+                  </span>
+                )}
+              </button>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {onOpenSyncModal && (
+          </section>
+
+          {/* 1. Account & Device Handoff */}
+          <section className="space-y-3">
+            <div className="flex items-center space-x-2 text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+              <User className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>Who Are You & Where Are Your Songs</span>
+            </div>
+
+            <div className="bg-[var(--surface-base)] border border-[var(--border-subtle)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center space-x-3.5">
+                <div className="w-11 h-11 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--accent)] font-bold text-lg">
+                  {user ? user.username[0].toUpperCase() : 'G'}
+                </div>
+                <div>
+                  <p className="font-semibold text-[var(--text-primary)] text-sm">
+                    {user ? user.username : 'Mystery Listener (No Account Needed)'}
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {user
+                      ? 'Locked with your 4-digit secret code'
+                      : `${likedSongsCount} liked songs • ${playlistsCount} playlists saved right here`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2">
                 <button
-                  onClick={onOpenSyncModal}
-                  className="px-3 py-1.5 bg-[#121214] hover:bg-[#222226] border border-white/[0.08] text-[var(--text-primary)] text-xs font-bold rounded-sm transition duration-150 cursor-pointer"
+                  onClick={onOpenSync}
+                  className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] hover:opacity-90 text-xs font-medium text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center space-x-1.5 transition-colors"
                 >
-                  P2P Sync
+                  <Smartphone className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>Beam to Another Device</span>
+                </button>
+                {user ? (
+                  <button
+                    onClick={onLogout}
+                    className="px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-xs font-medium text-red-500 border border-red-500/20 transition-colors"
+                  >
+                    Sign Out
+                  </button>
+                ) : (
+                  <button
+                    onClick={onOpenAuth}
+                    className="px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:opacity-90 text-xs font-semibold text-white transition-colors"
+                  >
+                    Lock With a PIN
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* 2. Prominent My Activity Section */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2 text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+                <Activity className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <span>Your Listening Receipt ({activityHistory.length})</span>
+              </div>
+              {activityHistory.length > 0 && (
+                <button
+                  onClick={onClearActivity}
+                  className="text-xs font-mono text-red-500 hover:opacity-80 flex items-center space-x-1"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Shred the Evidence</span>
                 </button>
               )}
-              {onOpenAuthModal && (
-                <button
-                  onClick={onOpenAuthModal}
-                  className="px-3.5 py-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold rounded-sm transition duration-150 cursor-pointer"
-                >
-                  {userProfile ? 'Switch Account' : 'Create Local PIN'}
-                </button>
-              )}
             </div>
-          </div>
 
-          {userProfile && (
-            <div className="pt-3 border-t border-white/[0.08]">
-              {!isEditingProfile ? (
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="text-xs text-[var(--text-secondary)]">
-                    Name: <strong className="text-[var(--text-primary)]">{userProfile.fullName || 'Anonymous'}</strong>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setIsEditingProfile(true)}
-                      className="px-3 py-1 bg-[#121214] border border-white/[0.08] rounded-sm text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent)] transition duration-150 cursor-pointer"
-                    >
-                      Edit Profile
-                    </button>
-                    <button
-                      onClick={openDeleteModal}
-                      className="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-400 rounded-sm text-xs font-bold hover:bg-red-500/20 transition duration-150 cursor-pointer"
-                    >
-                      Delete
-                    </button>
-                  </div>
+            <div className="bg-[var(--surface-base)] border border-[var(--border-subtle)] rounded-xl p-4 space-y-4">
+              {/* Summary Metrics */}
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg p-3">
+                  <p className="text-[10px] font-mono uppercase text-[var(--text-secondary)]">Songs Played</p>
+                  <p className="text-lg font-bold font-mono text-[var(--text-primary)] mt-0.5">
+                    {activityHistory.length}
+                  </p>
+                </div>
+                <div className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg p-3">
+                  <p className="text-[10px] font-mono uppercase text-[var(--text-secondary)]">Time Spent Vibing</p>
+                  <p className="text-lg font-bold font-mono text-[var(--accent)] mt-0.5">
+                    {Math.floor(totalListenedSeconds / 60)}m {totalListenedSeconds % 60}s
+                  </p>
+                </div>
+                <div className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg p-3">
+                  <p className="text-[10px] font-mono uppercase text-[var(--text-secondary)]">Attention Span</p>
+                  <p className="text-lg font-bold font-mono text-emerald-500 mt-0.5">
+                    {activityHistory.length > 0
+                      ? `${Math.round((completedCount / activityHistory.length) * 100)}%`
+                      : '—'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Activity Track List */}
+              {activityHistory.length === 0 ? (
+                <div className="text-center py-6 text-xs text-[var(--text-secondary)] font-mono">
+                  {privacyMode
+                    ? 'Guilty Pleasure Mode is on. Your secrets are safe with nobody.'
+                    : 'Suspiciously quiet in here. Go play a song so we have something to judge.'}
                 </div>
               ) : (
-                <form onSubmit={handleUpdateProfile} className="space-y-3 pt-2">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <input
-                      type="text"
-                      value={editUsername}
-                      onChange={e => setEditUsername(e.target.value.replace(/\s/g, ''))}
-                      placeholder="Username"
-                      className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs text-[var(--text-primary)]"
-                    />
-                    <input
-                      type="text"
-                      value={editName}
-                      onChange={e => setEditName(e.target.value)}
-                      placeholder="Display Name"
-                      className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs text-[var(--text-primary)]"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <input
-                      type="password"
-                      maxLength={4}
-                      inputMode="numeric"
-                      value={editOldPin}
-                      onChange={e => setEditOldPin(e.target.value.replace(/\D/g, ''))}
-                      placeholder="Current 4-digit PIN"
-                      className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs font-mono text-[var(--text-primary)]"
-                    />
-                    <input
-                      type="password"
-                      maxLength={4}
-                      inputMode="numeric"
-                      value={editNewPin}
-                      onChange={e => setEditNewPin(e.target.value.replace(/\D/g, ''))}
-                      placeholder="New 4-digit PIN"
-                      className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs font-mono text-[var(--text-primary)]"
-                    />
-                  </div>
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingProfile(false)}
-                      className="px-3 py-1.5 bg-[#121214] border border-white/[0.08] rounded-sm text-xs font-bold text-[var(--text-secondary)]"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isUpdating}
-                      className="px-4 py-1.5 bg-[var(--accent)] rounded-sm text-xs font-bold text-white"
-                    >
-                      {isUpdating ? 'Saving...' : 'Save'}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          )}
-        </div>
+                <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+                  {activityHistory.slice(0, 25).map((item, idx) => {
+                    const isCurrentlyPlaying = currentTrack?.id === item.id && isPlaying;
+                    const playedSec = item.playedDuration || 0;
+                    const totalSec = item.totalDuration || 180;
+                    const completionPct = Math.min(100, Math.round((playedSec / totalSec) * 100));
 
-        {/* MY ACTIVITY SECTION (Prominent, Real-Time Tracked, Right Below Account Profile) */}
-        <div className="bg-[#18181b] border border-white/[0.08] rounded-md p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <History className="w-4 h-4 text-[var(--accent)]" />
-              <h3 className="text-[var(--text-primary)] font-bold text-base select-none tracking-tight">
-                My Activity
-              </h3>
-              {activityLog && activityLog.length > 0 && (
-                <span className="text-[11px] font-mono text-[var(--text-secondary)] bg-[#222226] border border-white/[0.08] px-2 py-0.5 rounded-sm tabular-nums">
-                  {activityLog.length} {activityLog.length === 1 ? 'track' : 'tracks'}
-                </span>
-              )}
-            </div>
-
-            {activityLog && activityLog.length > 0 && (
-              <button
-                type="button"
-                onClick={onClearHistory}
-                className="px-3 py-1.5 rounded-sm bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-400 text-xs font-bold flex items-center gap-1.5 transition duration-150 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Clear Activity
-              </button>
-            )}
-          </div>
-
-          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-            Real-time listened seconds, total track duration, and skip detection (&lt;30s or &lt;40% completion). Tap any artwork to replay immediately.
-          </p>
-
-          {activityLog && activityLog.length > 0 && (() => {
-            const totalSecondsListened = activityLog.reduce(
-              (sum, item) => sum + Math.max(0, Math.round(item.playedDuration || 0)),
-              0
-            );
-            const completedCount = activityLog.filter(item => !item.skipped).length;
-            const completionRate = Math.round((completedCount / activityLog.length) * 100);
-            return (
-              <div className="grid grid-cols-3 gap-2.5 tabular-nums">
-                <div className="bg-[#121214] border border-white/[0.08] p-3 rounded-md">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    Tracks Logged
-                  </div>
-                  <div className="text-lg sm:text-xl font-bold text-[var(--text-primary)] mt-0.5 font-mono tabular-nums">
-                    {activityLog.length}
-                  </div>
-                </div>
-                <div className="bg-[#121214] border border-white/[0.08] p-3 rounded-md">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    Time Listened
-                  </div>
-                  <div className="text-lg sm:text-xl font-bold text-[var(--text-primary)] mt-0.5 font-mono tabular-nums">
-                    {formatTotalListened(totalSecondsListened)}
-                  </div>
-                </div>
-                <div className="bg-[#121214] border border-white/[0.08] p-3 rounded-md">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    Completion Rate
-                  </div>
-                  <div className="text-lg sm:text-xl font-bold text-[var(--text-primary)] mt-0.5 font-mono tabular-nums">
-                    {completionRate}%
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-          <div className="bg-[#121214] rounded-md border border-white/[0.08] divide-y divide-white/[0.06] overflow-hidden">
-            {activityLog && activityLog.length > 0 ? (
-              <div className="max-h-[420px] overflow-y-auto divide-y divide-white/[0.06] scrollbar-thin">
-                {activityLog.map((log, i) => {
-                  const isCurrentTrack = Boolean(
-                    i === 0 &&
-                      currentTrack &&
-                      log.song &&
-                      ((currentTrack.videoId &&
-                        log.song.videoId &&
-                        String(currentTrack.videoId).trim() === String(log.song.videoId).trim()) ||
-                        (currentTrack.name &&
-                          log.song.name &&
-                          currentTrack.name.toLowerCase() === log.song.name.toLowerCase()))
-                  );
-                  const rawTotal =
-                    log.totalDuration && log.totalDuration > 0
-                      ? Math.round(log.totalDuration)
-                      : log.song?.duration && log.song.duration > 0
-                      ? Math.round(log.song.duration)
-                      : 180;
-                  const rawPlayed = Math.min(Math.max(0, Math.round(log.playedDuration || 0)), rawTotal);
-                  const listenedPct = rawTotal > 0 ? Math.min(100, Math.round((rawPlayed / rawTotal) * 100)) : 0;
-                  const artistDisplay = getArtistName(log.song?.artist);
-                  const thumbUrl = log.song?.thumbnails?.[0]?.url || log.song?.thumbnails?.[1]?.url;
-
-                  return (
-                    <div
-                      key={`${log.song?.videoId || log.song?.name || 'item'}-${log.timestamp || i}`}
-                      onClick={() => {
-                        if (onPlayTrack && log.song) {
-                          onPlayTrack(log.song);
-                        }
-                      }}
-                      className={`group flex items-center gap-3 p-3 transition duration-150 ${
-                        onPlayTrack ? 'cursor-pointer' : ''
-                      } ${
-                        isCurrentTrack
-                          ? 'bg-[#222226]/70'
-                          : 'hover:bg-[#18181b]'
-                      }`}
-                    >
-                      {/* Album Art Thumbnail with Quick-Play Hover/Tap Button */}
-                      <div className="relative w-11 h-11 rounded-sm overflow-hidden bg-[#18181b] border border-white/[0.08] shrink-0">
-                        {thumbUrl ? (
-                          <img
-                            src={thumbUrl}
-                            alt={log.song?.name || 'Track'}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <Play className="w-4 h-4 text-[var(--text-muted)]" />
-                          </div>
-                        )}
-                        <button
-                          type="button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            if (onPlayTrack && log.song) onPlayTrack(log.song);
-                          }}
-                          className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-150 cursor-pointer"
-                          title={`Play ${log.song?.name || 'track'}`}
-                        >
-                          <Play className="w-4 h-4 text-white fill-white" />
-                        </button>
-                      </div>
-
-                      {/* Title, Artist, Formatted Duration, Relative Timestamp & Status Badge */}
-                      <div className="min-w-0 flex-1 flex flex-col gap-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="font-bold text-[var(--text-primary)] text-xs sm:text-sm truncate">
-                            {cleanSongTitle(log.song?.name || 'Unknown Track')}
-                          </div>
-                          <span className="text-[11px] text-[var(--text-muted)] font-mono shrink-0 tabular-nums">
-                            {formatRelativeTime(log.timestamp)}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="text-xs text-[var(--text-secondary)] truncate">{artistDisplay}</div>
-
-                          <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
-                            <span className="text-[11px] font-mono text-[var(--text-secondary)] bg-[#18181b] border border-white/[0.08] px-1.5 py-0.5 rounded-sm tabular-nums">
-                              {formatClockDuration(rawPlayed)} / {formatClockDuration(rawTotal)}
-                            </span>
-
-                            <span
-                              className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono font-bold uppercase tracking-wider border tabular-nums ${
-                                isCurrentTrack && isPlaying
-                                  ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent)]'
-                                  : log.skipped
-                                  ? 'bg-red-500/10 border-red-500/30 text-red-400'
-                                  : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                    return (
+                      <div
+                        key={`${item.id}-${idx}`}
+                        onClick={() => onPlayTrack(item)}
+                        className={`flex items-center justify-between p-2.5 rounded-lg border transition-colors cursor-pointer group ${
+                          isCurrentlyPlaying
+                            ? 'bg-[var(--accent)]/10 border-[var(--accent)]/40'
+                            : 'bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        <div className="flex items-center space-x-3 min-w-0 flex-1">
+                          <div className="relative w-10 h-10 rounded-md overflow-hidden bg-[var(--surface-elevated)] shrink-0">
+                            {item.artworkUrl && (
+                              <img
+                                src={item.artworkUrl}
+                                alt={item.title}
+                                className="w-full h-full object-cover"
+                              />
+                            )}
+                            <div
+                              className={`absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity ${
+                                isCurrentlyPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                               }`}
                             >
-                              {isCurrentTrack && isPlaying
-                                ? `PLAYING • ${listenedPct}%`
-                                : log.skipped
-                                ? `SKIPPED • ${listenedPct}%`
-                                : listenedPct >= 85
-                                ? 'COMPLETED'
-                                : `${listenedPct}% PLAYED`}
-                            </span>
+                              <Play className="w-4 h-4 text-white fill-current" />
+                            </div>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className={`text-xs font-semibold truncate ${
+                                isCurrentlyPlaying ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {item.title}
+                            </p>
+                            <div className="flex items-center space-x-2 text-[11px] text-[var(--text-secondary)]">
+                              <span className="truncate max-w-[140px]">{item.artist}</span>
+                              <span>•</span>
+                              <span className="font-mono">{formatRelativeTime(item.timestamp)}</span>
+                            </div>
                           </div>
                         </div>
+
+                        <div className="flex items-center space-x-2.5 shrink-0 ml-2">
+                          <div className="text-right hidden sm:block">
+                            <span className="text-[11px] font-mono text-[var(--text-secondary)] block">
+                              {formatDuration(playedSec)} / {formatDuration(totalSec)}
+                            </span>
+                          </div>
+
+                          {isCurrentlyPlaying ? (
+                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-mono bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/30">
+                              <Clock className="w-2.5 h-2.5 animate-spin" />
+                              <span>VIBING • {completionPct}%</span>
+                            </span>
+                          ) : item.skipped ? (
+                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-mono bg-red-500/10 text-red-500 border border-red-500/20">
+                              <SkipForward className="w-2.5 h-2.5" />
+                              <span>RAGE-SKIPPED • {completionPct}%</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                              <CheckCircle2 className="w-2.5 h-2.5" />
+                              <span>
+                                {completionPct >= 85 ? 'FINISHED IT' : `${completionPct}% HEARD`}
+                              </span>
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-[var(--text-muted)] font-mono">
-                No activity recorded yet. Play any track to see real-time telemetry.
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Auto-Queue / Continuous Play & Privacy Toggles */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="flex items-start justify-between gap-4 bg-[#18181b] border border-white/[0.08] p-4 rounded-md">
-            <div className="min-w-0">
-              <h3 className="text-[var(--text-primary)] font-bold text-sm flex items-center gap-2 select-none">
-                <Repeat className="w-4 h-4 text-[var(--accent)]" /> Auto-Queue / Continuous Play
-              </h3>
-              <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
-                Automatically replenishes your queue with at least 10 related tracks so music never stops.
-              </p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
-              <input
-                type="checkbox"
-                checked={Boolean(effectiveAutoQueue)}
-                onChange={e => handleToggleAutoQueue(e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-[#222226] border border-white/[0.12] rounded-sm peer peer-checked:bg-[var(--accent)] peer-checked:border-[var(--accent)] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-sm after:h-4 after:w-4 peer-checked:after:translate-x-5 transition duration-150" />
-            </label>
-          </div>
-
-          <div className="flex items-start justify-between gap-4 bg-[#18181b] border border-white/[0.08] p-4 rounded-md">
-            <div className="min-w-0">
-              <h3 className="text-[var(--text-primary)] font-bold text-sm flex items-center gap-2 select-none">
-                <CheckCircle2 className="w-4 h-4 text-[var(--accent)]" /> Privacy Mode
-              </h3>
-              <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
-                Pause history and queue persistence for an ephemeral listening session.
-              </p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
-              <input
-                type="checkbox"
-                checked={Boolean(privacyMode)}
-                onChange={e => {
-                  setPrivacyMode?.(e.target.checked);
-                  showToast(e.target.checked ? 'Privacy Mode enabled' : 'Privacy Mode disabled');
-                }}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-[#222226] border border-white/[0.12] rounded-sm peer peer-checked:bg-[var(--accent)] peer-checked:border-[var(--accent)] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-sm after:h-4 after:w-4 peer-checked:after:translate-x-5 transition duration-150" />
-            </label>
-          </div>
-        </div>
-
-        {/* BYOK (Bring Your Own Keys & Custom Endpoints) */}
-        <div className="bg-[#18181b] border border-white/[0.08] p-4 sm:p-5 rounded-md space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[var(--text-primary)] font-bold text-sm sm:text-base flex items-center gap-2 select-none">
-              <Server className="w-4 h-4 text-[var(--accent)]" /> Autonomous Engine &amp; BYOK Endpoints
-            </h3>
-            <span className="text-[11px] font-mono bg-[#121214] text-[var(--accent)] px-2 py-0.5 rounded-sm border border-white/[0.08]">
-              {youtubeApiKey.trim() || invidiousUrl.trim() || customServerUrl.trim()
-                ? 'Custom BYOK Active'
-                : 'Built-In Autonomous Engine'}
-            </span>
-          </div>
-          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-            MusicTouch runs 100% autonomously on-device using Apple iTunes Search/RSS, LRCLIB lyrics, and YouTube IFrame resolution. Advanced users can optionally supply custom keys or endpoints below.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[var(--text-secondary)] flex items-center gap-1">
-                <Key className="w-3 h-3 text-[var(--accent)]" /> YouTube Data API v3 Key
-              </label>
-              <input
-                type="password"
-                value={youtubeApiKey}
-                onChange={e => setYoutubeApiKey(e.target.value)}
-                placeholder="AIzaSy... (Optional)"
-                className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs text-[var(--text-primary)] font-mono"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[var(--text-secondary)]">
-                Invidious Instance URL
-              </label>
-              <input
-                type="text"
-                value={invidiousUrl}
-                onChange={e => setInvidiousUrl(e.target.value)}
-                placeholder="https://inv.nadeko.net"
-                className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs text-[var(--text-primary)] font-mono"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-mono text-[var(--text-secondary)]">
-                Custom API Server URL
-              </label>
-              <input
-                type="text"
-                value={customServerUrl}
-                onChange={e => setCustomServerUrl(e.target.value)}
-                placeholder="https://my-server.example.com"
-                className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs text-[var(--text-primary)] font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-1">
-            {(youtubeApiKey.trim() || invidiousUrl.trim() || customServerUrl.trim()) && (
-              <button
-                type="button"
-                onClick={handleClearByokInfrastructure}
-                className="px-3 py-1.5 rounded-sm text-xs font-bold bg-[#121214] border border-white/[0.08] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition duration-150 cursor-pointer"
-              >
-                Reset to Defaults
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSaveByokInfrastructure}
-              className="px-4 py-1.5 rounded-sm text-xs font-bold bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] transition duration-150 cursor-pointer"
-            >
-              Save Engine Settings
-            </button>
-          </div>
-        </div>
-
-        {/* Multi-Tier AI Recommendation Engine & User BYOK Override */}
-        <div className="bg-[#18181b] border border-white/[0.08] p-4 sm:p-5 rounded-md space-y-4">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <h3 className="text-[var(--text-primary)] font-bold text-sm sm:text-base flex items-center gap-2 select-none">
-              <BrainCircuit className="w-4 h-4 text-[var(--accent)]" /> Multi-Tier AI Engine &amp; BYOK Key
-            </h3>
-            <span className="text-[11px] font-mono bg-[#121214] text-[var(--accent)] px-2 py-0.5 rounded-sm border border-white/[0.08]">
-              {aiApiKey.trim() ? `BYOK (${aiProvider.toUpperCase()}) Active` : '3-Tier Cascade (NVIDIA NIM → DeepSeek-V3 → iTunes)'}
-            </span>
-          </div>
-          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-            Built-in 3-tier AI cascade automatically uses NVIDIA NIM (Nemotron-3.5-120B) with Airforce DeepSeek-V3 and Apple iTunes zero-key fallbacks. Optionally override with your personal key in localStorage / IndexedDB:
-          </p>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-            {[
-              { id: 'nvidia' as const, label: 'NVIDIA' },
-              { id: 'openai' as const, label: 'OpenAI' },
-              { id: 'gemini' as const, label: 'Gemini' },
-              { id: 'groq' as const, label: 'Groq' },
-              { id: 'openrouter' as const, label: 'OpenRouter' },
-              { id: 'custom' as const, label: 'Custom' },
-            ].map(p => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setAiProvider(p.id)}
-                className={`py-2 text-xs rounded-sm font-bold border transition duration-150 cursor-pointer ${
-                  aiProvider === p.id
-                    ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
-                    : 'bg-[#121214] border-white/[0.08] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="password"
-              value={aiApiKey}
-              onChange={e => setAiApiKey(e.target.value)}
-              placeholder={`Paste your ${aiProvider.toUpperCase()} API key...`}
-              className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs text-[var(--text-primary)] font-mono"
-            />
-            <input
-              type="text"
-              value={aiModel}
-              onChange={e => setAiModel(e.target.value)}
-              placeholder={
-                aiProvider === 'nvidia'
-                  ? 'Model (default: nvidia/nemotron-3.5-super-vl-120b-a12b)'
-                  : aiProvider === 'gemini'
-                  ? 'Model (default: gemini-2.5-flash)'
-                  : aiProvider === 'groq'
-                  ? 'Model (default: llama-3.3-70b-versatile)'
-                  : 'Model (default: gpt-4o-mini)'
-              }
-              className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs text-[var(--text-primary)] font-mono"
-            />
-          </div>
-          {aiProvider === 'custom' && (
-            <input
-              type="text"
-              value={aiCustomEndpoint}
-              onChange={e => setAiCustomEndpoint(e.target.value)}
-              placeholder="Custom Chat Completions URL (e.g. https://api.airforce/v1/chat/completions)"
-              className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-2 text-xs text-[var(--text-primary)] font-mono"
-            />
-          )}
-          <div className="flex items-center justify-end gap-2">
-            {aiApiKey.trim() && (
-              <button
-                type="button"
-                onClick={async () => {
-                  setAiApiKey('');
-                  setAiModel('');
-                  setAiCustomEndpoint('');
-                  await StorageService.setUserAiConfig(null);
-                  showToast('Removed custom AI API key. Using built-in 3-tier AI cascade.');
-                }}
-                className="px-3 py-1.5 rounded-sm text-xs font-bold bg-[#121214] border border-white/[0.08] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition duration-150 cursor-pointer"
-              >
-                Clear Key
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSaveAiConfig}
-              className="px-4 py-1.5 rounded-sm text-xs font-bold bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] transition duration-150 cursor-pointer"
-            >
-              Save AI Key
-            </button>
-          </div>
-        </div>
-
-        {/* Sleep Timer & Audio Quality & Ergonomics */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-[#18181b] border border-white/[0.08] p-4 rounded-md space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[var(--text-primary)] font-bold text-sm flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[var(--accent)]" /> Sleep Timer
-              </h3>
-              {sleepSecondsLeft !== null && (
-                <span className="text-xs font-mono text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/30 px-2 py-0.5 rounded-sm tabular-nums">
-                  {Math.floor(sleepSecondsLeft / 60)}m left
-                </span>
+                    );
+                  })}
+                </div>
               )}
             </div>
-            <div className="grid grid-cols-5 gap-1.5 tabular-nums">
-              {[0, 15, 30, 60, -1].map(mins => (
-                <button
-                  key={mins}
-                  onClick={() => {
-                    if (mins === -1) {
-                      setShowCustomTimerInput(true);
-                      return;
-                    }
-                    setShowCustomTimerInput(false);
-                    handleSetSleepTimer(mins);
-                    showToast(mins === 0 ? 'Sleep timer off' : `Sleep timer: ${mins}m`);
-                  }}
-                  className={`py-2 text-xs rounded-sm font-mono font-bold border transition duration-150 cursor-pointer ${
-                    (mins === 0 && sleepSecondsLeft === null && !showCustomTimerInput) ||
-                    (mins > 0 && sleepTimerOption === mins && !showCustomTimerInput) ||
-                    (mins === -1 && showCustomTimerInput)
-                      ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
-                      : 'bg-[#121214] border-white/[0.08] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {mins === 0 ? 'Off' : mins === -1 ? 'Custom' : `${mins}m`}
-                </button>
-              ))}
-            </div>
-            {showCustomTimerInput && (
-              <div className="flex gap-2 items-center pt-1">
-                <input
-                  type="number"
-                  min="1"
-                  max="1440"
-                  placeholder="Minutes"
-                  value={customTimerValue}
-                  onChange={e => setCustomTimerValue(e.target.value)}
-                  className="bg-[#121214] border border-white/[0.08] rounded-sm px-3 py-1.5 text-xs text-[var(--text-primary)] flex-1 font-mono"
-                />
-                <button
-                  onClick={() => {
-                    const val = parseInt(customTimerValue, 10);
-                    if (!isNaN(val) && val > 0) {
-                      handleSetSleepTimer(val);
-                      showToast(`Sleep timer set for ${val}m`);
-                      setShowCustomTimerInput(false);
-                    }
-                  }}
-                  className="px-3 py-1.5 bg-[var(--accent)] text-white rounded-sm text-xs font-bold"
-                >
-                  Set
-                </button>
-              </div>
-            )}
-          </div>
+          </section>
 
-          <div className="bg-[#18181b] border border-white/[0.08] p-4 rounded-md space-y-3">
+          {/* 3. Playback & Audio Preferences */}
+          <section className="space-y-3">
+            <div className="flex items-center space-x-2 text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+              <Sliders className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>How Fancy Should It Sound</span>
+            </div>
+
+            <div className="bg-[var(--surface-base)] border border-[var(--border-subtle)] rounded-xl divide-y divide-[var(--border-subtle)]">
+              <div className="p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium text-[var(--text-primary)]">Sound Quality</p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Pick between ear-candy crispness or saving your mobile data plan
+                  </p>
+                </div>
+                <select
+                  value={audioQuality}
+                  onChange={e => {
+                    const val = e.target.value as any;
+                    setAudioQuality(val);
+                    saveCustomConfig({ ...getCustomConfig(), audioQuality: val });
+                    onShowToast('Sound quality updated');
+                  }}
+                  className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg px-3 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                >
+                  <option value="high">Crispy Studio (Best)</option>
+                  <option value="normal">Normal Human Ears</option>
+                  <option value="data-saver">Broke Data Plan Mode</option>
+                </select>
+              </div>
+
+              <div className="p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium text-[var(--text-primary)]">Smooth Song Overlap</p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Blend tracks together so awkward silence doesn't ruin the mood
+                  </p>
+                </div>
+                <div className="flex items-center space-x-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={12}
+                    value={crossfadeSeconds}
+                    onChange={e => {
+                      const val = Number(e.target.value);
+                      setCrossfadeSeconds(val);
+                      saveCustomConfig({ ...getCustomConfig(), crossfadeSeconds: val });
+                    }}
+                    className="w-24 accent-[var(--accent)] cursor-pointer"
+                  />
+                  <span className="text-xs font-mono text-[var(--accent)] w-8 text-right">
+                    {crossfadeSeconds === 0 ? 'Off' : `${crossfadeSeconds}s`}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Advanced Nerd Knobs (Optional Custom Connections) */}
+          <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-[var(--text-primary)] font-bold text-sm flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-[var(--accent)]" /> Stream Quality &amp; Handedness
-              </h3>
+              <div className="flex items-center space-x-2 text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+                <Key className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <span>Nerd Knobs (Totally Optional Secret Keys)</span>
+              </div>
+              <span className="text-[10px] font-mono text-[var(--text-secondary)]">
+                Already works out of the box—don't touch unless you're feeling fancy
+              </span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {[
-                { id: 'hd1080', label: 'Highest' },
-                { id: 'large', label: 'Balanced' },
-                { id: 'tiny', label: 'Saver' },
-              ].map(q => (
+
+            <div className="bg-[var(--surface-base)] border border-[var(--border-subtle)] rounded-xl p-4 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-mono text-[var(--text-secondary)] mb-1">
+                    Personal Video Pass (Optional)
+                  </label>
+                  <input
+                    type="password"
+                    value={youtubeApiKey}
+                    onChange={e => setYoutubeApiKey(e.target.value)}
+                    placeholder="AIzaSy... (Leave blank, we got you)"
+                    className="w-full bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono text-[var(--text-secondary)] mb-1">
+                    Alternate Video Mirror (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={invidiousInstance}
+                    onChange={e => setInvidiousInstance(e.target.value)}
+                    placeholder="https://inv.nadeko.net"
+                    className="w-full bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono text-[var(--text-secondary)] mb-1">
+                  Custom Music Vault Address (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={customApiUrl}
+                  onChange={e => setCustomApiUrl(e.target.value)}
+                  placeholder="Leave empty — everything already runs right here"
+                  className="w-full bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+
+              {/* Taste Brain Selector */}
+              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">
+                      Music Taste DJ Brain
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                    Triple Safety Net Active
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-mono text-[var(--text-secondary)] mb-1">
+                      Brain Flavor
+                    </label>
+                    <select
+                      value={aiProvider}
+                      onChange={e => setAiProvider(e.target.value as any)}
+                      className="w-full bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    >
+                      <option value="nvidia">Built-In Super DJ (Default)</option>
+                      <option value="openai">OpenAI</option>
+                      <option value="gemini">Google Gemini</option>
+                      <option value="groq">Groq</option>
+                      <option value="openrouter">OpenRouter</option>
+                      <option value="custom">Custom Brain</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-mono text-[var(--text-secondary)] mb-1">
+                      Personal Brain Passkey (Optional)
+                    </label>
+                    <input
+                      type="password"
+                      value={aiApiKey}
+                      onChange={e => setAiApiKey(e.target.value)}
+                      placeholder="Already pre-loaded — only paste if you want to use your own"
+                      className="w-full bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end space-x-2 pt-2">
                 <button
-                  key={q.id}
-                  onClick={() => handleQualityChange(q.id)}
-                  className={`py-2 text-xs rounded-sm font-bold border transition duration-150 cursor-pointer ${
-                    streamingQuality === q.id
-                      ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
-                      : 'bg-[#121214] border-white/[0.08] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  onClick={handleResetEngineConfig}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  Reset to Default
+                </button>
+                <button
+                  onClick={handleSaveEngineConfig}
+                  className="px-4 py-1.5 rounded-lg bg-[var(--accent)] hover:opacity-90 text-xs font-mono font-semibold text-white flex items-center space-x-1.5 transition-colors shadow-sm"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Save Changes</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 5. Privacy & Stash */}
+          <section className="space-y-3">
+            <div className="flex items-center space-x-2 text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+              <Shield className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>Privacy & Secret Stash</span>
+            </div>
+
+            <div className="bg-[var(--surface-base)] border border-[var(--border-subtle)] rounded-xl divide-y divide-[var(--border-subtle)]">
+              <div className="p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium text-[var(--text-primary)]">
+                    Guilty Pleasure Mode (Incognito Listening)
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Stop recording what you play so nobody finds out about your boy-band phase
+                  </p>
+                </div>
+                <button
+                  onClick={() => onTogglePrivacyMode(!privacyMode)}
+                  className={`w-11 h-6 rounded-full transition-colors p-0.5 ${
+                    privacyMode ? 'bg-[var(--accent)]' : 'bg-[var(--surface-elevated)] border border-[var(--border-str)]'
                   }`}
                 >
-                  {q.label}
+                  <div
+                    className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                      privacyMode ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
                 </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 pt-1">
-              {[
-                { id: 'right' as const, label: 'Right-Handed Dock' },
-                { id: 'left' as const, label: 'Left-Handed Dock' },
-              ].map(item => (
+              </div>
+
+              <div className="p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium text-[var(--text-primary)]">
+                    Tattle When Something Breaks
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Keep quiet notes if a song hiccups so we can scold it later
+                  </p>
+                </div>
                 <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSetHandedness?.(item.id)}
-                  className={`py-1.5 px-2.5 rounded-sm text-xs font-bold border transition duration-150 cursor-pointer ${
-                    handedness === item.id
-                      ? 'bg-[#222226] border-[var(--accent)] text-[var(--text-primary)]'
-                      : 'bg-[#121214] border-white/[0.08] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  onClick={() => {
+                    const next = !crashLogs;
+                    setCrashLogs(next);
+                    saveCustomConfig({ ...getCustomConfig(), crashLogs: next });
+                  }}
+                  className={`w-11 h-6 rounded-full transition-colors p-0.5 ${
+                    crashLogs ? 'bg-[var(--accent)]' : 'bg-[var(--surface-elevated)] border border-[var(--border-str)]'
                   }`}
                 >
-                  {item.label}
+                  <div
+                    className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                      crashLogs ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
                 </button>
-              ))}
-            </div>
-          </div>
-        </div>
+              </div>
 
-        {/* Explore Customization */}
-        {exploreConfig && setExploreConfig && (
-          <div className="bg-[#18181b] border border-white/[0.08] rounded-md p-4 sm:p-5 space-y-3">
-            <h3 className="text-[var(--text-primary)] font-bold text-sm flex items-center gap-2">
-              <Compass className="w-4 h-4 text-[var(--accent)]" /> Explore Canvas Preferences
-            </h3>
-            <div className="flex items-center justify-between py-1.5 border-b border-white/[0.06]">
-              <span className="text-xs text-[var(--text-secondary)]">Show Activity Recommendations</span>
-              <input
-                type="checkbox"
-                checked={Boolean(exploreConfig.showRecommendations)}
-                onChange={e => setExploreConfig({ ...exploreConfig, showRecommendations: e.target.checked })}
-                className="accent-[var(--accent)]"
-              />
-            </div>
-            <div className="flex items-center justify-between py-1.5">
-              <span className="text-xs text-[var(--text-secondary)]">Minimalist Blank Canvas</span>
-              <input
-                type="checkbox"
-                checked={Boolean(exploreConfig.isBlank)}
-                onChange={e => setExploreConfig({ ...exploreConfig, isBlank: e.target.checked })}
-                className="accent-[var(--accent)]"
-              />
-            </div>
-          </div>
-        )}
+              <div className="p-4 flex items-center justify-between gap-4">
+                <div className="flex items-center space-x-3">
+                  <Database className="w-4 h-4 text-[var(--text-secondary)]" />
+                  <div>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      Your Saved Music Stash
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {likedSongsCount} liked songs • {playlistsCount} playlists • {activityHistory.length} recent plays
+                    </p>
+                  </div>
+                </div>
 
-        {/* IndexedDB Storage & Data Controls */}
-        <div className="bg-[#18181b] border border-white/[0.08] rounded-md p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[var(--text-primary)] font-bold text-sm sm:text-base flex items-center gap-2">
-              <Shield className="w-4 h-4 text-[var(--accent)]" /> IndexedDB Storage &amp; Data
-            </h3>
-            <button
-              onClick={() => {
-                fetchStorageData();
-                showToast('Storage telemetry refreshed');
-              }}
-              className="flex items-center gap-1.5 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[#121214] px-2.5 py-1 rounded-sm border border-white/[0.08] transition duration-150 cursor-pointer"
-            >
-              <RefreshCw className="w-3 h-3" /> Refresh
-            </button>
-          </div>
+                {!confirmClearAll ? (
+                  <button
+                    onClick={() => setConfirmClearAll(true)}
+                    className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-xs font-mono text-red-500 border border-red-500/20 transition-colors"
+                  >
+                    Wipe Everything
+                  </button>
+                ) : (
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => {
+                        onClearAllStorage();
+                        setConfirmClearAll(false);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-red-500 text-white text-xs font-mono font-bold"
+                    >
+                      Yep, Burn It All
+                    </button>
+                    <button
+                      onClick={() => setConfirmClearAll(false)}
+                      className="px-2.5 py-1.5 rounded-lg bg-[var(--surface-elevated)] text-xs font-mono text-[var(--text-secondary)]"
+                    >
+                      Wait, No
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
 
-          <div className="grid grid-cols-3 gap-2.5 tabular-nums">
-            <div className="bg-[#121214] border border-white/[0.08] p-3 rounded-md">
-              <div className="flex items-center gap-1.5 text-[var(--text-muted)] text-[10px] font-bold uppercase">
-                <Database className="w-3.5 h-3.5" /> IndexedDB
-              </div>
-              <div className="text-base sm:text-lg font-bold font-mono text-[var(--text-primary)] mt-1 tabular-nums">
-                {cacheSize}
-              </div>
+          {/* 6. Mobile Apps & Quick Help */}
+          <section className="space-y-3">
+            <div className="flex items-center space-x-2 text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+              <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>Pocket Version & Cheat Codes</span>
             </div>
-            <div className="bg-[#121214] border border-white/[0.08] p-3 rounded-md">
-              <div className="flex items-center gap-1.5 text-[var(--text-muted)] text-[10px] font-bold uppercase">
-                <PieChart className="w-3.5 h-3.5" /> Cached
-              </div>
-              <div className="text-base sm:text-lg font-bold font-mono text-[var(--text-primary)] mt-1 tabular-nums">
-                {cachedTracks}
-              </div>
-            </div>
-            <div className="bg-[#121214] border border-white/[0.08] p-3 rounded-md">
-              <div className="flex items-center gap-1.5 text-[var(--text-muted)] text-[10px] font-bold uppercase">
-                <Smartphone className="w-3.5 h-3.5" /> Devices
-              </div>
-              <div className="text-base sm:text-lg font-bold font-mono text-[var(--text-primary)] mt-1 tabular-nums">
-                {syncedDevices}
-              </div>
-            </div>
-          </div>
 
-          <div className="flex items-center justify-between bg-[#121214] p-3 rounded-md border border-white/[0.08]">
-            <div>
-              <h4 className="font-bold text-xs text-[var(--text-primary)] flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)]" /> Anonymous Crash Telemetry
-              </h4>
-            </div>
-            <button
-              onClick={toggleAnalytics}
-              className={`w-10 h-5 rounded-sm transition-colors duration-150 relative cursor-pointer ${
-                analyticsEnabled ? 'bg-[var(--accent)]' : 'bg-[#222226] border border-white/[0.08]'
-              }`}
-            >
-              <div
-                className={`w-3.5 h-3.5 rounded-sm bg-white absolute top-0.5 transition-transform duration-150 ${
-                  analyticsEnabled ? 'left-5' : 'left-1'
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              onClick={onClearHistory}
-              type="button"
-              className="text-left text-red-400 hover:text-red-300 text-xs font-bold p-3 rounded-md bg-[#121214] border border-white/[0.08] hover:border-red-500/30 flex items-center gap-2.5 transition duration-150 cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4 shrink-0" />
-              Clear Listening Activity (IndexedDB)
-            </button>
-            <button
-              onClick={onClearPlaylists}
-              type="button"
-              className="text-left text-red-400 hover:text-red-300 text-xs font-bold p-3 rounded-md bg-[#121214] border border-white/[0.08] hover:border-red-500/30 flex items-center gap-2.5 transition duration-150 cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4 shrink-0" />
-              Clear Local Playlists
-            </button>
-            {onClearCache && (
-              <button
-                onClick={onClearCache}
-                type="button"
-                className="sm:col-span-2 text-left text-red-400 hover:text-red-300 text-xs font-bold p-3 rounded-md bg-[#121214] border border-white/[0.08] hover:border-red-500/30 flex items-center gap-2.5 transition duration-150 cursor-pointer"
+            <div className="bg-[var(--surface-base)] border border-[var(--border-subtle)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">Android App Download</span>
+                  <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-mono">
+                    Play Store Version In Progress
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 text-[10px] font-mono">
+                    iOS In Development
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Install the Android app directly right now. Play Store approval is in progress, and our iOS app is currently in the oven.
+                </p>
+              </div>
+              <a
+                href="https://docs.google.com/uc?export=download&id=1H0XnBG7upkyXYVvAo0lSi2gimftIK_RI"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:opacity-90 text-white text-xs font-semibold shrink-0 transition-colors shadow-sm"
               >
-                <Trash2 className="w-4 h-4 shrink-0" />
-                Clear Offline Audio Cache
+                <Download className="w-3.5 h-3.5" />
+                <span>Download APK</span>
+              </a>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                onClick={() => setActiveHelpModal(activeHelpModal === 'faq' ? null : 'faq')}
+                className="p-3.5 rounded-xl bg-[var(--surface-base)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-left transition-colors"
+              >
+                <p className="text-xs font-semibold text-[var(--text-primary)]">How Stuff Works</p>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                  Answers without boring corporate jargon
+                </p>
               </button>
+
+              <button
+                onClick={() =>
+                  setActiveHelpModal(activeHelpModal === 'Shortcuts' ? null : 'Shortcuts')
+                }
+                className="p-3.5 rounded-xl bg-[var(--surface-base)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-left transition-colors"
+              >
+                <p className="text-xs font-semibold text-[var(--text-primary)]">Pro Moves</p>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                  Drag-to-scrub, tap lyrics, & back button tricks
+                </p>
+              </button>
+
+              <a
+                href="mailto:support@musictouch.app?subject=MusicTouch%20Feedback"
+                className="p-3.5 rounded-xl bg-[var(--surface-base)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-left transition-colors flex items-center justify-between"
+              >
+                <div>
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">Complain or Praise Us</p>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">Send us a note</p>
+                </div>
+                <Mail className="w-4 h-4 text-[var(--accent)]" />
+              </a>
+            </div>
+
+            {activeHelpModal === 'faq' && (
+              <div className="bg-[var(--surface-base)] border border-[var(--border-subtle)] rounded-xl p-4 space-y-2.5 text-xs">
+                <p className="font-semibold text-[var(--text-primary)]">Quick Answers:</p>
+                <p className="text-[var(--text-secondary)]">
+                  • <strong className="text-[var(--text-primary)]">Remembers Where You Left Off:</strong> Close the tab mid-chorus and come back tomorrow—your song will be waiting at that exact second.
+                </p>
+                <p className="text-[var(--text-secondary)]">
+                  • <strong className="text-[var(--text-primary)]">5-Minute Fresh Picks:</strong> Your Explore page updates every 5 minutes around your vibe, and reloading the page keeps your exact same session going.
+                </p>
+                <p className="text-[var(--text-secondary)]">
+                  • <strong className="text-[var(--text-primary)]">Skip Detection:</strong> Bail on a song before 30 seconds and we'll call you out with a "RAGE-SKIPPED" badge in your receipt above.
+                </p>
+              </div>
             )}
-          </div>
+
+            {activeHelpModal === 'Shortcuts' && (
+              <div className="bg-[var(--surface-base)] border border-[var(--border-subtle)] rounded-xl p-4 space-y-2 text-xs font-mono">
+                <div className="flex justify-between text-[var(--text-secondary)]">
+                  <span>Slide the bottom mini-player bar</span>
+                  <span className="text-[var(--accent)]">Jump to any second</span>
+                </div>
+                <div className="flex justify-between text-[var(--text-secondary)]">
+                  <span>Tap any line in the lyrics</span>
+                  <span className="text-[var(--accent)]">Skip straight to that verse</span>
+                </div>
+                <div className="flex justify-between text-[var(--text-secondary)]">
+                  <span>Android Back Button</span>
+                  <span className="text-[var(--accent)]">Close Popup → Shrink Player → Home</span>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
       </div>
-
-      {showDeleteModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-[#18181b] border border-red-500/30 w-full max-w-md rounded-md p-5 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-sm bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
-                <Trash2 className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[var(--text-primary)]">Delete Local Account</h3>
-                <p className="text-xs text-[var(--text-secondary)]">Confirm with your 4-digit PIN.</p>
-              </div>
-            </div>
-            <form onSubmit={handleConfirmDeleteAccount} className="space-y-3">
-              <input
-                type="password"
-                maxLength={4}
-                inputMode="numeric"
-                value={deletePinInput}
-                onChange={e => {
-                  setDeletePinInput(e.target.value.replace(/\D/g, ''));
-                  setDeleteError(null);
-                }}
-                placeholder="••••"
-                className="w-full bg-[#121214] border border-white/[0.08] rounded-sm px-4 py-2 text-center font-mono tracking-widest text-base text-[var(--text-primary)]"
-                autoFocus
-              />
-              {deleteError && <p className="text-xs text-red-400">{deleteError}</p>}
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(false)}
-                  className="px-3 py-1.5 bg-[#121214] border border-white/[0.08] rounded-sm text-xs font-bold text-[var(--text-secondary)]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isDeleting || deletePinInput.length !== 4}
-                  className="px-4 py-1.5 bg-red-500 text-white font-bold text-xs rounded-sm disabled:opacity-50"
-                >
-                  {isDeleting ? 'Deleting...' : 'Delete'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -180,50 +180,165 @@ function setCached<T>(key: string, data: T, ttlMs: number = 1000 * 60 * 30): voi
 }
 
 // iTunes API helpers
-async function fetchItunesSearch(query: string) {
-  const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=50`);
+async function fetchItunesSearch(query: string, limit: number = 40) {
+  const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=${limit}`);
   if (!res.ok) throw new Error("iTunes search failed");
   const data = await res.json();
-  return data.results.map(formatItunesTrack);
+  return (data.results || []).map(formatItunesTrack);
+}
+
+/**
+ * Accurately resolves a song query (e.g. "Song Title - Artist" or "Artist - Song Title")
+ * against the iTunes catalog, filtering out karaoke/tribute covers and matching both song & artist
+ * so the returned track always has the genuine official album cover and previewUrl.
+ */
+async function resolveAccurateItunesSong(rawQuery: string): Promise<any | null> {
+  const clean = String(rawQuery || '').replace(/['"]/g, '').trim();
+  if (!clean) return null;
+
+  const cacheKey = `accurate_song_v2:${clean.toLowerCase()}`;
+  const cached = getCached<any>(cacheKey);
+  if (cached) return cached;
+
+  try {
+    const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(clean)}&entity=song&limit=10`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const results: any[] = Array.isArray(data?.results) ? data.results : [];
+    if (results.length === 0) return null;
+
+    const parts = clean.split(/\s*[-–—]\s*|\s+by\s+/i).map(p => p.trim().toLowerCase()).filter(Boolean);
+    const partA = parts[0] || clean.toLowerCase();
+    const partB = parts[1] || '';
+
+    const junkPattern = /\b(karaoke|tribute|made famous|in the style of|8-bit|lullaby|ringtone|instrumental version|piano version)\b/i;
+
+    let bestItem = results[0];
+    let bestScore = -999;
+
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i];
+      if (!r || !r.trackName || !r.artistName || !r.artworkUrl100) continue;
+      const tName = String(r.trackName).toLowerCase();
+      const aName = String(r.artistName).toLowerCase();
+      const cName = String(r.collectionName || '').toLowerCase();
+
+      let score = 30 - i * 2;
+
+      if (junkPattern.test(tName) || junkPattern.test(aName) || junkPattern.test(cName)) {
+        score -= 100;
+      }
+
+      if (partB) {
+        const directMatch =
+          (tName.includes(partA) || partA.includes(tName)) &&
+          (aName.includes(partB) || partB.includes(aName));
+        const swappedMatch =
+          (tName.includes(partB) || partB.includes(tName)) &&
+          (aName.includes(partA) || partA.includes(aName));
+
+        if (directMatch || swappedMatch) score += 90;
+        else if (tName === partA || tName === partB) score += 45;
+        else if (aName === partA || aName === partB) score += 35;
+      } else {
+        if (tName === partA) score += 60;
+        else if (tName.includes(partA)) score += 35;
+        if (aName === partA) score += 50;
+        else if (aName.includes(partA)) score += 25;
+      }
+
+      if (r.previewUrl) score += 10;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestItem = r;
+      }
+    }
+
+    const formatted = formatItunesTrack(bestItem);
+    setCached(cacheKey, formatted, 1000 * 60 * 60);
+    return formatted;
+  } catch {
+    return null;
+  }
 }
 
 async function fetchItunesTop() {
   const res = await fetch(`https://itunes.apple.com/us/rss/topsongs/limit=50/json`);
   if (!res.ok) throw new Error("iTunes rss failed");
   const data = await res.json();
-  return data.feed.entry.map(formatItunesRssTrack);
+  return (data?.feed?.entry || []).map(formatItunesRssTrack);
 }
 
 function formatItunesTrack(track: any) {
   const artwork = track.artworkUrl100 || track.artworkUrl60 || '';
+  const hiResArtwork = artwork
+    ? artwork.replace(/100x100bb/g, '600x600bb').replace(/100x100/g, '600x600')
+    : '';
+  const idStr = track.trackId ? track.trackId.toString() : Math.random().toString(36).slice(2, 10);
+  const titleStr = track.trackName || track.collectionName || 'Unknown Title';
+  const artistStr = track.artistName || 'Unknown Artist';
+  const artistIdStr = track.artistId ? track.artistId.toString() : artistStr;
+  const albumStr = track.collectionName || '';
+  const albumIdStr = track.collectionId ? track.collectionId.toString() : '';
+  const durationSec = Math.floor((track.trackTimeMillis || 0) / 1000) || 180;
+
   return {
+    id: idStr,
+    videoId: idStr,
     type: 'SONG',
-    videoId: track.trackId ? track.trackId.toString() : Math.random().toString(),
-    name: track.trackName || track.collectionName || 'Unknown Title',
-    artist: { name: track.artistName || 'Unknown Artist', artistId: track.artistId?.toString() },
-    album: { name: track.collectionName || '', browseId: track.collectionId?.toString() || '' },
-    duration: Math.floor((track.trackTimeMillis || 0) / 1000),
+    entityType: 'song',
+    title: titleStr,
+    name: titleStr,
+    artist: artistStr,
+    artistName: artistStr,
+    artistId: artistIdStr,
+    album: albumStr,
+    albumId: albumIdStr,
+    artworkUrl: hiResArtwork || artwork,
+    previewUrl: track.previewUrl || undefined,
+    duration: durationSec,
+    trackNumber: track.trackNumber || undefined,
+    genre: track.primaryGenreName || 'Music',
     thumbnails: [
       { url: artwork, width: 100, height: 100 },
-      { url: artwork ? artwork.replace(/100x100bb/g, '600x600bb').replace(/100x100/g, '600x600') : '', width: 600, height: 600 }
-    ],
-    previewUrl: track.previewUrl
+      { url: hiResArtwork || artwork, width: 600, height: 600 }
+    ]
   };
 }
 
 function formatItunesRssTrack(entry: any) {
-  const trackId = entry.id.attributes['im:id'];
-  let artworkUrl = entry['im:image']?.[2]?.label || entry['im:image']?.[0]?.label;
+  const trackId = entry?.id?.attributes?.['im:id'] || Math.random().toString(36).slice(2, 10);
+  const artworkUrl = entry?.['im:image']?.[2]?.label || entry?.['im:image']?.[0]?.label || '';
+  const hiResArtwork = artworkUrl ? artworkUrl.replace(/170x170bb/g, '600x600bb').replace(/170x170/g, '600x600') : '';
+  const previewLink = Array.isArray(entry?.link)
+    ? entry.link.find((l: any) => l?.attributes?.type === 'audio/x-m4a' || l?.attributes?.rel === 'enclosure')?.attributes?.href
+    : undefined;
+  const titleStr = entry?.['im:name']?.label || 'Unknown Title';
+  const artistStr = entry?.['im:artist']?.label || 'Unknown Artist';
+  const artistIdStr = entry?.['im:artist']?.attributes?.href?.match(/\/([0-9]+)(\?|$)/)?.[1] || artistStr;
+  const albumStr = entry?.['im:collection']?.['im:name']?.label || '';
+  const albumIdStr = entry?.['im:collection']?.link?.attributes?.href?.match(/\/([0-9]+)(\?|$)/)?.[1] || '';
+
   return {
-    type: 'SONG',
+    id: trackId,
     videoId: trackId,
-    name: entry['im:name'].label,
-    artist: { name: entry['im:artist'].label, artistId: entry['im:artist'].attributes?.href?.match(/\/([0-9]+)(\?|$)/)?.[1] },
-    album: { name: entry['im:collection']?.['im:name']?.label || '', browseId: entry['im:collection']?.link?.attributes?.href?.match(/\/([0-9]+)(\?|$)/)?.[1] || '' },
-    duration: 0,
+    type: 'SONG',
+    entityType: 'song',
+    title: titleStr,
+    name: titleStr,
+    artist: artistStr,
+    artistName: artistStr,
+    artistId: artistIdStr,
+    album: albumStr,
+    albumId: albumIdStr,
+    artworkUrl: hiResArtwork || artworkUrl,
+    previewUrl: previewLink,
+    duration: 180,
+    genre: entry?.category?.attributes?.label || 'Music',
     thumbnails: [
       { url: artworkUrl, width: 170, height: 170 },
-      { url: artworkUrl.replace('170x170', '300x300'), width: 300, height: 300 }
+      { url: hiResArtwork || artworkUrl, width: 600, height: 600 }
     ]
   };
 }
@@ -497,24 +612,46 @@ app.get("/api/suggestions", async (req, res) => {
     const q = ((req.query.q as string) || '').trim();
     if (!q || q.length < 2) return res.json([]);
 
-    const cacheKey = `suggest:${q.toLowerCase()}`;
+    const cacheKey = `suggest_v2:${q.toLowerCase()}`;
     const cached = getCached<string[]>(cacheKey);
     if (cached) return res.json(cached);
 
-    const itunesRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=6`);
-    if (itunesRes.ok) {
-      const data = await itunesRes.json();
-      const suggestions = Array.from(
+    const itunesRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=8`).catch(() => null);
+    let baseSuggestions: string[] = [];
+    if (itunesRes && itunesRes.ok) {
+      const data = await itunesRes.json().catch(() => ({ results: [] }));
+      baseSuggestions = Array.from(
         new Set<string>(
           (data.results || [])
             .map((r: any) => `${r.trackName} - ${r.artistName}`)
             .filter(Boolean)
         )
       ).slice(0, 6);
-      setCached(cacheKey, suggestions, 1000 * 60 * 15);
-      return res.json(suggestions);
     }
-    return res.json([]);
+
+    // If the user typed a mood/genre/descriptive phrase or fewer than 4 catalog matches exist, enrich with AI search suggestions
+    if (baseSuggestions.length < 4 || q.split(/\s+/).length >= 2) {
+      const suggestionPrompt = `You are a Principal Music Search & Catalog Discovery Engine.
+A listener is typing the search query: "${q}".
+Analyze the query for:
+1. Exact or partial song title / artist / lyric fragment matches.
+2. Sonic mood, sub-genre, or era intent if the query is descriptive.
+Return ONLY a JSON array of up to 6 highly relevant canonical search completions formatted as ["Song Title - Artist Name", ...]. No markdown or explanation.`;
+
+      const { text: aiText } = await generateMultiTierServerAiText(suggestionPrompt);
+      if (aiText) {
+        const parsed = parseJsonFromAi(aiText);
+        if (Array.isArray(parsed)) {
+          const aiList = parsed.map((item: any) => String(item || '').trim()).filter(Boolean);
+          baseSuggestions = Array.from(new Set([...baseSuggestions, ...aiList])).slice(0, 6);
+        }
+      }
+    }
+
+    if (baseSuggestions.length > 0) {
+      setCached(cacheKey, baseSuggestions, 1000 * 60 * 15);
+    }
+    return res.json(baseSuggestions);
   } catch {
     return res.json([]);
   }
@@ -530,135 +667,268 @@ function cleanArtistChannelName(rawName?: string): string {
     .trim() || rawName;
 }
 
-app.get("/api/search", async (req, res) => {
+async function handleUnifiedSearch(req: any, res: any) {
   try {
-    const query = req.query.q as string;
-    if (!query || !query.trim()) return res.json([]);
-    
-    const cleanTerm = query.trim().toLowerCase();
-    const cacheKey = `itunes_search_exclusive:${cleanTerm}`;
-    const cachedResults = getCached<any[]>(cacheKey);
-    if (cachedResults) {
-      return res.json(cachedResults);
+    const query = String(req.body?.q || req.query?.q || '').trim();
+    if (!query) {
+      return res.json({ songs: [], artists: [], albums: [], intermixedResults: [], topResult: null, results: [] });
     }
-    
-    const encodedTerm = encodeURIComponent(query.trim());
 
-    // 100% powered exclusively by iTunes Search API
-    const [songsRes, albumsRes, artistsRes, videosRes] = await Promise.all([
-      fetch(`https://itunes.apple.com/search?term=${encodedTerm}&entity=song&limit=40`).catch(() => null),
-      fetch(`https://itunes.apple.com/search?term=${encodedTerm}&entity=album&limit=20`).catch(() => null),
-      fetch(`https://itunes.apple.com/search?term=${encodedTerm}&entity=musicArtist&limit=15`).catch(() => null),
-      fetch(`https://itunes.apple.com/search?term=${encodedTerm}&entity=musicVideo&limit=25`).catch(() => null)
+    const likedSongs: any[] = Array.isArray(req.body?.likedSongs) ? req.body.likedSongs : [];
+    const history: any[] = Array.isArray(req.body?.history) ? req.body.history : [];
+    const userAi = req.body?.customAi || req.body?.customConfig;
+
+    const cleanTerm = query.toLowerCase();
+    const encodedTerm = encodeURIComponent(query);
+
+    const [songsRes, albumsRes, artistsRes] = await Promise.all([
+      fetch(`https://itunes.apple.com/search?term=${encodedTerm}&entity=song&limit=35`).catch(() => null),
+      fetch(`https://itunes.apple.com/search?term=${encodedTerm}&entity=album&limit=16`).catch(() => null),
+      fetch(`https://itunes.apple.com/search?term=${encodedTerm}&entity=musicArtist&limit=12`).catch(() => null)
     ]);
 
-    const [songsData, albumsData, artistsData, videosData] = await Promise.all([
-      songsRes && songsRes.ok ? songsRes.json() : { results: [] },
-      albumsRes && albumsRes.ok ? albumsRes.json() : { results: [] },
-      artistsRes && artistsRes.ok ? artistsRes.json() : { results: [] },
-      videosRes && videosRes.ok ? videosRes.json() : { results: [] }
+    const [songsData, albumsData, artistsData] = await Promise.all([
+      songsRes && songsRes.ok ? songsRes.json().catch(() => ({ results: [] })) : { results: [] },
+      albumsRes && albumsRes.ok ? albumsRes.json().catch(() => ({ results: [] })) : { results: [] },
+      artistsRes && artistsRes.ok ? artistsRes.json().catch(() => ({ results: [] })) : { results: [] }
     ]);
 
-    // Format songs
     const songs = (songsData.results || []).map(formatItunesTrack);
 
-    // Format albums
     const albums = (albumsData.results || []).map((a: any) => {
       const artwork = a.artworkUrl100 || '';
+      const hiRes = artwork.replace(/100x100bb/g, '600x600bb').replace(/100x100/g, '600x600');
+      const albumIdStr = a.collectionId ? a.collectionId.toString() : Math.random().toString(36).slice(2, 10);
+      const titleStr = a.collectionName || 'Unknown Album';
+      const artistStr = a.artistName || 'Various Artists';
+      const artistIdStr = a.artistId ? a.artistId.toString() : artistStr;
       return {
+        id: albumIdStr,
+        albumId: albumIdStr,
         type: 'ALBUM',
-        albumId: a.collectionId ? a.collectionId.toString() : Math.random().toString(),
-        name: a.collectionName || 'Unknown Album',
-        artist: { name: a.artistName || 'Various Artists', artistId: a.artistId?.toString() },
+        entityType: 'album',
+        title: titleStr,
+        name: titleStr,
+        artist: artistStr,
+        artistId: artistIdStr,
+        artworkUrl: hiRes || artwork,
+        releaseDate: a.releaseDate || undefined,
+        year: a.releaseDate ? new Date(a.releaseDate).getFullYear().toString() : '2024',
+        genre: a.primaryGenreName || 'Album',
         thumbnails: [
           { url: artwork, width: 100, height: 100 },
-          { url: artwork.replace(/100x100bb/g, '600x600bb').replace(/100x100/g, '600x600'), width: 600, height: 600 }
+          { url: hiRes || artwork, width: 600, height: 600 }
         ]
       };
     });
 
-    // Build artist artwork lookup from songs & albums
     const artistArtworkMap = new Map<string, string>();
     for (const s of songs) {
-      const artUrl = s.thumbnails?.[1]?.url || s.thumbnails?.[0]?.url;
-      if (s.artist?.artistId && artUrl && !artistArtworkMap.has(s.artist.artistId)) {
-        artistArtworkMap.set(s.artist.artistId, artUrl);
+      const artUrl = s.artworkUrl;
+      if (s.artistId && artUrl && !artistArtworkMap.has(String(s.artistId))) {
+        artistArtworkMap.set(String(s.artistId), artUrl);
       }
-      if (s.artist?.name && artUrl && !artistArtworkMap.has(s.artist.name.toLowerCase())) {
-        artistArtworkMap.set(s.artist.name.toLowerCase(), artUrl);
+      if (s.artist && artUrl && !artistArtworkMap.has(String(s.artist).toLowerCase())) {
+        artistArtworkMap.set(String(s.artist).toLowerCase(), artUrl);
       }
     }
     for (const a of albums) {
-      const artUrl = a.thumbnails?.[1]?.url || a.thumbnails?.[0]?.url;
-      if (a.artist?.artistId && artUrl && !artistArtworkMap.has(a.artist.artistId)) {
-        artistArtworkMap.set(a.artist.artistId, artUrl);
+      const artUrl = a.artworkUrl;
+      if (a.artistId && artUrl && !artistArtworkMap.has(String(a.artistId))) {
+        artistArtworkMap.set(String(a.artistId), artUrl);
       }
-      if (a.artist?.name && artUrl && !artistArtworkMap.has(a.artist.name.toLowerCase())) {
-        artistArtworkMap.set(a.artist.name.toLowerCase(), artUrl);
+      if (a.artist && artUrl && !artistArtworkMap.has(String(a.artist).toLowerCase())) {
+        artistArtworkMap.set(String(a.artist).toLowerCase(), artUrl);
       }
     }
 
-    // Format artists
     const artists = (artistsData.results || []).map((art: any) => {
-      const artIdStr = art.artistId ? art.artistId.toString() : '';
-      const artNameLower = (art.artistName || '').toLowerCase();
+      const artIdStr = art.artistId ? art.artistId.toString() : art.artistName || Math.random().toString(36).slice(2, 10);
+      const artNameStr = art.artistName || 'Unknown Artist';
+      const artNameLower = artNameStr.toLowerCase();
       const artwork = artistArtworkMap.get(artIdStr) || artistArtworkMap.get(artNameLower) || '';
       return {
+        id: artIdStr,
+        artistId: artIdStr,
         type: 'ARTIST',
-        artistId: artIdStr || art.artistName,
-        name: art.artistName,
-        primaryGenreName: art.primaryGenreName,
+        entityType: 'artist',
+        name: artNameStr,
+        title: artNameStr,
+        genre: art.primaryGenreName || 'Artist',
+        primaryGenreName: art.primaryGenreName || 'Artist',
+        artworkUrl: artwork,
         thumbnails: artwork ? [{ url: artwork, width: 600, height: 600 }] : []
       };
     });
 
-    // Format music videos
-    const videos = (videosData.results || []).map((v: any) => {
-      const artwork = v.artworkUrl100 || v.artworkUrl60 || '';
-      return {
-        type: 'VIDEO',
-        videoId: v.trackId ? v.trackId.toString() : Math.random().toString(),
-        name: v.trackName || 'Music Video',
-        artist: { name: v.artistName || 'Unknown Artist', artistId: v.artistId?.toString() },
-        album: { name: v.collectionName || '', browseId: v.collectionId?.toString() || '' },
-        duration: Math.floor((v.trackTimeMillis || 0) / 1000),
-        thumbnails: [
-          { url: artwork, width: 100, height: 100 },
-          { url: artwork.replace(/100x100bb/g, '600x600bb').replace(/100x100/g, '600x600'), width: 600, height: 600 }
-        ],
-        previewUrl: v.previewUrl
-      };
-    });
+    const preferredArtists = new Map<string, number>();
+    const likedTrackNames = new Set<string>();
+    const skippedTracks = new Set<string>();
 
-    const combined = [...songs, ...videos, ...albums, ...artists];
-
-    if (combined.length > 0) {
-      setCached(cacheKey, combined, 1000 * 60 * 15); // 15 minutes cache
+    for (const s of likedSongs) {
+      const aName = String(typeof s?.artist === 'string' ? s.artist : s?.artist?.name || '').toLowerCase();
+      const tName = String(s?.title || s?.name || '').toLowerCase();
+      if (aName) preferredArtists.set(aName, (preferredArtists.get(aName) || 0) + 28);
+      if (tName) likedTrackNames.add(tName);
     }
-    return res.json(combined);
+
+    for (const h of history) {
+      const aName = String(typeof h?.artist === 'string' ? h.artist : h?.song?.artist?.name || '').toLowerCase();
+      const tName = String(h?.title || h?.song?.name || '').toLowerCase();
+      if (h?.skipped) {
+        if (tName) skippedTracks.add(tName);
+      } else if (aName) {
+        preferredArtists.set(aName, (preferredArtists.get(aName) || 0) + 18);
+      }
+    }
+
+    // Optional AI Search Re-Ranking & Sonic Affinity Boost
+    const aiBoostMap = new Map<string, number>();
+    try {
+      const topCandidates = [
+        ...songs.slice(0, 12).map((s: any) => `SONG:${s.id}|${s.title} - ${s.artist}`),
+        ...artists.slice(0, 5).map((a: any) => `ARTIST:${a.id}|${a.name}`),
+        ...albums.slice(0, 5).map((al: any) => `ALBUM:${al.id}|${al.title} - ${al.artist}`)
+      ];
+      if (topCandidates.length > 0) {
+        const favArtistSample = Array.from(preferredArtists.keys()).slice(0, 6).join(', ') || 'Pop, Indie, R&B, Hip-Hop, Electronic';
+        const rankPrompt = `You are a Senior Music Information Retrieval & Search Ranking Specialist.
+Evaluate the user's search query "${query}" against their listening affinity (${favArtistSample}).
+Determine the user's primary intent (specific track, canonical artist profile, landmark album, or mood/lyric match) and rank the top 10 most relevant items from the candidates below.
+Penalize karaoke, tribute, or low-relevance covers; prioritize canonical original recordings and high-affinity artists.
+Candidates:
+${topCandidates.join('\n')}
+
+Return ONLY a JSON array of the top 10 candidate IDs in exact priority order, e.g. ["12345", "67890", ...].`;
+
+        const { text: aiRankText } = await generateMultiTierServerAiText(rankPrompt, userAi);
+        if (aiRankText) {
+          const rankedIds = parseJsonFromAi(aiRankText);
+          if (Array.isArray(rankedIds)) {
+            rankedIds.forEach((rawId: any, idx: number) => {
+              const cleanId = String(rawId || '').replace(/^(SONG|ARTIST|ALBUM):/i, '').split('|')[0].trim();
+              if (cleanId) {
+                aiBoostMap.set(cleanId, Math.max(10, 55 - idx * 5));
+              }
+            });
+          }
+        }
+      }
+    } catch {}
+
+    const scoreItem = (item: any, idxInCategory: number): number => {
+      const eType = String(item.entityType || 'song');
+      const nameLower = String(item.title || item.name || '').toLowerCase().trim();
+      const artistLower = String(item.artist || item.name || '').toLowerCase().trim();
+      const baseDecay = eType === 'song' ? idxInCategory * 2.2 : idxInCategory * 4.0;
+      let score = Math.max(5, 65 - baseDecay);
+
+      if (nameLower === cleanTerm) {
+        score += eType === 'artist' ? 75 : eType === 'album' ? 68 : 66;
+      } else if (nameLower.startsWith(cleanTerm)) {
+        score += 40;
+      } else if (nameLower.includes(cleanTerm)) {
+        score += 24;
+      }
+
+      if (artistLower === cleanTerm) {
+        score += eType === 'artist' ? 58 : 44;
+      } else if (artistLower.includes(cleanTerm)) {
+        score += 22;
+      }
+
+      if (preferredArtists.has(artistLower)) {
+        score += preferredArtists.get(artistLower)!;
+      }
+      if (likedTrackNames.has(nameLower)) {
+        score += 45;
+      }
+      if (skippedTracks.has(nameLower)) {
+        score -= 40;
+      }
+      if (aiBoostMap.has(String(item.id))) {
+        score += aiBoostMap.get(String(item.id))!;
+      }
+
+      return Math.round(score);
+    };
+
+    const rankedSongs = songs.map((s: any, i: number) => ({ ...s, aiRankScore: scoreItem(s, i) }))
+      .sort((a: any, b: any) => (b.aiRankScore || 0) - (a.aiRankScore || 0));
+    const rankedArtists = artists.map((a: any, i: number) => ({ ...a, aiRankScore: scoreItem(a, i) }))
+      .sort((a: any, b: any) => (b.aiRankScore || 0) - (a.aiRankScore || 0));
+    const rankedAlbums = albums.map((al: any, i: number) => ({ ...al, aiRankScore: scoreItem(al, i) }))
+      .sort((a: any, b: any) => (b.aiRankScore || 0) - (a.aiRankScore || 0));
+
+    const intermixedResults = [...rankedSongs, ...rankedArtists, ...rankedAlbums]
+      .sort((a: any, b: any) => (b.aiRankScore || 0) - (a.aiRankScore || 0));
+
+    return res.json({
+      songs: rankedSongs,
+      artists: rankedArtists,
+      albums: rankedAlbums,
+      intermixedResults,
+      topResult: intermixedResults[0] || rankedSongs[0] || null,
+      results: intermixedResults
+    });
   } catch (err) {
-    console.error("iTunes search handler error:", err);
-    return res.json([]);
+    console.error("Search handler error:", err);
+    return res.json({ songs: [], artists: [], albums: [], intermixedResults: [], topResult: null, results: [] });
   }
-});
+}
+
+app.get("/api/search", handleUnifiedSearch);
+app.post("/api/search", handleUnifiedSearch);
 
 app.get("/api/explore", async (req, res) => {
   try {
-    const cacheKey = "itunes_explore_top";
+    const cacheKey = "itunes_explore_top_v3";
     const cached = getCached<any>(cacheKey);
     if (cached) {
-      return res.json({ results: cached });
+      return res.json(cached);
     }
-    const results = await fetchItunesTop();
-    setCached(cacheKey, results, 1000 * 60 * 15); // 15 minutes cache
-    res.json({ results });
+
+    const [topTracks, newReleasesRes] = await Promise.all([
+      fetchItunesTop().catch(() => fetchItunesSearch("Top Hits 2025", 30)),
+      fetch(`https://itunes.apple.com/search?term=${encodeURIComponent("2025 hits")}&entity=album&limit=12`).catch(() => null)
+    ]);
+
+    let newReleases: any[] = [];
+    if (newReleasesRes && newReleasesRes.ok) {
+      const nrData = await newReleasesRes.json().catch(() => ({ results: [] }));
+      newReleases = (nrData.results || []).map((a: any) => {
+        const artwork = a.artworkUrl100 || '';
+        const hiRes = artwork.replace(/100x100bb/g, '600x600bb');
+        const idStr = a.collectionId ? a.collectionId.toString() : Math.random().toString(36).slice(2, 10);
+        return {
+          id: idStr,
+          albumId: idStr,
+          title: a.collectionName || 'New Release',
+          artist: a.artistName || 'Various Artists',
+          artistId: a.artistId ? a.artistId.toString() : '',
+          artworkUrl: hiRes || artwork,
+          releaseDate: a.releaseDate
+        };
+      });
+    }
+
+    const payload = {
+      trendingSongs: topTracks,
+      newReleases,
+      results: topTracks
+    };
+
+    if (topTracks.length > 0) {
+      setCached(cacheKey, payload, 1000 * 60 * 15);
+    }
+    res.json(payload);
   } catch (err) {
-    res.status(500).json({ error: "Explore failed" });
+    res.status(500).json({ error: "Explore failed", trendingSongs: [], newReleases: [], results: [] });
   }
 });
 
 // Helper to resolve an artist ID or name to canonical iTunes artistId + name
-async function resolveArtistIdentity(rawId: string, queryName?: string): Promise<{ artistId: string; artistName: string; isNumeric: boolean }> {
+async function resolveArtistIdentity(rawId: string, queryName?: string): Promise<{ artistId: string; artistName: string; genre?: string; isNumeric: boolean }> {
   const decodedId = decodeURIComponent(rawId || '').trim();
   const decodedName = (queryName || '').trim();
   const isYoutubeChannelId = /^UC[a-zA-Z0-9_-]{20,}$/.test(decodedId);
@@ -669,7 +939,6 @@ async function resolveArtistIdentity(rawId: string, queryName?: string): Promise
 
   let candidateName = cleanArtistChannelName(decodedName || (!isYoutubeChannelId ? decodedId : '')).replace(/^@/, '').trim();
 
-  // If only a legacy YouTube channel ID was passed without a name, look up the channel via ytSearch
   if (!candidateName && isYoutubeChannelId) {
     try {
       const chSearch = await ytSearch(decodedId);
@@ -684,7 +953,6 @@ async function resolveArtistIdentity(rawId: string, queryName?: string): Promise
     candidateName = decodedId;
   }
 
-  // Try matching the artist name on iTunes to get their canonical numeric artistId and properly cased name
   try {
     const resItunes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(candidateName)}&entity=musicArtist&limit=5`);
     if (resItunes.ok) {
@@ -697,16 +965,17 @@ async function resolveArtistIdentity(rawId: string, queryName?: string): Promise
         return {
           artistId: exactMatch.artistId.toString(),
           artistName: exactMatch.artistName,
+          genre: exactMatch.primaryGenreName || 'Artist',
           isNumeric: true
         };
       }
     }
   } catch {}
 
-  return { artistId: candidateName, artistName: candidateName, isNumeric: false };
+  return { artistId: candidateName, artistName: candidateName, genre: 'Artist', isNumeric: false };
 }
 
-// Enhanced Artist Profile endpoint with Top Songs
+// Enhanced Artist Profile endpoint with Top Songs & Albums
 app.get("/api/artist/:id", async (req, res) => {
   try {
     const rawId = req.params.id;
@@ -715,76 +984,101 @@ app.get("/api/artist/:id", async (req, res) => {
 
     let artistName = resolved.artistName;
     let resolvedArtistId = resolved.artistId;
+    let artistGenre = resolved.genre || 'Artist';
     let topSongs: any[] = [];
+    let albums: any[] = [];
     let thumbnailUrl = '';
 
     if (resolved.isNumeric) {
       try {
-        const resItunes = await fetch(`https://itunes.apple.com/lookup?id=${resolved.artistId}&entity=song&limit=25`);
-        if (resItunes.ok) {
-          const data = await resItunes.json();
+        const [songsRes, albumsRes] = await Promise.all([
+          fetch(`https://itunes.apple.com/lookup?id=${resolved.artistId}&entity=song&limit=25`).catch(() => null),
+          fetch(`https://itunes.apple.com/lookup?id=${resolved.artistId}&entity=album&limit=20`).catch(() => null)
+        ]);
+
+        if (songsRes && songsRes.ok) {
+          const data = await songsRes.json();
           const artistObj = data.results?.find((r: any) => r.wrapperType === 'artist');
-          if (artistObj?.artistName) {
-            artistName = artistObj.artistName;
-          }
-          if (artistObj?.artistId) {
-            resolvedArtistId = artistObj.artistId.toString();
-          }
+          if (artistObj?.artistName) artistName = artistObj.artistName;
+          if (artistObj?.artistId) resolvedArtistId = artistObj.artistId.toString();
+          if (artistObj?.primaryGenreName) artistGenre = artistObj.primaryGenreName;
           topSongs = (data.results || []).filter((r: any) => r.wrapperType === 'track').map(formatItunesTrack);
+        }
+
+        if (albumsRes && albumsRes.ok) {
+          const alData = await albumsRes.json();
+          albums = (alData.results || []).filter((r: any) => r.wrapperType === 'collection').map((c: any) => {
+            const art = (c.artworkUrl100 || '').replace(/100x100bb/g, '600x600bb');
+            const idStr = c.collectionId ? c.collectionId.toString() : Math.random().toString(36).slice(2, 10);
+            return {
+              id: idStr,
+              albumId: idStr,
+              title: c.collectionName || 'Album',
+              artist: c.artistName || artistName,
+              artworkUrl: art,
+              releaseDate: c.releaseDate,
+              year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024'
+            };
+          });
         }
       } catch (e) {
         console.warn("Numeric lookup failed, attempting search fallback", e);
       }
     }
 
-    // Fallback using ytSearch if iTunes had no tracks for this artist
     if (topSongs.length === 0) {
+      topSongs = await fetchItunesSearch(artistName, 25).catch(() => []);
+    }
+
+    if (albums.length === 0) {
       try {
-        const searchName = artistName.replace(/[^a-zA-Z0-9 &'-]/g, ' ').trim() || rawId;
-        const ytResults = await ytSearch(`${searchName} official songs`);
-        const videos = ytResults.videos || [];
-        const matchedChannel = (ytResults.channels || []).find(
-          (c: any) => cleanArtistChannelName(c.name).toLowerCase() === searchName.toLowerCase()
-        );
-        if (matchedChannel?.image || matchedChannel?.thumbnail) {
-          thumbnailUrl = matchedChannel.image || matchedChannel.thumbnail;
+        const alRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(artistName)}&entity=album&limit=15`);
+        if (alRes.ok) {
+          const alData = await alRes.json();
+          albums = (alData.results || []).map((c: any) => {
+            const art = (c.artworkUrl100 || '').replace(/100x100bb/g, '600x600bb');
+            const idStr = c.collectionId ? c.collectionId.toString() : Math.random().toString(36).slice(2, 10);
+            return {
+              id: idStr,
+              albumId: idStr,
+              title: c.collectionName || 'Album',
+              artist: c.artistName || artistName,
+              artworkUrl: art,
+              releaseDate: c.releaseDate,
+              year: c.releaseDate ? new Date(c.releaseDate).getFullYear().toString() : '2024'
+            };
+          });
         }
-        if (videos.length > 0) {
-          topSongs = videos.slice(0, 25).map(v => ({
-            type: 'SONG',
-            videoId: v.videoId,
-            name: v.title,
-            artist: { name: artistName, artistId: resolvedArtistId },
-            album: { name: v.title, browseId: '' },
-            duration: v.seconds,
-            thumbnails: [
-              { url: v.thumbnail || v.image, width: 300, height: 300 },
-              { url: v.image || v.thumbnail, width: 600, height: 600 }
-            ]
-          }));
-        }
-      } catch (e) {
-        console.warn("Search fallback failed", e);
-      }
+      } catch {}
     }
 
     if (!thumbnailUrl) {
-      if (topSongs.length > 0 && topSongs[0].thumbnails?.[1]?.url) {
-        thumbnailUrl = topSongs[0].thumbnails[1].url;
-      } else if (topSongs.length > 0 && topSongs[0].thumbnails?.[0]?.url) {
-        thumbnailUrl = topSongs[0].thumbnails[0].url;
-      }
+      thumbnailUrl = topSongs[0]?.artworkUrl || albums[0]?.artworkUrl || '';
     }
 
     res.json({
+      artist: {
+        id: resolvedArtistId,
+        name: artistName,
+        genre: artistGenre,
+        artworkUrl: thumbnailUrl
+      },
       name: artistName,
       artistId: resolvedArtistId,
-      thumbnails: thumbnailUrl ? [{ url: thumbnailUrl, width: 300, height: 300 }] : [],
-      topSongs: topSongs
+      thumbnails: thumbnailUrl ? [{ url: thumbnailUrl, width: 600, height: 600 }] : [],
+      topSongs,
+      albums
     });
   } catch (err) {
     console.error("Artist profile failed", err);
-    res.json({ name: req.params.id, artistId: req.params.id, thumbnails: [], topSongs: [] });
+    res.json({
+      artist: { id: req.params.id, name: req.params.id, genre: 'Artist', artworkUrl: '' },
+      name: req.params.id,
+      artistId: req.params.id,
+      thumbnails: [],
+      topSongs: [],
+      albums: []
+    });
   }
 });
 
@@ -806,20 +1100,7 @@ app.get("/api/artist/:id/songs", async (req, res) => {
       } catch (e) {}
     }
     if (songs.length === 0) {
-      const searchName = resolved.artistName.replace(/[^a-zA-Z0-9 &'-]/g, ' ').trim() || rawId;
-      const ytResults = await ytSearch(`${searchName} all songs`);
-      songs = (ytResults.videos || []).slice(0, 50).map(v => ({
-        type: 'SONG',
-        videoId: v.videoId,
-        name: v.title,
-        artist: { name: resolved.artistName, artistId: resolved.artistId },
-        album: { name: v.title, browseId: '' },
-        duration: v.seconds,
-        thumbnails: [
-          { url: v.thumbnail || v.image, width: 300, height: 300 },
-          { url: v.image || v.thumbnail, width: 600, height: 600 }
-        ]
-      }));
+      songs = await fetchItunesSearch(resolved.artistName || rawId, 40).catch(() => []);
     }
     res.json(songs);
   } catch (err) {
@@ -840,28 +1121,23 @@ app.get("/api/artist/:id/albums", async (req, res) => {
         const resItunes = await fetch(url);
         if (resItunes.ok) {
           const data = await resItunes.json();
-          albums = (data.results || []).filter((r: any) => r.wrapperType === 'collection').map((c: any) => ({
-            albumId: c.collectionId.toString(),
-            title: c.collectionName,
-            type: 'ALBUM',
-            year: new Date(c.releaseDate).getFullYear().toString(),
-            artists: [{ name: c.artistName, artistId: c.artistId.toString() }],
-            thumbnails: [{ url: c.artworkUrl100.replace('100x100bb', '300x300bb'), width: 300, height: 300 }]
-          }));
+          albums = (data.results || []).filter((r: any) => r.wrapperType === 'collection').map((c: any) => {
+            const art = (c.artworkUrl100 || '').replace(/100x100bb/g, '600x600bb');
+            const idStr = c.collectionId.toString();
+            return {
+              id: idStr,
+              albumId: idStr,
+              title: c.collectionName,
+              type: 'ALBUM',
+              artworkUrl: art,
+              releaseDate: c.releaseDate,
+              year: new Date(c.releaseDate).getFullYear().toString(),
+              artists: [{ name: c.artistName, artistId: c.artistId.toString() }],
+              thumbnails: [{ url: art, width: 600, height: 600 }]
+            };
+          });
         }
       } catch (e) {}
-    }
-    if (albums.length === 0) {
-      const searchName = resolved.artistName.replace(/[^a-zA-Z0-9 &'-]/g, ' ').trim() || rawId;
-      const ytResults = await ytSearch(`${searchName} full album`);
-      albums = (ytResults.playlists || ytResults.lists || []).slice(0, 20).map((p: any) => ({
-        albumId: p.listId || p.videoId || Math.random().toString(),
-        title: p.title,
-        type: 'ALBUM',
-        year: '2024',
-        artists: [{ name: resolved.artistName, artistId: resolved.artistId }],
-        thumbnails: [{ url: p.thumbnail || p.image, width: 300, height: 300 }]
-      }));
     }
     res.json(albums);
   } catch (err) {
@@ -890,43 +1166,46 @@ app.get("/api/album/:id", async (req, res) => {
     if (!albumInfo) {
       const searchTitle = (req.query.title as string) || id;
       const searchArtist = (req.query.artist as string) || '';
-      try {
-        const ytResults = await ytSearch(`${searchTitle} ${searchArtist} full album`);
-        const videos = ytResults.videos || [];
-        if (videos.length > 0) {
-          albumInfo = {
-            collectionName: searchTitle,
-            artworkUrl100: videos[0].thumbnail,
-            artistName: searchArtist || videos[0].author?.name || 'Various Artists',
-            artistId: id
-          };
-          songs = videos.slice(0, 20).map(v => ({
-            type: 'SONG',
-            videoId: v.videoId,
-            name: v.title,
-            artist: { name: v.author?.name || searchArtist, artistId: id },
-            album: { name: searchTitle, browseId: id },
-            duration: v.seconds,
-            thumbnails: [
-              { url: v.thumbnail || v.image, width: 300, height: 300 },
-              { url: v.image || v.thumbnail, width: 600, height: 600 }
-            ]
-          }));
-        }
-      } catch (e) {}
+      const fallbackSongs = await fetchItunesSearch(`${searchTitle} ${searchArtist}`.trim(), 20).catch(() => []);
+      if (fallbackSongs.length > 0) {
+        albumInfo = {
+          collectionId: id,
+          collectionName: fallbackSongs[0].album || searchTitle,
+          artistName: fallbackSongs[0].artist || searchArtist || 'Various Artists',
+          artistId: fallbackSongs[0].artistId || '',
+          artworkUrl100: fallbackSongs[0].artworkUrl,
+          primaryGenreName: fallbackSongs[0].genre || 'Album',
+          releaseDate: new Date().toISOString()
+        };
+        songs = fallbackSongs;
+      }
     }
 
     if (!albumInfo) return res.status(404).json({ error: "Album not found" });
 
+    const hiResArt = albumInfo.artworkUrl100
+      ? albumInfo.artworkUrl100.replace(/100x100bb/g, '600x600bb').replace(/100x100/g, '600x600')
+      : songs[0]?.artworkUrl || '';
+
     res.json({
+      album: {
+        id: String(albumInfo.collectionId || id),
+        title: albumInfo.collectionName,
+        artist: albumInfo.artistName || 'Various Artists',
+        artistId: albumInfo.artistId ? String(albumInfo.artistId) : '',
+        genre: albumInfo.primaryGenreName || 'Album',
+        artworkUrl: hiResArt,
+        releaseDate: albumInfo.releaseDate
+      },
+      tracks: songs,
+      songs,
       title: albumInfo.collectionName,
       name: albumInfo.collectionName,
       type: 'ALBUM',
       year: albumInfo.releaseDate ? new Date(albumInfo.releaseDate).getFullYear().toString() : '2024',
       artist: { name: albumInfo.artistName || 'Various Artists', artistId: albumInfo.artistId?.toString() },
-      thumbnails: [{ url: albumInfo.artworkUrl100 ? albumInfo.artworkUrl100.replace('100x100bb', '300x300bb') : '', width: 300, height: 300 }],
-      artists: [{ name: albumInfo.artistName || 'Various Artists', artistId: albumInfo.artistId?.toString() }],
-      songs: songs
+      thumbnails: [{ url: hiResArt, width: 600, height: 600 }],
+      artists: [{ name: albumInfo.artistName || 'Various Artists', artistId: albumInfo.artistId?.toString() }]
     });
   } catch (err) {
     res.status(500).json({ error: "Album failed" });
@@ -943,17 +1222,20 @@ app.get("/api/song/:id", async (req, res) => {
         return res.json(formatItunesTrack(data.results[0]));
       }
     }
-    
-    // Fallback to YouTube
+
     const v = await ytSearch({ videoId: id });
     if (v && v.videoId) {
       return res.json({
-          type: "video",
-          videoId: v.videoId,
-          name: v.title,
-          artist: { name: v.author?.name || "Unknown" },
-          duration: v.seconds,
-          thumbnails: [ { url: v.thumbnail, width: 300, height: 300 } ]
+        id: v.videoId,
+        videoId: v.videoId,
+        type: "SONG",
+        entityType: "song",
+        title: v.title,
+        name: v.title,
+        artist: v.author?.name || "Unknown",
+        artworkUrl: v.thumbnail,
+        duration: v.seconds,
+        thumbnails: [{ url: v.thumbnail, width: 600, height: 600 }]
       });
     }
     res.status(404).json({ error: "Song not found" });
@@ -965,139 +1247,282 @@ app.get("/api/song/:id", async (req, res) => {
 app.get("/api/find-playable", async (req, res) => {
   try {
     const rawQuery = (req.query.q as string) || '';
+    const fallbackPreview = (req.query.previewUrl as string) || undefined;
     if (!rawQuery.trim()) {
       return res.status(400).json({ error: "Query required" });
     }
 
-    // Clean and normalize query: trim extra spaces, deduplicate trailing 'audio'
     let cleanQuery = rawQuery.trim().replace(/\s+/g, ' ');
-    // Remove duplicate trailing audio tokens e.g. "audio audio"
-    cleanQuery = cleanQuery.replace(/(\baudio\b\s*)+$/i, '').trim();
-    // Add single 'audio' tag for optimal music search accuracy
-    const searchQuery = cleanQuery ? `${cleanQuery} audio` : 'audio';
+    cleanQuery = cleanQuery.replace(/(\b(official\s+audio|audio)\b\s*)+$/i, '').trim();
 
-    const cacheKey = `playable:${searchQuery.toLowerCase()}`;
+    if (/^[a-zA-Z0-9_-]{11}$/.test(cleanQuery)) {
+      return res.json({
+        videoIds: [cleanQuery],
+        videos: [cleanQuery],
+        videoId: cleanQuery,
+        previewUrl: fallbackPreview
+      });
+    }
+
+    const searchQuery = cleanQuery ? `${cleanQuery} official audio` : 'audio';
+    const cacheKey = `playable_v3:${searchQuery.toLowerCase()}`;
     const cachedVideos = getCached<string[]>(cacheKey);
     if (cachedVideos && cachedVideos.length > 0) {
-      return res.json({ videos: cachedVideos, cached: true });
+      return res.json({
+        videoIds: cachedVideos,
+        videos: cachedVideos,
+        videoId: cachedVideos[0],
+        previewUrl: fallbackPreview,
+        cached: true
+      });
     }
 
     const r = await ytSearch(searchQuery);
-    const videos = (r.videos || []).slice(0, 5).map(v => v.videoId);
+    const allVideos = Array.isArray(r?.videos) ? r.videos : [];
+    // Prefer full-length songs (between 60s and 720s) over 30s shorts or multi-hour streams
+    const fullLength = allVideos.filter((v: any) => v.seconds >= 60 && v.seconds <= 720);
+    const ordered = fullLength.length > 0 ? [...fullLength, ...allVideos] : allVideos;
+    const videos = Array.from(new Set(ordered.slice(0, 6).map((v: any) => v.videoId).filter(Boolean)));
 
     if (videos.length > 0) {
-      setCached(cacheKey, videos, 1000 * 60 * 60 * 2); // 2 hours cache
+      setCached(cacheKey, videos, 1000 * 60 * 60 * 4);
     }
 
-    res.json({ videos });
+    res.json({
+      videoIds: videos,
+      videos,
+      videoId: videos[0] || null,
+      previewUrl: fallbackPreview
+    });
   } catch (error) {
     console.error("Error finding playable video:", error);
-    res.status(500).json({ error: "Failed to find video" });
+    res.status(500).json({ error: "Failed to find video", videoIds: [], videos: [] });
   }
 });
 
-// User-provided AI helper (strictly BYOK — no server-side AI keys used)
-async function generateUserAiText(
-  prompt: string,
-  customAi?: { apiKey?: string; model?: string; provider?: string }
-): Promise<string | null> {
-  const userKey = customAi?.apiKey ? String(customAi.apiKey).trim() : '';
-  if (!userKey) return null;
+// Multi-Tier AI Engine (Tier 0: BYOK -> Tier 1: NVIDIA NIM -> Tier 2: Airforce DeepSeek-V3)
+const SERVER_TIER_1_NVIDIA = {
+  endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions',
+  model: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+  apiKey: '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'
+};
 
-  const provider = (customAi?.provider || (userKey.startsWith('sk-or-') ? 'openrouter' : userKey.startsWith('sk-') ? 'openai' : 'gemini')).toLowerCase();
+const SERVER_TIER_2_AIRFORCE = {
+  endpoint: 'https://api.airforce/v1/chat/completions',
+  model: 'deepseek-v3',
+  apiKey: 'sk-air-5QqyfrQnH6ghTANGfnh4f5724rgueSm9U7xj0l9mdukbz0es'
+};
+
+async function callServerOpenAiChat(
+  endpoint: string,
+  apiKey: string,
+  model: string,
+  prompt: string,
+  timeoutMs: number = 4500
+): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.7
+      })
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content;
+    return typeof content === 'string' && content.trim() ? content.trim() : null;
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
+async function generateMultiTierServerAiText(
+  prompt: string,
+  customAi?: { apiKey?: string; model?: string; provider?: string; customEndpoint?: string }
+): Promise<{ text: string | null; tier: string }> {
+  const userKey = customAi?.apiKey ? String(customAi.apiKey).trim() : '';
+  if (userKey) {
+    const provider = (
+      customAi?.provider ||
+      (userKey.startsWith('nvapi-')
+        ? 'nvidia'
+        : userKey.startsWith('gsk_')
+        ? 'groq'
+        : userKey.startsWith('sk-or-')
+        ? 'openrouter'
+        : userKey.startsWith('sk-')
+        ? 'openai'
+        : 'gemini')
+    ).toLowerCase();
+
+    try {
+      if (provider === 'gemini') {
+        const ai = new GoogleGenAI({ apiKey: userKey });
+        const response = await ai.models.generateContent({
+          model: customAi?.model?.trim() || 'gemini-2.5-flash',
+          contents: prompt
+        });
+        const t = response.text?.trim() || null;
+        if (t) return { text: t, tier: 'byok' };
+      } else {
+        const endpointMap: Record<string, string> = {
+          nvidia: SERVER_TIER_1_NVIDIA.endpoint,
+          openai: 'https://api.openai.com/v1/chat/completions',
+          groq: 'https://api.groq.com/openai/v1/chat/completions',
+          openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+          custom: customAi?.customEndpoint?.trim() || 'https://api.openai.com/v1/chat/completions'
+        };
+        const modelMap: Record<string, string> = {
+          nvidia: SERVER_TIER_1_NVIDIA.model,
+          openai: 'gpt-4o-mini',
+          groq: 'llama-3.3-70b-versatile',
+          openrouter: 'openai/gpt-4o-mini',
+          custom: 'gpt-4o-mini'
+        };
+        const text = await callServerOpenAiChat(
+          endpointMap[provider] || endpointMap.openai,
+          userKey,
+          customAi?.model?.trim() || modelMap[provider] || 'gpt-4o-mini',
+          prompt
+        );
+        if (text) return { text, tier: 'byok' };
+      }
+    } catch {}
+  }
 
   try {
-    if (provider === 'openai' || provider === 'openrouter') {
-      const endpoint = provider === 'openrouter'
-        ? 'https://openrouter.ai/api/v1/chat/completions'
-        : 'https://api.openai.com/v1/chat/completions';
-      const model = customAi?.model?.trim() || (provider === 'openrouter' ? 'openai/gpt-4o-mini' : 'gpt-4o-mini');
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${userKey}`
-        },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'user', content: prompt }],
-          temperature: 0.7
-        })
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      return data?.choices?.[0]?.message?.content?.trim() || null;
-    }
+    const winner = await Promise.any([
+      callServerOpenAiChat(
+        SERVER_TIER_1_NVIDIA.endpoint,
+        SERVER_TIER_1_NVIDIA.apiKey,
+        SERVER_TIER_1_NVIDIA.model,
+        prompt,
+        4200
+      ).then(t => {
+        if (!t) throw new Error('empty tier1');
+        return { text: t, tier: 'tier1-nvidia' };
+      }),
+      callServerOpenAiChat(
+        SERVER_TIER_2_AIRFORCE.endpoint,
+        SERVER_TIER_2_AIRFORCE.apiKey,
+        SERVER_TIER_2_AIRFORCE.model,
+        prompt,
+        4200
+      ).then(t => {
+        if (!t) throw new Error('empty tier2');
+        return { text: t, tier: 'tier2-airforce' };
+      })
+    ]);
+    if (winner?.text) return winner;
+  } catch {}
 
-    const ai = new GoogleGenAI({ apiKey: userKey });
-    const response = await ai.models.generateContent({
-      model: customAi?.model?.trim() || 'gemini-3.8-flash',
-      contents: prompt
-    });
-    return response.text?.trim() || null;
+  return { text: null, tier: 'tier3-itunes' };
+}
+
+function parseJsonFromAi(raw: string): any {
+  const cleaned = raw.replace(/```json|```/gi, '').trim();
+  try {
+    return JSON.parse(cleaned);
   } catch {
+    const arrMatch = cleaned.match(/\[[\s\S]*\]/);
+    if (arrMatch) {
+      try { return JSON.parse(arrMatch[0]); } catch {}
+    }
+    const objMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (objMatch) {
+      try { return JSON.parse(objMatch[0]); } catch {}
+    }
     return null;
   }
 }
 
 app.post("/api/recommend", async (req, res) => {
   try {
-    const { aiEnabled, history, queue, currentTrack, recentActions, customAi, customConfig } = req.body || {};
+    const { aiEnabled = true, history = [], queue = [], currentTrack, recentActions = [], likedSongs = [], customAi, customConfig } = req.body || {};
     const userAi = customAi || customConfig;
     let recommendedQuery = "";
 
-    if (aiEnabled && userAi?.apiKey) {
+    if (aiEnabled !== false) {
       const safeActions = Array.isArray(recentActions) ? recentActions : [];
-      const context = safeActions.slice(0, 15).map((a: any) => {
-        if (a?.type === 'play') return `Played: ${a.data?.name} by ${a.data?.artistName}`;
-        if (a?.type === 'skip') return `Skipped: ${a.data?.name} by ${a.data?.artistName}`;
-        if (a?.type === 'search') return `Searched: ${a.data}`;
-        return null;
-      }).filter(Boolean).join("\n");
+      const completedPlays = safeActions
+        .filter((a: any) => a?.type === 'play')
+        .slice(0, 8)
+        .map((a: any) => `${a.data?.name} by ${a.data?.artistName}`)
+        .filter(Boolean);
+      const skippedPlays = safeActions
+        .filter((a: any) => a?.type === 'skip')
+        .slice(0, 6)
+        .map((a: any) => `${a.data?.name} by ${a.data?.artistName}`)
+        .filter(Boolean);
 
-      const currentArtistName = currentTrack?.artist
-        ? (Array.isArray(currentTrack.artist) ? currentTrack.artist[0]?.name : currentTrack.artist.name)
-        : '';
+      const likedSample = Array.isArray(likedSongs)
+        ? likedSongs.slice(0, 6).map((s: any) => `${s?.title || s?.name} by ${typeof s?.artist === 'string' ? s.artist : s?.artist?.name || ''}`).filter(Boolean)
+        : [];
 
-      const aiText = await generateUserAiText(
-        `You are an expert music recommendation system. Based on the user's recent activity, recommend ONE single track that they would love right now.\nRecent Activity:\n${context || 'No recent activity.'}\nCurrently Playing: ${currentTrack ? `${currentTrack.name} by ${currentArtistName}` : 'None'}\nReply with ONLY the search query for the track in this format: "Artist Name - Track Name". Do not include any other text, reasoning, or quotes.`,
-        userAi
-      );
+      const currentArtistName = typeof currentTrack?.artist === 'string'
+        ? currentTrack.artist
+        : currentTrack?.artist?.name || '';
+      const currentTitle = currentTrack?.title || currentTrack?.name || '';
+      const currentGenre = currentTrack?.genre || 'Modern Pop / Indie / Electronic';
+
+      const transitionPrompt = `You are an elite Radio Music Director, DJ, and Musicologist.
+Select the single best next track to follow the currently playing song in an active listening session.
+
+CURRENTLY PLAYING:
+- Track: "${currentTitle}" by ${currentArtistName} (Genre/Style: ${currentGenre})
+
+LISTENER TELEMETRY & AFFINITY:
+- Completed & Enjoyed Tracks: ${completedPlays.join('; ') || likedSample.join('; ') || 'Modern Pop, R&B, Electronic & Indie classics'}
+- Recently Skipped Tracks (AVOID similar tempo/style or artist): ${skippedPlays.join('; ') || 'None'}
+
+CURATION CRITERIA:
+1. Sonic & Tempo Continuity: Match the estimated BPM, groove, drum production, and harmonic mood of "${currentTitle}" so the transition feels seamless.
+2. Sub-Genre & Era Adjacency: Pick a real, canonical recording from an adjacent artist or era that complements ${currentArtistName} without repeating the exact same song or any track in the skipped list.
+3. High Listener Retention: Choose a widely loved, high-retention song that prevents early skipping.
+
+Reply ONLY with the exact string "Song Title - Artist Name". Do not include quotes, numbering, or commentary.`;
+
+      const { text: aiText } = await generateMultiTierServerAiText(transitionPrompt, userAi);
       if (aiText) {
-        recommendedQuery = aiText.replace(/['"]/g, '').replace(/\baudio\b$/i, '').trim();
+        recommendedQuery = aiText.replace(/['"]/g, '').replace(/\baudio\b$/i, '').split('\n')[0].trim();
       }
     }
 
-    // Standard iTunes catalog fallback
-    if (!recommendedQuery) {
-      let referenceTracks = queue && queue.length > 0 ? queue : (currentTrack ? [currentTrack] : []);
-      if (referenceTracks.length === 0 && history && history.length > 0) {
-        referenceTracks = [history[0].song || history[0]];
-      }
-      const recentArtist = referenceTracks?.[0]?.artist;
-      const artistName = recentArtist ? (Array.isArray(recentArtist) ? recentArtist[0]?.name : recentArtist.name) : "Pop Hits";
-      recommendedQuery = artistName || "Pop Hits";
+    if (recommendedQuery) {
+      const exact = await resolveAccurateItunesSong(recommendedQuery);
+      if (exact && exact.id !== currentTrack?.id) return res.json({ song: exact });
     }
 
-    let itunesTracks = await fetchItunesSearch(recommendedQuery).catch(() => []);
-    if (itunesTracks.length === 0 && recommendedQuery !== "Pop Hits") {
-      itunesTracks = await fetchItunesSearch("Pop Hits").catch(() => []);
-    }
-
-    let selectedSong = itunesTracks[0] || null;
-    for (const t of itunesTracks) {
-      const isRecent = Array.isArray(history) && history.slice(0, 20).some(
-        (h: any) => h?.videoId === t.videoId || h?.song?.videoId === t.videoId || h?.song?.name === t.name
-      );
-      if (!isRecent && (!currentTrack || (currentTrack.videoId !== t.videoId && currentTrack.name !== t.name))) {
-        selectedSong = t;
-        break;
-      }
-    }
-
+    const refTrack = queue?.[0] || currentTrack || history?.[0]?.song || history?.[0];
+    const seedArtist = typeof refTrack?.artist === 'string' ? refTrack.artist : refTrack?.artist?.name || 'The Weeknd';
+    const itunesTracks = await fetchItunesSearch(seedArtist, 20).catch(() => []);
+    const selectedSong = itunesTracks.find((t: any) => t.id !== currentTrack?.id) || itunesTracks[0] || null;
     return res.json({ song: selectedSong });
   } catch {
     return res.json({ song: null });
+  }
+});
+
+app.get("/api/recommendations", async (req, res) => {
+  try {
+    const artist = String(req.query.artist || '').trim();
+    const track = String(req.query.track || '').trim();
+    const q = artist && artist !== 'Unknown Artist' ? artist : track || 'Top Hits';
+    const songs = await fetchItunesSearch(q, 16).catch(() => []);
+    res.json(songs);
+  } catch {
+    res.json([]);
   }
 });
 
@@ -1105,199 +1530,445 @@ app.get("/api/radio", async (req, res) => {
   try {
     const track = String(req.query.track || '').trim();
     const artist = String(req.query.artist || '').trim();
-    const cacheKey = `radio_itunes_v3:${artist.toLowerCase()}:${track.toLowerCase()}`;
+    const cacheKey = `radio_itunes_v5:${artist.toLowerCase()}:${track.toLowerCase()}`;
     const cached = getCached<any[]>(cacheKey);
     if (cached && cached.length > 0) {
       return res.json({ results: cached });
     }
 
     const seedQuery = artist && artist !== 'Unknown Artist' ? artist : (track || 'Top Hits');
-    const resArtist = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(seedQuery)}&entity=song&limit=25`).catch(() => null);
-    let rawArtistSongs: any[] = [];
-    if (resArtist && resArtist.ok) {
-      const data = await resArtist.json().catch(() => ({}));
-      rawArtistSongs = Array.isArray(data.results) ? data.results : [];
-    }
+    let aiTracks: any[] = [];
 
-    const genre = rawArtistSongs[0]?.primaryGenreName || 'Pop';
-    const resGenre = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(genre + ' hits')}&entity=song&limit=20`).catch(() => null);
-    let rawGenreSongs: any[] = [];
-    if (resGenre && resGenre.ok) {
-      const data = await resGenre.json().catch(() => ({}));
-      rawGenreSongs = Array.isArray(data.results) ? data.results : [];
-    }
+    try {
+      const radioPrompt = `You are an Executive Musicologist and Continuous Radio Programmer.
+Build a cohesive 10-track radio seed sequence starting from:
+- Seed Track: "${track || 'Top Hit'}"
+- Seed Artist: "${artist || seedQuery}"
 
-    const combinedRaw = [...rawArtistSongs, ...rawGenreSongs];
+Select 10 real, canonical songs by "${artist || seedQuery}" and sonically adjacent artists that share similar production textures, BPM range, harmonic mood, and era.
+Return ONLY a valid JSON array of strings formatted strictly as ["Song Title - Artist Name", ...].`;
+
+      const { text: aiText } = await generateMultiTierServerAiText(radioPrompt);
+      if (aiText) {
+        const parsed = parseJsonFromAi(aiText);
+        if (Array.isArray(parsed)) {
+          const resolved = await Promise.all(
+            parsed.slice(0, 10).map((q: any) => resolveAccurateItunesSong(String(q || '')))
+          );
+          aiTracks = resolved.filter(Boolean);
+        }
+      }
+    } catch {}
+
+    const catalogTracks = await fetchItunesSearch(seedQuery, 25).catch(() => []);
     const seenIds = new Set<string>();
-    const seenTitles = new Set<string>();
-    if (track) seenTitles.add(track.toLowerCase());
-
-    const tracks: any[] = [];
-    for (const item of combinedRaw) {
-      if (!item || !item.trackId || !item.trackName) continue;
-      const formatted = formatItunesTrack(item);
-      const normTitle = formatted.name.toLowerCase();
-      if (seenIds.has(formatted.videoId) || seenTitles.has(normTitle)) continue;
-      seenIds.add(formatted.videoId);
-      seenTitles.add(normTitle);
-      tracks.push(formatted);
-      if (tracks.length >= 25) break;
+    const combined: any[] = [];
+    for (const item of [...aiTracks, ...catalogTracks]) {
+      if (item && item.id && !seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        combined.push(item);
+        if (combined.length >= 25) break;
+      }
     }
 
-    if (tracks.length > 0) {
-      setCached(cacheKey, tracks, 1000 * 60 * 30); // 30 minutes cache
+    if (combined.length > 0) {
+      setCached(cacheKey, combined, 1000 * 60 * 30);
     }
-
-    return res.json({ results: tracks });
+    return res.json({ results: combined });
   } catch {
     return res.json({ results: [] });
   }
 });
 
-app.get("/api/ytlyrics", async (req, res) => {
+async function handleLyricsRequest(req: any, res: any) {
   try {
     const q = String(req.query.q || '').trim();
-    const trackName = String(req.query.track || '').trim();
+    const trackName = String(req.query.title || req.query.track || '').trim();
     const artistName = String(req.query.artist || '').trim();
-    const cacheKey = `lyrics:${artistName.toLowerCase()}:${(trackName || q).toLowerCase()}`;
-    const cached = getCached<string>(cacheKey);
+    const lookupTitle = trackName || q;
+    if (!lookupTitle) {
+      return res.json({ lyrics: null, syncedLyrics: null, plainLyrics: null });
+    }
+
+    const cacheKey = `lyrics_v2:${artistName.toLowerCase()}:${lookupTitle.toLowerCase()}`;
+    const cached = getCached<any>(cacheKey);
     if (cached) {
-      return res.json({ lyrics: cached });
+      return res.json(cached);
     }
 
     try {
-      const url = `https://lrclib.net/api/search?track_name=${encodeURIComponent(trackName || q)}&artist_name=${encodeURIComponent(artistName)}`;
+      const url = `https://lrclib.net/api/search?track_name=${encodeURIComponent(lookupTitle)}&artist_name=${encodeURIComponent(artistName)}`;
       const response = await fetch(url);
       if (response.ok) {
         const data = await response.json();
         if (Array.isArray(data) && data.length > 0) {
-          const synced = data.find((t: any) => t.syncedLyrics);
-          const foundLyrics = synced?.syncedLyrics || data[0]?.plainLyrics;
-          if (foundLyrics) {
-            setCached(cacheKey, foundLyrics, 1000 * 60 * 60);
-            return res.json({ lyrics: foundLyrics });
-          }
+          const syncedItem = data.find((t: any) => t.syncedLyrics);
+          const plainItem = data.find((t: any) => t.plainLyrics) || data[0];
+          const syncedLyrics = syncedItem?.syncedLyrics || null;
+          const plainLyrics = plainItem?.plainLyrics || null;
+          const payload = {
+            syncedLyrics,
+            plainLyrics,
+            lyrics: syncedLyrics || plainLyrics || "No lyrics found."
+          };
+          setCached(cacheKey, payload, 1000 * 60 * 60);
+          return res.json(payload);
         }
       }
     } catch {}
 
-    return res.json({ lyrics: "No lyrics found." });
+    return res.json({ lyrics: null, syncedLyrics: null, plainLyrics: null });
   } catch {
-    return res.json({ lyrics: "No lyrics found." });
+    return res.json({ lyrics: null, syncedLyrics: null, plainLyrics: null });
   }
-});
+}
+
+app.get("/api/lyrics", handleLyricsRequest);
+app.get("/api/ytlyrics", handleLyricsRequest);
 
 app.post("/api/ai/recommendations", async (req, res) => {
   try {
-    const { activityLog = [], followedArtists = [], customConfig, customAi } = req.body || {};
+    const {
+      artists = [],
+      tracks = [],
+      genres = [],
+      likedSongs = [],
+      history = [],
+      activityLog = [],
+      followedArtists = [],
+      customConfig,
+      customAi
+    } = req.body || {};
     const userAi = customAi || customConfig;
-    const recentTracks = Array.isArray(activityLog) ? activityLog.slice(0, 5).map((a: any) => a?.song?.name || '').filter(Boolean) : [];
-    const artistSeed = recentTracks.length > 0
-      ? (activityLog[0]?.song?.artist?.name || activityLog[0]?.song?.name || 'Popular')
-      : (followedArtists[0]?.name || followedArtists[0] || 'Top Hits');
 
-    if (userAi?.apiKey) {
-      const aiText = await generateUserAiText(
-        `Based on recent tracks [${recentTracks.join(', ')}] and artist "${artistSeed}", return ONLY a JSON array of 8 song queries in the format ["Song Name - Artist Name", ...]. No markdown.`,
-        userAi
-      );
-      if (aiText) {
-        try {
-          const cleaned = aiText.replace(/```json/g, "").replace(/```/g, "").trim();
-          const parsed = JSON.parse(cleaned);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const resolved = await Promise.all(
-              parsed.slice(0, 8).map(async (q: string) => {
-                try {
-                  const resItunes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=1`);
-                  if (resItunes.ok) {
-                    const data = await resItunes.json();
-                    if (data.results?.[0]) return formatItunesTrack(data.results[0]);
+    const hr = new Date().getHours();
+    const timeOfDay = hr >= 5 && hr < 12 ? 'Morning' : hr >= 12 && hr < 17 ? 'Afternoon' : hr >= 17 && hr < 21 ? 'Evening' : 'Late Night';
+
+    const allHistory = Array.isArray(history) && history.length > 0 ? history : Array.isArray(activityLog) ? activityLog : [];
+    const artistPool = Array.from(
+      new Set([
+        ...(Array.isArray(artists) ? artists : []),
+        ...likedSongs.map((s: any) => (typeof s?.artist === 'string' ? s.artist : s?.artist?.name)),
+        ...allHistory.filter((h: any) => !h?.skipped).map((h: any) => (typeof h?.artist === 'string' ? h.artist : h?.song?.artist?.name)),
+        ...(Array.isArray(followedArtists) ? followedArtists.map((f: any) => f?.name || f) : [])
+      ].filter((a: any) => typeof a === 'string' && a.trim() && a !== 'Unknown Artist'))
+    ).slice(0, 10);
+
+    const trackPool = Array.from(
+      new Set([
+        ...(Array.isArray(tracks) ? tracks : []),
+        ...likedSongs.map((s: any) => `${s?.title || s?.name} - ${typeof s?.artist === 'string' ? s.artist : s?.artist?.name || ''}`),
+        ...allHistory.filter((h: any) => !h?.skipped).map((h: any) => `${h?.title || h?.song?.name} - ${typeof h?.artist === 'string' ? h.artist : h?.song?.artist?.name || ''}`)
+      ].filter((t: any) => typeof t === 'string' && t.trim() && !t.startsWith('undefined')))
+    ).slice(0, 10);
+
+    const skippedPool = Array.from(
+      new Set(
+        allHistory
+          .filter((h: any) => h?.skipped)
+          .map((h: any) => `${h?.title || h?.song?.name || ''} - ${typeof h?.artist === 'string' ? h.artist : h?.song?.artist?.name || ''}`)
+          .filter((t: string) => t.trim().length > 3)
+      )
+    ).slice(0, 6);
+
+    const primaryArtists = artistPool.length > 0
+      ? artistPool
+      : ['The Weeknd', 'Daft Punk', 'Dua Lipa', 'Tame Impala', 'Arctic Monkeys', 'Kendrick Lamar'];
+
+    let aiPlaylists: any[] = [];
+    let handpickedTracks: any[] = [];
+    let activeTier = 'tier3-itunes';
+
+    const aiPrompt = `You are a world-class Executive Music Director, Senior Musicologist, and Witty Editorial Curator.
+Your objective is to synthesize a deeply personalized, sonically cohesive set of 4 Custom Mixes and 12 Handpicked Tracks for this listener.
+
+LISTENER ACOUSTIC & BEHAVIORAL PROFILE:
+- Core High-Affinity Artists: ${primaryArtists.join(', ')}
+- Loved & Completed Tracks (Positive Signals): ${trackPool.length > 0 ? trackPool.join('; ') : 'Modern Pop, Indie Rock, Alt-R&B & Electronic classics'}
+- Recently Skipped Tracks (Negative Signals - DO NOT recommend these): ${skippedPool.length > 0 ? skippedPool.join('; ') : 'None recorded'}
+- Preferred Genres & Sub-Genres: ${Array.isArray(genres) && genres.length > 0 ? genres.join(', ') : 'Synth-Pop, Indie, Alternative R&B, Nu-Disco, Melodic Hip-Hop'}
+- Current Time Window & Psychoacoustic Context: ${timeOfDay} (${
+      timeOfDay === 'Morning'
+        ? 'Crisp, uplifting rhythmic drive and melodic clarity'
+        : timeOfDay === 'Afternoon'
+        ? 'High-focus groove, steady BPM momentum, zero-drag pacing'
+        : timeOfDay === 'Evening'
+        ? 'Warm basslines, golden-hour transitions, expressive vocal timbre'
+        : 'Atmospheric, nocturnal synths, deep sub-bass, immersive late-night textures'
+    })
+
+CURATION & MUSICOLOGICAL RULES:
+1. "playlists": Design 4 distinct, theme-cohesive mixes (e.g. one anchored in their core artists, one discovery/adjacent-artist mix, one ${timeOfDay} mood-engineered mix, and one high-energy zero-skip groove mix).
+   - "title": Clever, magnetic, slightly sarcastic editorial title (3–5 words, zero technical/computer jargon).
+   - "description": Witty, relatable 1-sentence editorial hook (never mention AI, algorithms, databases, or servers).
+   - "query": Canonical artist or sub-genre fallback search term.
+   - "searchQueries": 8 real, canonical, officially released songs formatted strictly as "Song Title - Artist Name". Sequence them with intentional BPM and harmonic flow.
+2. "handpicked": Select 12 standout individual songs formatted strictly as "Song Title - Artist Name" that balance 60% familiar artist catalog cuts with 40% high-affinity sonic discovery. Never include tribute/karaoke versions.
+
+Return ONLY valid JSON in this exact structure:
+{
+  "playlists": [
+    {
+      "title": "...",
+      "description": "...",
+      "query": "...",
+      "searchQueries": ["Song Title - Artist Name", "..."]
+    }
+  ],
+  "handpicked": ["Song Title - Artist Name", "..."]
+}`;
+
+    const { text: aiText, tier } = await generateMultiTierServerAiText(aiPrompt, userAi);
+    if (aiText) {
+      const parsed = parseJsonFromAi(aiText);
+      if (parsed) {
+        activeTier = tier;
+        const rawPls = Array.isArray(parsed) ? parsed : Array.isArray(parsed.playlists) ? parsed.playlists : [];
+        const rawHandpicked = Array.isArray(parsed.handpicked) ? parsed.handpicked : [];
+
+        if (rawPls.length > 0) {
+          aiPlaylists = await Promise.all(
+            rawPls.slice(0, 4).map(async (pl: any, idx: number) => {
+              const qList: string[] = Array.isArray(pl.searchQueries) ? pl.searchQueries : [];
+              const resolved = await Promise.all(
+                qList.slice(0, 8).map((q: string) => resolveAccurateItunesSong(q))
+              );
+              let validTracks = resolved.filter(Boolean);
+              const fallbackQuery = String(pl.query || primaryArtists[idx % primaryArtists.length] || 'Top Hits');
+              if (validTracks.length < 6) {
+                const extra = await fetchItunesSearch(fallbackQuery, 10).catch(() => []);
+                const seenIds = new Set(validTracks.map((t: any) => t.id));
+                for (const ex of extra) {
+                  if (ex && !seenIds.has(ex.id)) {
+                    seenIds.add(ex.id);
+                    validTracks.push(ex);
+                    if (validTracks.length >= 10) break;
                   }
-                } catch {}
-                return null;
-              })
-            );
-            const validSongs = resolved.filter(Boolean);
-            if (validSongs.length > 0) {
-              return res.json({ songs: validSongs });
-            }
-          }
-        } catch {}
+                }
+              }
+              return {
+                title: String(pl.title || `${timeOfDay} Main Character Mix`),
+                description: String(pl.description || `Hand-assembled around ${fallbackQuery} for your ${timeOfDay.toLowerCase()} soundtrack.`),
+                query: fallbackQuery,
+                searchQueries: qList,
+                tracks: validTracks
+              };
+            })
+          );
+        }
+
+        if (rawHandpicked.length > 0) {
+          const resolvedHandpicked = await Promise.all(
+            rawHandpicked.slice(0, 12).map((q: string) => resolveAccurateItunesSong(q))
+          );
+          handpickedTracks = resolvedHandpicked.filter(Boolean);
+        }
       }
     }
 
-    const cacheKey = `ai_rec_itunes:${String(artistSeed).toLowerCase()}`;
-    const cached = getCached<any[]>(cacheKey);
-    if (cached) {
-      return res.json({ songs: cached });
+    // Ensure 4 rich Mixes are always populated even if AI was offline or returned partial data
+    if (aiPlaylists.length < 4) {
+      const defaultMixConfigs = [
+        {
+          title: `${timeOfDay} Main Character Energy`,
+          description: `Staring dramatically out the window to ${primaryArtists[0] || 'The Weeknd'} like the credits are rolling.`,
+          query: primaryArtists[0] || 'The Weeknd'
+        },
+        {
+          title: 'Zero-Skip Guarantee (Probably)',
+          description: `Bangers from ${primaryArtists[1] || 'Daft Punk'} & friends that survive even your 4-second skip reflex.`,
+          query: primaryArtists[1] || 'Daft Punk'
+        },
+        {
+          title: 'Pretending To Be Productive',
+          description: `Headphones on, world muted, nodding along to ${primaryArtists[2] || 'Tame Impala'}.`,
+          query: primaryArtists[2] || 'Tame Impala'
+        },
+        {
+          title: 'Late Night Repeat Offenders',
+          description: `Songs by ${primaryArtists[3] || 'Dua Lipa'} and company that you will definitely overplay all week.`,
+          query: primaryArtists[3] || 'Dua Lipa'
+        }
+      ];
+
+      const needed = defaultMixConfigs.slice(aiPlaylists.length, 4);
+      const built = await Promise.all(
+        needed.map(async (cfg) => {
+          const mixTracks = await fetchItunesSearch(cfg.query, 12).catch(() => []);
+          return {
+            title: cfg.title,
+            description: cfg.description,
+            query: cfg.query,
+            searchQueries: mixTracks.slice(0, 8).map((t: any) => `${t.title} - ${t.artist}`),
+            tracks: mixTracks.slice(0, 12)
+          };
+        })
+      );
+      aiPlaylists = [...aiPlaylists, ...built];
     }
 
-    const itunesSongs = await fetchItunesSearch(String(artistSeed)).catch(() => []);
-    const songs = itunesSongs.slice(0, 8);
+    // Ensure Handpicked For Your Ears has 12 unique songs with 100% authentic matched song artwork
+    if (handpickedTracks.length < 12) {
+      const seedSearches = await Promise.all(
+        primaryArtists.slice(0, 4).map((art) => fetchItunesSearch(art, 6).catch(() => []))
+      );
+      const candidatePool = [
+        ...seedSearches.flat(),
+        ...aiPlaylists.flatMap((pl) => pl.tracks || [])
+      ];
+      const seenIds = new Set(handpickedTracks.map((t: any) => t.id));
+      const seenTitles = new Set(handpickedTracks.map((t: any) => `${t.title}:::${t.artist}`.toLowerCase()));
 
-    if (songs.length > 0) {
-      setCached(cacheKey, songs, 1000 * 60 * 15);
+      for (const item of candidatePool) {
+        if (!item || !item.id || !item.artworkUrl) continue;
+        const key = `${item.title}:::${item.artist}`.toLowerCase();
+        if (seenIds.has(item.id) || seenTitles.has(key)) continue;
+        seenIds.add(item.id);
+        seenTitles.add(key);
+        handpickedTracks.push(item);
+        if (handpickedTracks.length >= 12) break;
+      }
     }
-    res.json({ songs });
-  } catch {
-    res.json({ songs: [] });
+
+    res.json({
+      tier: activeTier,
+      recommendations: handpickedTracks.slice(0, 12),
+      songs: handpickedTracks.slice(0, 12),
+      aiPlaylists: aiPlaylists.slice(0, 4),
+      playlists: aiPlaylists.slice(0, 4)
+    });
+  } catch (err) {
+    console.error("AI recommendations error:", err);
+    res.json({ recommendations: [], songs: [], aiPlaylists: [], playlists: [] });
   }
 });
 
-app.post("/api/ytmusic/ai-playlist", async (req, res) => {
+app.all("/api/ai/insights", async (req, res) => {
   try {
-    const { prompt, customAi, customConfig } = req.body || {};
+    const { likedSongs = [], history = [], activityLog = [], customConfig, customAi } = req.body || {};
     const userAi = customAi || customConfig;
-    const cleanPrompt = String(prompt || '').trim();
-    if (!cleanPrompt) {
-      return res.status(400).json({ error: "Please enter a playlist vibe or description." });
+    const allHistory = Array.isArray(history) && history.length > 0 ? history : Array.isArray(activityLog) ? activityLog : [];
+    const totalTracks = allHistory.length;
+    const completedCount = allHistory.filter((item: any) => !item?.skipped).length;
+    const completionRate = totalTracks > 0 ? Math.round((completedCount / totalTracks) * 100) : 100;
+
+    const topArtists = Array.from(
+      new Set(
+        [...allHistory, ...likedSongs]
+          .map((a: any) => (typeof a?.artist === 'string' ? a.artist : a?.song?.artist?.name || a?.artist?.name))
+          .filter((a: any) => typeof a === 'string' && a.trim() && a !== 'Unknown Artist')
+      )
+    ).slice(0, 5);
+
+    const hr = new Date().getHours();
+    const timeOfDay = hr >= 5 && hr < 12 ? 'Morning' : hr >= 12 && hr < 17 ? 'Afternoon' : hr >= 17 && hr < 21 ? 'Evening' : 'Late Night';
+
+    const prompt = `You are a sharp, witty, playfully sarcastic Music Editorial Columnist analyzing a listener's real-time behavior:
+- Total Tracks Logged: ${totalTracks}
+- Full-Track Completion Rate (No Early Skip): ${completionRate}%
+- Most Played Artists: ${topArtists.join(', ') || 'Still window shopping'}
+- Saved Favorites Count: ${Array.isArray(likedSongs) ? likedSongs.length : 0}
+- Current Time of Day: ${timeOfDay}
+
+Write a personalized, charismatic observation about their music taste and attention span.
+STRICT STYLE RULES:
+- Use witty, human, relatable humor.
+- NEVER use technical, backend, or computer words (no "AI", "algorithm", "telemetry", "database", "API", "JSON", "cache").
+Return ONLY valid JSON:
+{
+  "headline": "Sharp, witty 5-8 word headline about their current rotation",
+  "subtext": "1-2 clever, relatable sentences roasting or praising their listening habits",
+  "moodTag": "2-3 word vibe badge"
+}`;
+
+    const { text: aiText } = await generateMultiTierServerAiText(prompt, userAi);
+    if (aiText) {
+      const parsed = parseJsonFromAi(aiText);
+      if (parsed && parsed.headline) {
+        return res.json({
+          headline: String(parsed.headline),
+          subtext: String(parsed.subtext || parsed.summary || 'Your playlist is doing all the emotional heavy lifting today.'),
+          summary: String(parsed.subtext || parsed.summary || ''),
+          moodTag: String(parsed.moodTag || `${timeOfDay} Rotation`),
+          completionRate,
+          topArtists
+        });
+      }
     }
 
+    return res.json({
+      headline: topArtists.length > 0
+        ? `Single-Handedly Funding ${topArtists[0]}'s Lifestyle`
+        : `Your ${timeOfDay} Procrastination Soundtrack Is Ready`,
+      subtext: topArtists.length > 0
+        ? `You finished ${completionRate}% of your tracks without rage-skipping, mostly because ${topArtists.slice(0, 3).join(', ')} has a permanent lease in your headphones.`
+        : `Everything below reshuffles around your actual taste every 5 minutes—even if you hit refresh like an impatient elevator passenger.`,
+      moodTag: `${timeOfDay} Vibes`,
+      completionRate,
+      topArtists
+    });
+  } catch {
+    res.json({
+      headline: 'Your music taste is a chaotic masterpiece, and we respect it.',
+      subtext: 'Everything on this page reshuffles around what you actually play every 5 minutes.',
+      moodTag: 'Made For Your Ears'
+    });
+  }
+});
+
+async function handleAiPlaylistRequest(req: any, res: any) {
+  try {
+    const rawPrompt = req.body?.prompt || req.query?.q || req.body?.q || '';
+    const userAi = req.body?.customAi || req.body?.customConfig;
+    const cleanPrompt = String(rawPrompt || '').trim() || 'Top Hits';
+
     let queries: string[] = [];
-    if (userAi?.apiKey) {
-      const aiText = await generateUserAiText(
-        `Create a playlist of 12 songs matching this vibe/description: "${cleanPrompt}". Return ONLY a raw JSON array of strings in the format ["Song Name - Artist Name", ...]. No markdown.`,
-        userAi
-      );
-      if (aiText) {
-        try {
-          const cleaned = aiText.replace(/```json/g, "").replace(/```/g, "").trim();
-          const parsed = JSON.parse(cleaned);
-          if (Array.isArray(parsed)) queries = parsed.slice(0, 12);
-        } catch {}
+    const playlistArchitectPrompt = `You are a Master Playlist Architect and Studio Music Supervisor.
+Design an impeccably sequenced 12-track playlist tailored to the following brief:
+BRIEF / VIBE: "${cleanPrompt}"
+
+SEQUENCING & SELECTION GUIDELINES:
+1. Interpret the exact mood, tempo (BPM), instrumentation, production era, and emotional arc implied by "${cleanPrompt}".
+2. Select 12 real, canonical, officially released songs by authentic artists (strictly no karaoke, tribute, or generic covers).
+3. Sequence the 12 tracks so the opening 3 tracks immediately establish the hook, tracks 4–9 build momentum and sonic depth, and tracks 10–12 provide a memorable resolution.
+
+Return ONLY a valid JSON array of 12 strings in the exact format:
+["Song Title - Artist Name", ...]`;
+
+    const { text: aiText } = await generateMultiTierServerAiText(playlistArchitectPrompt, userAi);
+    if (aiText) {
+      const parsed = parseJsonFromAi(aiText);
+      if (Array.isArray(parsed)) {
+        queries = parsed.slice(0, 12).map((q: any) => String(typeof q === 'string' ? q : q?.title || q?.query || '')).filter(Boolean);
       }
     }
 
     let songs: any[] = [];
     if (queries.length > 0) {
-      const results = await Promise.all(
-        queries.map(async (q) => {
-          try {
-            const resItunes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=1`);
-            if (resItunes.ok) {
-              const data = await resItunes.json();
-              if (data.results && data.results[0]) {
-                return formatItunesTrack(data.results[0]);
-              }
-            }
-          } catch {}
-          return null;
-        })
-      );
-      songs = results.filter(Boolean);
+      const resolved = await Promise.all(queries.map((q) => resolveAccurateItunesSong(q)));
+      songs = resolved.filter(Boolean);
     }
 
-    if (songs.length === 0) {
-      const itunesSongs = await fetchItunesSearch(cleanPrompt).catch(() => []);
-      songs = itunesSongs.slice(0, 15);
+    if (songs.length < 8) {
+      const itunesSongs = await fetchItunesSearch(cleanPrompt, 15).catch(() => []);
+      const seen = new Set(songs.map((s: any) => s.id));
+      for (const s of itunesSongs) {
+        if (s && !seen.has(s.id)) {
+          seen.add(s.id);
+          songs.push(s);
+          if (songs.length >= 14) break;
+        }
+      }
     }
 
-    res.json({ songs });
+    res.json({ tracks: songs, songs });
   } catch {
-    res.status(500).json({ error: "Failed to generate playlist." });
+    res.status(500).json({ error: "Failed to generate playlist.", tracks: [], songs: [] });
   }
-});
+}
+
+app.get("/api/ytmusic/ai-playlist", handleAiPlaylistRequest);
+app.post("/api/ytmusic/ai-playlist", handleAiPlaylistRequest);
 
 // ----------------- SECURED ADMIN ENDPOINTS -----------------
 

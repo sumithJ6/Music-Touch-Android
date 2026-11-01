@@ -8,6 +8,66 @@ declare global {
   }
 }
 
+export interface CustomEngineConfig {
+  youtubeApiKey?: string;
+  invidiousInstance?: string;
+  customApiUrl?: string;
+  aiProvider?: 'nvidia' | 'openai' | 'gemini' | 'groq' | 'openrouter' | 'custom';
+  aiApiKey?: string;
+  aiModel?: string;
+  aiEndpoint?: string;
+  audioQuality?: 'high' | 'normal' | 'data-saver';
+  crossfadeSeconds?: number;
+  crashLogs?: boolean;
+}
+
+const CUSTOM_CONFIG_KEY = 'musictouch_custom_engine_config';
+
+export function getCustomConfig(): CustomEngineConfig {
+  try {
+    const raw = localStorage.getItem(CUSTOM_CONFIG_KEY);
+    if (raw) {
+      return JSON.parse(raw);
+    }
+  } catch {}
+  return {
+    aiProvider: 'nvidia',
+    audioQuality: 'high',
+    crossfadeSeconds: 3,
+    crashLogs: false
+  };
+}
+
+export function saveCustomConfig(config: CustomEngineConfig): void {
+  try {
+    localStorage.setItem(CUSTOM_CONFIG_KEY, JSON.stringify(config));
+    StorageService.setByokConfig({
+      youtubeApiKey: config.youtubeApiKey,
+      invidiousUrl: config.invidiousInstance,
+      customServerUrl: config.customApiUrl
+    });
+    if (config.aiApiKey && config.aiApiKey.trim()) {
+      StorageService.setUserAiConfig({
+        provider: config.aiProvider || 'nvidia',
+        apiKey: config.aiApiKey.trim(),
+        model: config.aiModel,
+        customEndpoint: config.aiEndpoint
+      });
+    } else {
+      StorageService.setUserAiConfig(null);
+    }
+  } catch {}
+}
+
+export function getApiUrl(path: string): string {
+  const cfg = getCustomConfig();
+  if (cfg.customApiUrl && cfg.customApiUrl.trim()) {
+    const base = cfg.customApiUrl.trim().replace(/\/+$/, '');
+    return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+  }
+  return path.startsWith('/') ? path : `/${path}`;
+}
+
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const originalFetch =
     typeof window !== 'undefined' && window.__nativeFetch
@@ -38,7 +98,6 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
   if (isInternalApi) {
     const byok = StorageService.getByokConfigSync();
-    // If user explicitly configured a custom external server URL in BYOK settings, try it first
     if (byok.customServerUrl && byok.customServerUrl.trim()) {
       try {
         const base = byok.customServerUrl.trim().replace(/\/+$/, '');
@@ -50,8 +109,17 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
           return res;
         }
       } catch {
-        // Fall back to autonomous inbuiltServer engine
+        // Fall back to default server or autonomous engine
       }
+    }
+
+    try {
+      const serverRes = await originalFetch(input, init);
+      if (serverRes.ok && serverRes.headers.get('content-type')?.includes('application/json')) {
+        return serverRes;
+      }
+    } catch {
+      // Fall back to autonomous inbuiltServer engine if offline or static
     }
 
     return handleInbuiltApiRequest(urlString, init);
@@ -71,8 +139,6 @@ export function installAutonomousFetchInterceptor(): void {
     // Ignore if window properties are restricted
   }
 
-  // Safely redefine window.fetch using Object.defineProperty because in some iframe/host
-  // environments window.fetch is defined with a getter-only descriptor (no setter).
   try {
     Object.defineProperty(window, 'fetch', {
       value: apiFetch,
@@ -81,7 +147,6 @@ export function installAutonomousFetchInterceptor(): void {
     });
     return;
   } catch {
-    // Fallback: try redefining on Window.prototype if own property is non-configurable
     try {
       if (typeof Window !== 'undefined' && Window.prototype) {
         Object.defineProperty(Window.prototype, 'fetch', {

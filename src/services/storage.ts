@@ -19,7 +19,7 @@ export interface UserAiConfig {
 const store = localforage.createInstance({
   name: 'MusicTouchDB',
   storeName: 'musictouch_store',
-  description: 'Autonomous on-device IndexedDB storage for MusicTouch collections and playback state',
+  description: 'Autonomous on-device storage for MusicTouch collections and playback state',
   driver: [localforage.INDEXEDDB, localforage.WEBSQL, localforage.LOCALSTORAGE],
 });
 
@@ -35,13 +35,107 @@ const KEYS = {
   MIGRATED_V1: 'idb_migrated_v1',
 };
 
+export function normalizeTrack(raw: any): any | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const base = raw.song && typeof raw.song === 'object' ? { ...raw.song, ...raw } : raw;
+
+  const artistStr =
+    typeof base.artist === 'string'
+      ? base.artist
+      : Array.isArray(base.artist)
+      ? base.artist[0]?.name || 'Unknown Artist'
+      : base.artist?.name || base.artistName || 'Unknown Artist';
+
+  const artistIdStr =
+    typeof base.artistId === 'string'
+      ? base.artistId
+      : typeof base.artist === 'object' && base.artist && !Array.isArray(base.artist)
+      ? String(base.artist.artistId || '')
+      : '';
+
+  const albumStr =
+    typeof base.album === 'string'
+      ? base.album
+      : base.album?.name || base.collectionName || 'Single';
+
+  const albumIdStr =
+    typeof base.albumId === 'string'
+      ? base.albumId
+      : typeof base.album === 'object' && base.album
+      ? String(base.album.browseId || base.album.albumId || '')
+      : String(base.collectionId || '');
+
+  const artworkStr =
+    typeof base.artworkUrl === 'string' && base.artworkUrl
+      ? base.artworkUrl
+      : base.thumbnails?.[1]?.url ||
+        base.thumbnails?.[0]?.url ||
+        base.artworkUrl100 ||
+        'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=300&auto=format&fit=crop&q=80';
+
+  const titleStr =
+    typeof base.title === 'string' && base.title
+      ? base.title
+      : typeof base.name === 'string' && base.name
+      ? base.name
+      : base.trackName || 'Unknown Track';
+
+  const idStr = String(
+    base.id || base.videoId || base.trackId || `${titleStr}-${artistStr}`.replace(/\s+/g, '-').toLowerCase()
+  );
+
+  const durationNum =
+    typeof base.duration === 'number' && !isNaN(base.duration) && base.duration > 0
+      ? base.duration
+      : typeof base.totalDuration === 'number' && !isNaN(base.totalDuration) && base.totalDuration > 0
+      ? base.totalDuration
+      : 180;
+
+  return {
+    ...base,
+    id: idStr,
+    videoId: String(base.videoId || idStr),
+    title: titleStr,
+    name: titleStr,
+    artist: String(artistStr || 'Unknown Artist'),
+    artistId: artistIdStr || undefined,
+    album: String(albumStr || 'Single'),
+    albumId: albumIdStr || undefined,
+    artworkUrl: artworkStr,
+    previewUrl: base.previewUrl || undefined,
+    duration: durationNum,
+    playedDuration:
+      typeof base.playedDuration === 'number' && !isNaN(base.playedDuration)
+        ? base.playedDuration
+        : undefined,
+    totalDuration:
+      typeof base.totalDuration === 'number' && !isNaN(base.totalDuration) && base.totalDuration > 0
+        ? base.totalDuration
+        : durationNum,
+  };
+}
+
+export function normalizePlaylist(raw: any): any | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rawTracks = Array.isArray(raw.tracks)
+    ? raw.tracks
+    : Array.isArray(raw.songs)
+    ? raw.songs
+    : [];
+  const tracks = rawTracks.map(normalizeTrack).filter(Boolean);
+  return {
+    ...raw,
+    id: String(raw.id || Math.random().toString(36).slice(2)),
+    name: String(raw.name || raw.title || 'Untitled Mix'),
+    description: String(raw.description || ''),
+    tracks,
+    createdAt: raw.createdAt || Date.now(),
+  };
+}
+
 let migrationPromise: Promise<void> | null = null;
 
 export const StorageService = {
-  /**
-   * Transparently migrates large collections from localStorage into IndexedDB on startup,
-   * then cleans up bulky localStorage keys to prevent 5MB QuotaExceededError crashes on Android WebViews.
-   */
   async migrateFromLocalStorage(): Promise<void> {
     if (migrationPromise) return migrationPromise;
 
@@ -62,9 +156,7 @@ export const StorageService = {
                 localStorage.removeItem(lsKey);
               }
             }
-          } catch (e) {
-            console.warn(`Migration warning for ${lsKey}:`, e);
-          }
+          } catch {}
         };
 
         await Promise.all([
@@ -90,116 +182,111 @@ export const StorageService = {
         if (!alreadyMigrated) {
           await store.setItem(KEYS.MIGRATED_V1, true);
         }
-      } catch (err) {
-        console.warn('IndexedDB migration error:', err);
-      }
+      } catch {}
     })();
 
     return migrationPromise;
   },
 
-  async getPlaylists(): Promise<YTPlaylist[]> {
+  async getPlaylists(): Promise<any[]> {
     await this.migrateFromLocalStorage();
     try {
-      const data = await store.getItem<YTPlaylist[]>(KEYS.PLAYLISTS);
-      return Array.isArray(data) ? data : [];
+      const data = await store.getItem<any[]>(KEYS.PLAYLISTS);
+      return Array.isArray(data) ? data.map(normalizePlaylist).filter(Boolean) : [];
     } catch {
       return [];
     }
   },
 
-  async setPlaylists(playlists: YTPlaylist[]): Promise<void> {
+  async setPlaylists(playlists: any[]): Promise<void> {
     try {
-      await store.setItem(KEYS.PLAYLISTS, playlists);
+      const clean = Array.isArray(playlists) ? playlists.map(normalizePlaylist).filter(Boolean) : [];
+      await store.setItem(KEYS.PLAYLISTS, clean);
       localStorage.removeItem('music_playlists');
-    } catch (e) {
-      console.warn('Failed to save playlists to IndexedDB:', e);
-    }
+    } catch {}
   },
 
-  async getLikedSongs(): Promise<YTSong[]> {
+  async getLikedSongs(): Promise<any[]> {
     await this.migrateFromLocalStorage();
     try {
-      const data = await store.getItem<YTSong[]>(KEYS.LIKED_SONGS);
-      return Array.isArray(data) ? data : [];
+      const data = await store.getItem<any[]>(KEYS.LIKED_SONGS);
+      return Array.isArray(data) ? data.map(normalizeTrack).filter(Boolean) : [];
     } catch {
       return [];
     }
   },
 
-  async setLikedSongs(songs: YTSong[]): Promise<void> {
+  async setLikedSongs(songs: any[]): Promise<void> {
     try {
-      await store.setItem(KEYS.LIKED_SONGS, songs);
+      const clean = Array.isArray(songs) ? songs.map(normalizeTrack).filter(Boolean) : [];
+      await store.setItem(KEYS.LIKED_SONGS, clean);
       localStorage.removeItem('likedSongs');
-    } catch (e) {
-      console.warn('Failed to save liked songs to IndexedDB:', e);
-    }
+    } catch {}
   },
 
-  async getHistory(): Promise<ActivityLogItem[]> {
+  async getHistory(): Promise<any[]> {
     await this.migrateFromLocalStorage();
     try {
-      const data = await store.getItem<ActivityLogItem[]>(KEYS.HISTORY);
-      return Array.isArray(data) ? data : [];
+      const data = await store.getItem<any[]>(KEYS.HISTORY);
+      return Array.isArray(data) ? data.map(normalizeTrack).filter(Boolean) : [];
     } catch {
       return [];
     }
   },
 
-  async setHistory(history: ActivityLogItem[]): Promise<void> {
+  async setHistory(history: any[]): Promise<void> {
     try {
-      await store.setItem(KEYS.HISTORY, history);
+      const clean = Array.isArray(history) ? history.map(normalizeTrack).filter(Boolean) : [];
+      await store.setItem(KEYS.HISTORY, clean);
       localStorage.removeItem('music_history');
-    } catch (e) {
-      console.warn('Failed to save history to IndexedDB:', e);
-    }
+    } catch {}
   },
 
-  async getQueue(): Promise<YTSong[]> {
+  async getQueue(): Promise<any[]> {
     await this.migrateFromLocalStorage();
     try {
-      const data = await store.getItem<YTSong[]>(KEYS.QUEUE);
-      return Array.isArray(data) ? data : [];
+      const data = await store.getItem<any[]>(KEYS.QUEUE);
+      return Array.isArray(data) ? data.map(normalizeTrack).filter(Boolean) : [];
     } catch {
       return [];
     }
   },
 
-  async setQueue(queue: YTSong[]): Promise<void> {
+  async setQueue(queue: any[]): Promise<void> {
     try {
-      await store.setItem(KEYS.QUEUE, queue);
+      const clean = Array.isArray(queue) ? queue.map(normalizeTrack).filter(Boolean) : [];
+      await store.setItem(KEYS.QUEUE, clean);
       localStorage.removeItem('music_queue');
-    } catch (e) {
-      console.warn('Failed to save queue to IndexedDB:', e);
-    }
+    } catch {}
   },
 
-  async getLastTrack(): Promise<YTSong | null> {
+  async getLastTrack(): Promise<any | null> {
     await this.migrateFromLocalStorage();
     try {
-      const idbTrack = await store.getItem<YTSong>(KEYS.LAST_TRACK);
-      if (idbTrack && (idbTrack.videoId || idbTrack.name)) return idbTrack;
+      const idbTrack = await store.getItem<any>(KEYS.LAST_TRACK);
+      if (idbTrack && (idbTrack.id || idbTrack.videoId || idbTrack.title || idbTrack.name)) {
+        return normalizeTrack(idbTrack);
+      }
       const lsRaw = localStorage.getItem('last_played_track');
-      return lsRaw ? JSON.parse(lsRaw) : null;
+      return lsRaw ? normalizeTrack(JSON.parse(lsRaw)) : null;
     } catch {
       return null;
     }
   },
 
-  async setLastTrack(track: YTSong | null): Promise<void> {
+  async setLastTrack(track: any | null): Promise<void> {
     try {
-      if (track) {
-        await store.setItem(KEYS.LAST_TRACK, track);
+      const clean = track ? normalizeTrack(track) : null;
+      if (clean) {
+        await store.setItem(KEYS.LAST_TRACK, clean);
         try {
-          localStorage.setItem('last_played_track', JSON.stringify(track));
+          localStorage.setItem('last_played_track', JSON.stringify(clean));
         } catch {}
       } else {
         await store.removeItem(KEYS.LAST_TRACK);
         localStorage.removeItem('last_played_track');
       }
-    } catch (e) {
-      console.warn('Failed to save last track:', e);
-    }
+    } catch {}
   },
 
   async getLastPosition(): Promise<number> {
@@ -276,3 +363,96 @@ export const StorageService = {
     } catch {}
   },
 };
+
+export async function hydrateStorage(): Promise<{
+  likedSongs: any[];
+  playlists: any[];
+  history: any[];
+  queue: any[];
+  lastTrack: any | null;
+  lastPosition: number;
+}> {
+  const [likedSongs, playlists, history, queue, lastTrack, lastPosition] = await Promise.all([
+    StorageService.getLikedSongs(),
+    StorageService.getPlaylists(),
+    StorageService.getHistory(),
+    StorageService.getQueue(),
+    StorageService.getLastTrack(),
+    StorageService.getLastPosition(),
+  ]);
+  return { likedSongs, playlists, history, queue, lastTrack, lastPosition };
+}
+
+export async function saveStorageItem(
+  key: 'likedSongs' | 'playlists' | 'history' | 'queue' | 'lastTrack' | 'lastPosition',
+  value: any
+): Promise<void> {
+  switch (key) {
+    case 'likedSongs':
+      await StorageService.setLikedSongs(value);
+      break;
+    case 'playlists':
+      await StorageService.setPlaylists(value);
+      break;
+    case 'history':
+      await StorageService.setHistory(value);
+      break;
+    case 'queue':
+      await StorageService.setQueue(value);
+      break;
+    case 'lastTrack':
+      await StorageService.setLastTrack(value);
+      break;
+    case 'lastPosition':
+      await StorageService.setLastPosition(value);
+      break;
+  }
+}
+
+export function saveExitPlaybackSnapshot(
+  track: any | null,
+  position: number,
+  queue: any[]
+): void {
+  try {
+    const cleanTrack = track ? normalizeTrack(track) : null;
+    if (cleanTrack) {
+      localStorage.setItem('last_played_track', JSON.stringify(cleanTrack));
+      StorageService.setLastTrack(cleanTrack);
+    }
+    const safePos = typeof position === 'number' && !isNaN(position) && position >= 0 ? position : 0;
+    localStorage.setItem('last_playback_position', String(safePos));
+    StorageService.setLastPosition(safePos);
+    if (Array.isArray(queue)) {
+      StorageService.setQueue(queue);
+    }
+  } catch {}
+}
+
+export function getExitPlaybackSnapshot(): {
+  lastTrack: any | null;
+  lastPosition: number;
+} {
+  try {
+    const rawTrack = localStorage.getItem('last_played_track');
+    const lastTrack = rawTrack ? normalizeTrack(JSON.parse(rawTrack)) : null;
+    const rawPos = localStorage.getItem('last_playback_position');
+    const lastPosition = rawPos ? parseFloat(rawPos) || 0 : 0;
+    return { lastTrack, lastPosition };
+  } catch {
+    return { lastTrack: null, lastPosition: 0 };
+  }
+}
+
+export async function clearAllAppStorage(): Promise<void> {
+  try {
+    await store.clear();
+    localStorage.removeItem('music_playlists');
+    localStorage.removeItem('likedSongs');
+    localStorage.removeItem('music_history');
+    localStorage.removeItem('music_queue');
+    localStorage.removeItem('last_played_track');
+    localStorage.removeItem('last_playback_position');
+    localStorage.removeItem('musictouch_user_session_v1');
+  } catch {}
+}

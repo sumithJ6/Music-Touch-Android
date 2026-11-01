@@ -1,364 +1,161 @@
-import React from 'react';
-import {
-  DndContext,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  DragEndEvent,
-  TouchSensor,
-} from '@dnd-kit/core';
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-  useSortable,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Play, GripVertical, Shuffle, Music, Radio, Repeat } from 'lucide-react';
-import { YTSong, YTPlaylist } from '../types';
-import { TrackActionsMenu } from './TrackActionsMenu';
-import { getArtistName, cleanSongTitle } from '../utils';
+import React, { useState } from 'react';
+import { Play, Trash2, Volume2, GripVertical, Music } from 'lucide-react';
 
 interface QueueListProps {
-  queue: YTSong[];
-  currentTrack?: YTSong | null;
-  currentTrackIndex?: number | null;
-  onPlay: (index: number) => void;
-  onReorder: (newQueue: YTSong[]) => void;
-  onRemove: (index: number) => void;
-  onStartRadio?: (track: YTSong) => void;
-  onMoreLikeThis?: (track: YTSong) => void;
-  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
-  onArtistClick?: (id: string) => void;
-  onShuffle?: () => void;
-  playlists?: YTPlaylist[];
-  onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
-  onCreatePlaylistWithTrack?: (track: YTSong) => void;
-  autoQueueEnabled?: boolean;
-  onToggleAutoQueue?: (enabled: boolean) => void;
+  queue: any[];
+  currentTrack: any;
+  isPlaying: boolean;
+  onPlayTrack: (track: any) => void;
+  onRemoveFromQueue: (index: number) => void;
+  onReorderQueue?: (startIndex: number, endIndex: number) => void;
 }
 
-interface SortableItemProps {
-  key?: React.Key;
-  id: string;
-  track: YTSong;
-  idx: number;
-  isCurrent: boolean;
-  onPlay: (idx: number) => void;
-  onRemove: (idx: number) => void;
-  onStartRadio?: (track: YTSong) => void;
-  onMoreLikeThis?: (track: YTSong) => void;
-  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
-  onArtistClick?: (id: string) => void;
-  playlists?: YTPlaylist[];
-  onAddToPlaylist?: (track: YTSong, playlistId: string) => void;
-  onCreatePlaylistWithTrack?: (track: YTSong) => void;
-}
-
-function SortableItem({
-  id,
-  track,
-  idx,
-  isCurrent,
-  onPlay,
-  onRemove,
-  onStartRadio,
-  onMoreLikeThis,
-  playlists,
-  onAddToPlaylist,
-  onCreatePlaylistWithTrack,
-}: SortableItemProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    zIndex: isDragging ? 20 : 1,
-  };
-
-  const thumbnail = track.thumbnails?.[0]?.url;
-  const artistName = getArtistName(track.artist);
-
-  const formatTime = (seconds?: number) => {
-    if (!seconds) return '--:--';
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`group flex items-center p-2 rounded-md border transition duration-150 ${
-        isDragging
-          ? 'bg-[#222226] border-white/[0.16] opacity-95'
-          : isCurrent
-          ? 'bg-[#222226] border-[var(--accent)]/40'
-          : 'bg-[#121214] border-white/[0.06] hover:bg-[#18181b]'
-      }`}
-    >
-      <div
-        {...attributes}
-        {...listeners}
-        className="w-8 h-9 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing shrink-0 touch-none"
-      >
-        <GripVertical className="w-4 h-4" />
-      </div>
-
-      <div
-        className="w-6 text-center text-[var(--text-muted)] text-xs font-mono tabular-nums flex items-center justify-center cursor-pointer shrink-0"
-        onClick={() => onPlay(idx)}
-      >
-        {idx + 1}
-      </div>
-
-      <div className="flex items-center flex-1 min-w-0 px-2.5 cursor-pointer" onClick={() => onPlay(idx)}>
-        <div className="relative mr-3 shrink-0 overflow-hidden rounded-sm border border-white/[0.08]">
-          {thumbnail ? (
-            <img src={thumbnail} alt={track.name} className="w-10 h-10 object-cover flex-shrink-0" />
-          ) : (
-            <div className="w-10 h-10 bg-[#18181b] flex items-center justify-center">
-              <Play className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-            </div>
-          )}
-          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
-            <Play className="w-4 h-4 fill-white text-white" />
-          </div>
-        </div>
-
-        <div className="flex-1 min-w-0 pr-2">
-          <h4
-            className={`text-xs sm:text-sm font-bold truncate tracking-tight ${
-              isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
-            }`}
-            title={track.name}
-          >
-            {cleanSongTitle(track.name)}
-          </h4>
-          <p className="text-[var(--text-secondary)] text-[11px] truncate mt-0.5">{artistName || 'Unknown Artist'}</p>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-end space-x-2 pr-1 shrink-0">
-        <TrackActionsMenu
-          track={track}
-          onPlay={() => onPlay(idx)}
-          onStartRadio={onStartRadio ? () => onStartRadio(track) : undefined}
-          onMoreLikeThis={onMoreLikeThis ? () => onMoreLikeThis(track) : undefined}
-          onRemove={() => onRemove(idx)}
-          playlists={playlists}
-          onAddToPlaylist={onAddToPlaylist}
-          onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
-          isQueueRow={true}
-        />
-
-        <div className="w-10 text-right text-[var(--text-muted)] text-[11px] font-mono tabular-nums">
-          {formatTime(track.duration)}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function QueueList({
+export default function QueueList({
   queue,
   currentTrack,
-  onPlay,
-  onReorder,
-  onRemove,
-  onStartRadio,
-  onMoreLikeThis,
-  onAlbumClick,
-  onArtistClick,
-  onShuffle,
-  playlists = [],
-  onAddToPlaylist = () => {},
-  onCreatePlaylistWithTrack,
-  autoQueueEnabled = true,
-  onToggleAutoQueue,
+  isPlaying,
+  onPlayTrack,
+  onRemoveFromQueue,
+  onReorderQueue
 }: QueueListProps) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 50, tolerance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const formatTime = (seconds?: number) => {
-    if (!seconds) return '--:--';
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      const oldIndex = queue.findIndex((t, i) => `${t.videoId}-${i}` === active.id);
-      const newIndex = queue.findIndex((t, i) => `${t.videoId}-${i}` === over.id);
-
-      if (oldIndex !== -1 && newIndex !== -1) {
-        const newQueue = arrayMove(queue, oldIndex, newIndex);
-        onReorder(newQueue);
-      }
-    }
-  };
-
-  if (!currentTrack && queue.length === 0) {
+  if (queue.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center p-10 text-[var(--text-muted)] flex-1">
-        <Music className="w-8 h-8 mb-2 opacity-40" />
-        <p className="font-bold text-xs">Queue is empty.</p>
+      <div className="flex flex-col items-center justify-center h-64 text-[var(--text-secondary)] bg-[var(--surface-raised)] rounded-2xl border border-[var(--border-subtle)] p-6 text-center">
+        <div className="w-12 h-12 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center mb-3">
+          <Music className="w-5 h-5 text-[var(--text-secondary)]" />
+        </div>
+        <p className="text-sm font-semibold text-[var(--text-primary)] mb-1">Crickets. Literal Crickets.</p>
+        <p className="text-xs text-[var(--text-secondary)] max-w-xs">
+          Your queue is emptier than a concert hall at 7 AM. Tap any song or mix to get things moving.
+        </p>
       </div>
     );
   }
 
-  const items = queue.map((track, idx) => `${track.videoId}-${idx}`);
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', index.toString());
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleDragLeave = () => {
+    setDragOverIndex(null);
+  };
+
+  const handleDrop = (e: React.DragEvent, dropIndex: number) => {
+    e.preventDefault();
+    if (draggedIndex !== null && draggedIndex !== dropIndex && onReorderQueue) {
+      onReorderQueue(draggedIndex, dropIndex);
+    }
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
 
   return (
-    <div className="px-1 sm:px-4 py-2 flex-1 overflow-y-auto pb-28 select-none">
-      <div className="max-w-4xl mx-auto space-y-5">
-        {currentTrack && (
-          <div className="space-y-2">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--accent)] flex items-center gap-1.5">
-              <span className="inline-flex rounded-sm h-2 w-2 bg-[var(--accent)]" />
-              Now Playing
-            </span>
+    <div className="space-y-1.5">
+      {queue.map((track, index) => {
+        const isCurrent = currentTrack && currentTrack.id === track.id;
+        const isDragged = draggedIndex === index;
+        const isDragOver = dragOverIndex === index;
 
-            <div className="flex items-center p-2.5 rounded-md bg-[#121214] border border-[var(--accent)]/35">
-              <div className="relative mr-3 shrink-0 overflow-hidden rounded-sm w-11 h-11 bg-[#18181b] border border-white/[0.08]">
-                {currentTrack.thumbnails?.[0]?.url ? (
-                  <img
-                    src={currentTrack.thumbnails[0].url}
-                    alt={currentTrack.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Music className="w-4 h-4 text-[var(--text-muted)]" />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex-1 min-w-0 pr-3">
-                <h4 className="text-xs sm:text-sm font-bold text-[var(--accent)] truncate">
-                  {cleanSongTitle(currentTrack.name)}
-                </h4>
-                <p
-                  className={`text-xs text-[var(--text-secondary)] truncate mt-0.5 ${
-                    onArtistClick ? 'hover:underline cursor-pointer' : ''
-                  }`}
-                  onClick={() => {
-                    if (onArtistClick && currentTrack.artist) {
-                      const aId = Array.isArray(currentTrack.artist)
-                        ? currentTrack.artist[0]?.artistId
-                        : currentTrack.artist?.artistId;
-                      if (aId) onArtistClick(aId);
-                    }
-                  }}
-                >
-                  {getArtistName(currentTrack.artist) || 'Unknown Artist'}
-                </p>
-              </div>
-
-              <div className="flex items-center space-x-2 pr-1 shrink-0">
-                <TrackActionsMenu
-                  track={currentTrack}
-                  onStartRadio={onStartRadio ? () => onStartRadio(currentTrack) : undefined}
-                  onMoreLikeThis={onMoreLikeThis ? () => onMoreLikeThis(currentTrack) : undefined}
-                  playlists={playlists}
-                  onAddToPlaylist={onAddToPlaylist}
-                  onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
-                  isQueueRow={true}
+        return (
+          <div
+            key={`${track.id}-${index}`}
+            draggable={!!onReorderQueue}
+            onDragStart={e => handleDragStart(e, index)}
+            onDragOver={e => handleDragOver(e, index)}
+            onDragLeave={handleDragLeave}
+            onDrop={e => handleDrop(e, index)}
+            onDragEnd={handleDragEnd}
+            className={`group flex items-center justify-between p-2.5 rounded-xl transition-all border ${
+              isCurrent
+                ? 'bg-[var(--accent)]/10 border-[var(--accent)]/40 text-[var(--accent)]'
+                : 'bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+            } ${isDragged ? 'opacity-40' : 'opacity-100'} ${
+              isDragOver ? 'border-t-2 border-t-[var(--accent)]' : ''
+            }`}
+          >
+            <div className="flex items-center space-x-3 flex-1 min-w-0">
+              {onReorderQueue && (
+                <div className="cursor-grab active:cursor-grabbing text-[var(--text-secondary)] hover:text-[var(--text-primary)] p-1">
+                  <GripVertical className="w-4 h-4" />
+                </div>
+              )}
+              <div
+                className="relative w-11 h-11 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer bg-[var(--surface-elevated)]"
+                onClick={() => onPlayTrack(track)}
+              >
+                <img
+                  src={track.artworkUrl}
+                  alt={track.title}
+                  className="w-full h-full object-cover"
                 />
-                <div className="w-10 text-right text-[var(--text-muted)] text-[11px] font-mono tabular-nums">
-                  {formatTime(currentTrack.duration)}
+                <div
+                  className={`absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity ${
+                    isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  }`}
+                >
+                  {isCurrent && isPlaying ? (
+                    <Volume2 className="w-4 h-4 text-[var(--accent)] animate-pulse" />
+                  ) : (
+                    <Play className="w-4 h-4 text-white fill-current" />
+                  )}
                 </div>
               </div>
-            </div>
-          </div>
-        )}
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-white/[0.08]">
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
-              Up Next {queue.length > 0 ? `(${queue.length})` : ''}
-            </h3>
-
-            <div className="flex items-center gap-2">
-              {onToggleAutoQueue && (
-                <button
-                  type="button"
-                  onClick={() => onToggleAutoQueue(!autoQueueEnabled)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-bold rounded-sm border transition duration-150 cursor-pointer ${
-                    autoQueueEnabled
-                      ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent)]'
-                      : 'bg-[#121214] border-white/[0.08] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              <div
+                className="flex-1 min-w-0 cursor-pointer"
+                onClick={() => onPlayTrack(track)}
+              >
+                <p
+                  className={`text-sm font-medium truncate ${
+                    isCurrent ? 'text-[var(--accent)] font-semibold' : 'text-[var(--text-primary)]'
                   }`}
-                  title="Toggle Continuous Auto-Queue"
                 >
-                  <Repeat className="w-3 h-3" />
-                  <span>Auto-Queue: {autoQueueEnabled ? 'ON' : 'OFF'}</span>
-                </button>
-              )}
+                  {track.title}
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] truncate">{track.artist}</p>
+              </div>
+            </div>
 
-              {onShuffle && queue.length > 1 && (
-                <button
-                  onClick={onShuffle}
-                  className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-bold text-[var(--text-primary)] bg-[#121214] hover:bg-[#222226] border border-white/[0.08] rounded-sm transition duration-150 cursor-pointer"
-                  title="Shuffle upcoming tracks"
-                >
-                  <Shuffle className="w-3 h-3" />
-                  <span>Shuffle</span>
-                </button>
-              )}
+            <div className="flex items-center space-x-3 ml-4">
+              <span className="text-xs font-mono text-[var(--text-secondary)] hidden sm:inline-block">
+                {track.duration
+                  ? `${Math.floor(track.duration / 60000)}:${(
+                      (track.duration % 60000) /
+                      1000
+                    )
+                      .toFixed(0)
+                      .padStart(2, '0')}`
+                  : ''}
+              </span>
+              <button
+                onClick={() => onRemoveFromQueue(index)}
+                className="p-1.5 text-[var(--text-secondary)] hover:text-red-500 rounded-lg hover:bg-[var(--surface-base)] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                title="Kick Out of Queue"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
             </div>
           </div>
-
-          {queue.length === 0 ? (
-            <div className="text-center py-8 px-4 text-[var(--text-muted)] text-xs bg-[#121214] rounded-md border border-white/[0.08]">
-              <Radio className="w-5 h-5 mx-auto mb-1.5 text-[var(--accent)]/70" />
-              <p className="font-semibold text-[var(--text-secondary)]">No upcoming tracks queued.</p>
-              <p className="mt-0.5 text-[11px]">
-                {autoQueueEnabled
-                  ? 'Continuous Auto-Queue will automatically fetch related songs.'
-                  : 'Enable Auto-Queue or add tracks manually.'}
-              </p>
-            </div>
-          ) : (
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-              <SortableContext items={items} strategy={verticalListSortingStrategy}>
-                <div className="space-y-1.5">
-                  {queue.map((track, idx) => {
-                    const id = `${track.videoId}-${idx}`;
-                    return (
-                      <SortableItem
-                        key={id}
-                        id={id}
-                        track={track}
-                        idx={idx}
-                        isCurrent={false}
-                        onPlay={onPlay}
-                        onRemove={onRemove}
-                        onStartRadio={onStartRadio}
-                        onMoreLikeThis={onMoreLikeThis}
-                        onAlbumClick={onAlbumClick}
-                        onArtistClick={onArtistClick}
-                        playlists={playlists}
-                        onAddToPlaylist={onAddToPlaylist}
-                        onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
-                      />
-                    );
-                  })}
-                </div>
-              </SortableContext>
-            </DndContext>
-          )}
-        </div>
-      </div>
+        );
+      })}
     </div>
   );
 }

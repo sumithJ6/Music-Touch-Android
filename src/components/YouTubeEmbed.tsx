@@ -1,637 +1,474 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import { Loader2, Music } from 'lucide-react';
+import { getApiUrl } from '../config';
 
 declare global {
   interface Window {
-    YT: any;
     onYouTubeIframeAPIReady: () => void;
+    YT: any;
   }
 }
-
-interface PlayableResolution {
-  videos: string[];
-  previewUrl?: string;
-}
-
-const playableCache = new Map<string, PlayableResolution>();
-const inflightRequests = new Map<string, Promise<PlayableResolution>>();
-
-export function fetchPlayableMedia(query: string): Promise<PlayableResolution> {
-  const normKey = query.trim().toLowerCase();
-  if (!normKey) return Promise.resolve({ videos: [] });
-
-  const cached = playableCache.get(normKey);
-  if (cached && (cached.videos.length > 0 || cached.previewUrl)) {
-    return Promise.resolve(cached);
-  }
-
-  const existing = inflightRequests.get(normKey);
-  if (existing) {
-    return existing;
-  }
-
-  const req = fetch(`/api/find-playable?q=${encodeURIComponent(query.trim())}`)
-    .then(res => (res.ok && res.headers.get('content-type')?.includes('application/json') ? res.json() : { videos: [] }))
-    .then(data => {
-      const vids = Array.isArray(data?.videos) ? data.videos : [];
-      const previewUrl = typeof data?.previewUrl === 'string' ? data.previewUrl : undefined;
-      const result: PlayableResolution = { videos: vids, previewUrl };
-      if (vids.length > 0 || previewUrl) {
-        playableCache.set(normKey, result);
-      }
-      inflightRequests.delete(normKey);
-      return result;
-    })
-    .catch(() => {
-      inflightRequests.delete(normKey);
-      return { videos: [] };
-    });
-
-  inflightRequests.set(normKey, req);
-  return req;
-}
-
-export function fetchPlayableVideos(query: string): Promise<string[]> {
-  return fetchPlayableMedia(query).then(r => r.videos);
-}
-
-export function prewarmPlayableQuery(query: string): void {
-  if (!query || !query.trim()) return;
-  fetchPlayableMedia(query).catch(() => {});
-}
-
-const ytReadyListeners = new Set<() => void>();
-let isYtApiLoaded = false;
-
-function ensureYouTubeIframeApi() {
-  if (typeof window === 'undefined') return;
-  if (window.YT && window.YT.Player) {
-    isYtApiLoaded = true;
-    return;
-  }
-
-  const prevCallback = window.onYouTubeIframeAPIReady;
-  window.onYouTubeIframeAPIReady = () => {
-    if (typeof prevCallback === 'function') prevCallback();
-    isYtApiLoaded = true;
-    ytReadyListeners.forEach(cb => cb());
-  };
-
-  if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
-    const tag = document.createElement('script');
-    tag.src = 'https://www.youtube.com/iframe_api';
-    tag.async = true;
-    document.head.appendChild(tag);
-  }
-}
-
-ensureYouTubeIframeApi();
 
 interface YouTubeEmbedProps {
   query: string;
   previewUrl?: string;
-  initialPosition?: number;
   isPlaying: boolean;
-  volume: number;
+  onPlayStateChange: (isPlaying: boolean) => void;
   onEnded: () => void;
-  onDurationChange: (duration: number) => void;
-  onProgress: (progress: number) => void;
-  seekTo?: number;
-  onPlayStateChange?: (isPlaying: boolean) => void;
+  volume: number;
+  seekTo: number | null;
+  initialPosition?: number;
+  onProgress: (playedSeconds: number, duration: number) => void;
+  showVideo?: boolean;
+  onAvailabilityChange?: (hasVideo: boolean) => void;
 }
 
-export function YouTubeEmbed({
+const MAX_RETRIES = 2;
+
+export default function YouTubeEmbed({
   query,
   previewUrl: propPreviewUrl,
-  initialPosition = 0,
   isPlaying,
-  volume,
-  onEnded,
-  onDurationChange,
-  onProgress,
-  seekTo,
   onPlayStateChange,
+  onEnded,
+  volume,
+  seekTo,
+  initialPosition = 0,
+  onProgress,
+  showVideo = false,
+  onAvailabilityChange
 }: YouTubeEmbedProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [videoIds, setVideoIds] = useState<string[]>([]);
+  const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(propPreviewUrl || null);
+  const [usePreview, setUsePreview] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [apiReady, setApiReady] = useState<boolean>(false);
+
   const playerRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const isCreatingPlayerRef = useRef<boolean>(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const progressInterval = useRef<NodeJS.Timeout | null>(null);
+  const retryCountRef = useRef<number>(0);
+  const hasAppliedInitialSeekRef = useRef<boolean>(false);
 
-  const [apiReady, setApiReady] = useState<boolean>(() =>
-    Boolean(typeof window !== 'undefined' && window.YT && window.YT.Player)
-  );
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const [videoIds, setVideoIds] = useState<string[]>([]);
-  const [currentVideoIndex, setCurrentVideoIndex] = useState(-1);
-  const [resolvedPreviewUrl, setResolvedPreviewUrl] = useState<string | undefined>(propPreviewUrl);
-  const [usingPreviewStream, setUsingPreviewStream] = useState<boolean>(false);
-
-  const isSwitchingTrackRef = useRef<boolean>(false);
-  const activeVideoIdRef = useRef<string | null>(null);
-  const lastResolvedQueryRef = useRef<string>('');
-  const lastSeekValueRef = useRef<number | undefined>(undefined);
-  const lastReportedTimeRef = useRef<number>(-1);
-  const lastReportedDurationRef = useRef<number>(-1);
-  const isPlayingRef = useRef<boolean>(isPlaying);
-  const volumeRef = useRef<number>(volume);
-  const pendingInitialSeekRef = useRef<number>(
-    typeof initialPosition === 'number' && !isNaN(initialPosition) && initialPosition > 0 ? initialPosition : 0
-  );
-  const isFirstTrackMountRef = useRef<boolean>(true);
-
-  useEffect(() => {
-    isPlayingRef.current = isPlaying;
-  }, [isPlaying]);
-
-  useEffect(() => {
-    volumeRef.current = volume;
-  }, [volume]);
-
-  const onEndedRef = useRef(onEnded);
-  useEffect(() => {
-    onEndedRef.current = onEnded;
-  }, [onEnded]);
-
-  const onDurationChangeRef = useRef(onDurationChange);
-  useEffect(() => {
-    onDurationChangeRef.current = onDurationChange;
-  }, [onDurationChange]);
-
-  const onProgressRef = useRef(onProgress);
-  useEffect(() => {
-    onProgressRef.current = onProgress;
-  }, [onProgress]);
-
+  const isPlayingRef = useRef(isPlaying);
+  const volumeRef = useRef(volume);
+  const initialPositionRef = useRef(initialPosition);
   const onPlayStateChangeRef = useRef(onPlayStateChange);
-  useEffect(() => {
-    onPlayStateChangeRef.current = onPlayStateChange;
-  }, [onPlayStateChange]);
+  const onEndedRef = useRef(onEnded);
+  const onProgressRef = useRef(onProgress);
+  const onAvailabilityChangeRef = useRef(onAvailabilityChange);
+
+  useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+  useEffect(() => { volumeRef.current = volume; }, [volume]);
+  useEffect(() => { initialPositionRef.current = initialPosition; }, [initialPosition]);
+  useEffect(() => { onPlayStateChangeRef.current = onPlayStateChange; }, [onPlayStateChange]);
+  useEffect(() => { onEndedRef.current = onEnded; }, [onEnded]);
+  useEffect(() => { onProgressRef.current = onProgress; }, [onProgress]);
+  useEffect(() => { onAvailabilityChangeRef.current = onAvailabilityChange; }, [onAvailabilityChange]);
+
+  const currentVideoId = videoIds[currentIndex] || null;
 
   useEffect(() => {
-    ensureYouTubeIframeApi();
-    if (isYtApiLoaded || (window.YT && window.YT.Player)) {
+    if (onAvailabilityChangeRef.current) {
+      onAvailabilityChangeRef.current(!!currentVideoId && !usePreview);
+    }
+  }, [currentVideoId, usePreview]);
+
+  useEffect(() => {
+    if (window.YT && window.YT.Player) {
       setApiReady(true);
       return;
     }
 
-    const onReady = () => setApiReady(true);
-    ytReadyListeners.add(onReady);
+    const existingScript = document.getElementById('youtube-iframe-api');
+    if (!existingScript) {
+      const tag = document.createElement('script');
+      tag.id = 'youtube-iframe-api';
+      tag.src = 'https://www.youtube.com/iframe_api';
+      const firstScriptTag = document.getElementsByTagName('script')[0];
+      if (firstScriptTag && firstScriptTag.parentNode) {
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+      } else {
+        document.head.appendChild(tag);
+      }
+    }
 
-    const poll = setInterval(() => {
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (prevReady) prevReady();
+      setApiReady(true);
+    };
+
+    const checkInterval = setInterval(() => {
       if (window.YT && window.YT.Player) {
-        isYtApiLoaded = true;
         setApiReady(true);
-        clearInterval(poll);
+        clearInterval(checkInterval);
       }
     }, 100);
 
-    return () => {
-      ytReadyListeners.delete(onReady);
-      clearInterval(poll);
-    };
+    return () => clearInterval(checkInterval);
   }, []);
 
-  // Resolve playable videoIds and previewUrl only when the song query actually changes
-  useEffect(() => {
-    const cleanQ = (query || '').trim();
-    if (!cleanQ) return;
+  const fetchPlayableMedia = async (searchQuery: string, fallbackPreview?: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const previewParam = fallbackPreview ? `&previewUrl=${encodeURIComponent(fallbackPreview)}` : '';
+      const res = await fetch(getApiUrl(`/api/find-playable?q=${encodeURIComponent(searchQuery)}${previewParam}`));
+      const data = await res.json();
 
-    // Never interrupt or reload the stream if the query is already loaded
-    if (lastResolvedQueryRef.current === cleanQ) {
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not locate audio for this song');
+      }
+
+      const resolvedPreview = data.previewUrl || fallbackPreview || null;
+      setPreviewUrl(resolvedPreview);
+
+      const resolvedIds: string[] =
+        Array.isArray(data.videoIds) && data.videoIds.length > 0
+          ? data.videoIds
+          : Array.isArray(data.videos) && data.videos.length > 0
+          ? data.videos
+          : data.videoId
+          ? [data.videoId]
+          : [];
+
+      if (resolvedIds.length > 0) {
+        setVideoIds(resolvedIds);
+        setCurrentIndex(0);
+        setUsePreview(false);
+        setLoading(false);
+      } else if (retryCountRef.current < MAX_RETRIES) {
+        retryCountRef.current += 1;
+        const fallbackQuery =
+          retryCountRef.current === 1
+            ? searchQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' official audio'
+            : searchQuery.replace(/official audio|lyric video|audio/gi, '').trim();
+        setTimeout(() => {
+          fetchPlayableMedia(fallbackQuery, fallbackPreview);
+        }, 200);
+      } else if (resolvedPreview) {
+        setVideoIds([]);
+        setUsePreview(true);
+        setLoading(false);
+      } else {
+        throw new Error('This track is playing hide and seek right now');
+      }
+    } catch (err: any) {
+      if (retryCountRef.current < MAX_RETRIES) {
+        retryCountRef.current += 1;
+        let fallbackQuery = searchQuery;
+        if (retryCountRef.current === 1) {
+          fallbackQuery = searchQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' topic';
+        } else if (retryCountRef.current === 2) {
+          fallbackQuery = searchQuery.split('-')[0].trim() + ' song';
+        }
+        setTimeout(() => {
+          fetchPlayableMedia(fallbackQuery, fallbackPreview);
+        }, 250);
+      } else if (fallbackPreview) {
+        setPreviewUrl(fallbackPreview);
+        setVideoIds([]);
+        setUsePreview(true);
+        setLoading(false);
+      } else {
+        setError('This song refused to show up to work today.');
+        setLoading(false);
+        setTimeout(() => {
+          onEndedRef.current();
+        }, 1200);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!query) {
+      setVideoIds([]);
+      setCurrentIndex(0);
+      setPreviewUrl(null);
+      setUsePreview(false);
       return;
     }
-    lastResolvedQueryRef.current = cleanQ;
-    lastReportedTimeRef.current = -1;
-    lastReportedDurationRef.current = -1;
 
-    let cancelled = false;
-    if (isFirstTrackMountRef.current) {
-      isFirstTrackMountRef.current = false;
-      pendingInitialSeekRef.current =
-        typeof initialPosition === 'number' && !isNaN(initialPosition) && initialPosition > 0 ? initialPosition : 0;
-    } else {
-      pendingInitialSeekRef.current = 0;
-    }
-
-    isSwitchingTrackRef.current = true;
-    activeVideoIdRef.current = null;
-    setVideoIds([]);
-    setCurrentVideoIndex(-1);
-    setUsingPreviewStream(false);
-    setResolvedPreviewUrl(propPreviewUrl);
-
-    if (audioRef.current) {
-      try {
-        audioRef.current.pause();
-        audioRef.current.src = '';
-      } catch {}
-    }
-
-    if (playerRef.current) {
-      try {
-        playerRef.current.mute?.();
-        playerRef.current.pauseVideo?.();
-      } catch {}
-    }
-
-    if (isPlayingRef.current) {
-      setErrorMsg('Finding audio...');
-    } else {
-      setErrorMsg(null);
-    }
-
-    fetchPlayableMedia(cleanQ).then(({ videos, previewUrl }) => {
-      if (cancelled) return;
-      const finalPreview = propPreviewUrl || previewUrl;
-      setResolvedPreviewUrl(finalPreview);
-
-      if (videos.length > 0) {
-        setVideoIds(videos);
-        setCurrentVideoIndex(0);
-        setErrorMsg(null);
-      } else if (finalPreview) {
-        isSwitchingTrackRef.current = false;
-        setUsingPreviewStream(true);
-        setErrorMsg(null);
-      } else {
-        isSwitchingTrackRef.current = false;
-        setErrorMsg('No playable audio found.');
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    hasAppliedInitialSeekRef.current = false;
+    setPreviewUrl(propPreviewUrl || null);
+    setUsePreview(false);
+    retryCountRef.current = 0;
+    fetchPlayableMedia(query, propPreviewUrl);
   }, [query, propPreviewUrl]);
 
-  // Load or cue YouTube video when videoId is available
   useEffect(() => {
-    if (
-      usingPreviewStream ||
-      !apiReady ||
-      !containerRef.current ||
-      videoIds.length === 0 ||
-      currentVideoIndex < 0 ||
-      currentVideoIndex >= videoIds.length
-    ) {
+    if (!usePreview || !previewUrl) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = '';
+        audioRef.current = null;
+      }
       return;
     }
 
-    const videoId = videoIds[currentVideoIndex];
-    if (activeVideoIdRef.current === videoId && playerRef.current) {
-      return;
+    if (playerRef.current && typeof playerRef.current.stopVideo === 'function') {
+      try { playerRef.current.stopVideo(); } catch (e) {}
     }
-    activeVideoIdRef.current = videoId;
-    const startSec = pendingInitialSeekRef.current > 0 ? pendingInitialSeekRef.current : 0;
+
+    const audio = new Audio(previewUrl);
+    audio.volume = volumeRef.current / 100;
+    audioRef.current = audio;
+
+    const handleLoadedMetadata = () => {
+      if (!hasAppliedInitialSeekRef.current && initialPositionRef.current > 0 && initialPositionRef.current < audio.duration) {
+        audio.currentTime = initialPositionRef.current;
+        hasAppliedInitialSeekRef.current = true;
+      }
+    };
+
+    const handlePlay = () => onPlayStateChangeRef.current(true);
+    const handlePause = () => onPlayStateChangeRef.current(false);
+    const handleEnded = () => {
+      onPlayStateChangeRef.current(false);
+      onEndedRef.current();
+    };
+    const handleTimeUpdate = () => {
+      if (audio.duration) {
+        onProgressRef.current(audio.currentTime, audio.duration);
+      }
+    };
+    const handleError = () => {
+      setError('Audio stream ghosted us.');
+      setTimeout(() => onEndedRef.current(), 1200);
+    };
+
+    audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+    audio.addEventListener('play', handlePlay);
+    audio.addEventListener('pause', handlePause);
+    audio.addEventListener('ended', handleEnded);
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('error', handleError);
+
+    if (isPlayingRef.current) {
+      audio.play().catch(() => {
+        onPlayStateChangeRef.current(false);
+      });
+    }
+
+    return () => {
+      audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('pause', handlePause);
+      audio.removeEventListener('ended', handleEnded);
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+      audio.removeEventListener('error', handleError);
+      audio.pause();
+      audio.src = '';
+    };
+  }, [usePreview, previewUrl]);
+
+  useEffect(() => {
+    if (!apiReady || !currentVideoId || usePreview) return;
+
+    const startSec = !hasAppliedInitialSeekRef.current && initialPositionRef.current > 0
+      ? Math.floor(initialPositionRef.current)
+      : 0;
 
     if (playerRef.current && typeof playerRef.current.loadVideoById === 'function') {
-      try {
-        const targetVol = Math.max(0, Math.min(100, Math.round(volumeRef.current * 100)));
-        playerRef.current.setVolume?.(targetVol);
-        if (targetVol > 0) playerRef.current.unMute?.();
-
-        isSwitchingTrackRef.current = false;
-        if (isPlayingRef.current) {
-          playerRef.current.loadVideoById({ videoId, startSeconds: startSec });
-        } else if (typeof playerRef.current.cueVideoById === 'function') {
-          playerRef.current.cueVideoById({ videoId, startSeconds: startSec });
-        }
-        pendingInitialSeekRef.current = 0;
-        setErrorMsg(null);
-      } catch {}
+      if (isPlayingRef.current) {
+        playerRef.current.loadVideoById({ videoId: currentVideoId, startSeconds: startSec });
+      } else {
+        playerRef.current.cueVideoById({ videoId: currentVideoId, startSeconds: startSec });
+      }
+      hasAppliedInitialSeekRef.current = true;
       return;
     }
 
-    if (isCreatingPlayerRef.current) return;
+    if (containerRef.current) {
+      containerRef.current.innerHTML = '<div id="yt-player-frame"></div>';
+    }
 
-    isCreatingPlayerRef.current = true;
-    containerRef.current.innerHTML = '';
-    const mountNode = document.createElement('div');
-    mountNode.style.width = '100%';
-    mountNode.style.height = '100%';
-    containerRef.current.appendChild(mountNode);
-
-    new window.YT.Player(mountNode, {
+    playerRef.current = new window.YT.Player('yt-player-frame', {
       height: '100%',
       width: '100%',
-      videoId,
+      videoId: currentVideoId,
       playerVars: {
         autoplay: isPlayingRef.current ? 1 : 0,
-        start: Math.floor(startSec),
+        start: startSec,
         controls: 1,
-        disablekb: 1,
-        fs: 0,
+        modestbranding: 1,
         rel: 0,
-        playsinline: 1,
-        origin: window.location.origin,
+        showinfo: 0,
+        iv_load_policy: 3,
+        origin: window.location.origin
       },
       events: {
         onReady: (event: any) => {
-          playerRef.current = event.target;
-          isCreatingPlayerRef.current = false;
-          isSwitchingTrackRef.current = false;
-
-          const latestVideoId = activeVideoIdRef.current || videoId;
-          const targetVol = Math.max(0, Math.min(100, Math.round(volumeRef.current * 100)));
-          const initialStart = pendingInitialSeekRef.current > 0 ? pendingInitialSeekRef.current : 0;
-          pendingInitialSeekRef.current = 0;
-
-          try {
-            event.target.setVolume(targetVol);
-            if (targetVol > 0 && typeof event.target.unMute === 'function') {
-              event.target.unMute();
-            }
-
-            if (latestVideoId !== videoId) {
-              if (isPlayingRef.current) {
-                event.target.loadVideoById({ videoId: latestVideoId, startSeconds: initialStart });
-              } else {
-                event.target.cueVideoById({ videoId: latestVideoId, startSeconds: initialStart });
-              }
-            } else if (isPlayingRef.current) {
-              if (initialStart > 0) event.target.seekTo(initialStart, true);
-              event.target.playVideo();
-            } else {
-              if (initialStart > 0) {
-                event.target.cueVideoById({ videoId: latestVideoId, startSeconds: initialStart });
-              } else {
-                event.target.pauseVideo();
-              }
-            }
-          } catch {}
-
-          setErrorMsg(null);
+          event.target.setVolume(volumeRef.current);
+          if (!hasAppliedInitialSeekRef.current && initialPositionRef.current > 0) {
+            try {
+              event.target.seekTo(initialPositionRef.current, true);
+              hasAppliedInitialSeekRef.current = true;
+            } catch (e) {}
+          }
+          if (isPlayingRef.current) {
+            event.target.playVideo();
+          } else if (initialPositionRef.current > 0) {
+            event.target.pauseVideo();
+          }
         },
         onStateChange: (event: any) => {
-          if (isSwitchingTrackRef.current) return;
-
-          try {
-            if (typeof event.target?.getDuration === 'function') {
-              const dur = event.target.getDuration();
-              if (typeof dur === 'number' && !isNaN(dur) && dur > 0 && Math.abs(dur - lastReportedDurationRef.current) >= 1) {
-                lastReportedDurationRef.current = dur;
-                onDurationChangeRef.current?.(dur);
+          if (event.data === window.YT.PlayerState.PLAYING) {
+            onPlayStateChangeRef.current(true);
+            setError(null);
+            if (progressInterval.current) clearInterval(progressInterval.current);
+            // Synchronize player scrubber with video every 1 second without interrupting playback
+            progressInterval.current = setInterval(() => {
+              if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
+                const current = playerRef.current.getCurrentTime();
+                const duration = playerRef.current.getDuration();
+                if (duration > 0) {
+                  onProgressRef.current(current, duration);
+                }
               }
-            }
-            if (typeof event.target?.getCurrentTime === 'function') {
-              const ct = event.target.getCurrentTime();
-              if (typeof ct === 'number' && !isNaN(ct) && ct >= 0) {
-                lastReportedTimeRef.current = ct;
-                onProgressRef.current?.(ct);
-              }
-            }
-          } catch {}
-
-          if (event.data === window.YT.PlayerState.ENDED) {
-            onEndedRef.current?.();
-          } else if (event.data === window.YT.PlayerState.PLAYING) {
-            setErrorMsg(null);
-            onPlayStateChangeRef.current?.(true);
+            }, 1000);
           } else if (event.data === window.YT.PlayerState.PAUSED) {
-            onPlayStateChangeRef.current?.(false);
+            onPlayStateChangeRef.current(false);
+            if (progressInterval.current) clearInterval(progressInterval.current);
+          } else if (event.data === window.YT.PlayerState.ENDED) {
+            onPlayStateChangeRef.current(false);
+            if (progressInterval.current) clearInterval(progressInterval.current);
+            onEndedRef.current();
           }
         },
         onError: () => {
-          if (isSwitchingTrackRef.current) return;
-          setErrorMsg('Trying alternative stream...');
-          setTimeout(() => {
-            setCurrentVideoIndex(prev => prev + 1);
-          }, 350);
-        },
-      },
+          setCurrentIndex((prevIndex) => {
+            if (prevIndex + 1 < videoIds.length) {
+              return prevIndex + 1;
+            } else if (previewUrl) {
+              setUsePreview(true);
+              setError(null);
+              return prevIndex;
+            } else {
+              if (retryCountRef.current < MAX_RETRIES) {
+                retryCountRef.current += 1;
+                const fallbackQuery = retryCountRef.current === 1
+                  ? query.replace(/official audio|lyric video|audio/gi, '').trim() + ' topic'
+                  : query.split('-')[0].trim() + ' audio';
+                setTimeout(() => fetchPlayableMedia(fallbackQuery, propPreviewUrl), 250);
+              } else {
+                setError('Video decided to take a personal day. Moving on...');
+                setTimeout(() => {
+                  onEndedRef.current();
+                }, 1200);
+              }
+              return prevIndex;
+            }
+          });
+        }
+      }
     });
-  }, [apiReady, videoIds, currentVideoIndex, usingPreviewStream]);
 
-  // Fallback to official AAC previewUrl stream if all YT videoIds fail
+    return () => {
+      if (progressInterval.current) clearInterval(progressInterval.current);
+    };
+  }, [apiReady, currentVideoId, usePreview]);
+
   useEffect(() => {
-    if (videoIds.length > 0 && currentVideoIndex >= videoIds.length) {
-      if (resolvedPreviewUrl) {
-        isSwitchingTrackRef.current = false;
-        activeVideoIdRef.current = null;
-        setUsingPreviewStream(true);
-        setErrorMsg(null);
+    if (usePreview && audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.play().catch(() => onPlayStateChangeRef.current(false));
       } else {
-        setErrorMsg('Stream unavailable. Skipping...');
-        const timer = setTimeout(() => {
-          onEndedRef.current?.();
-        }, 1200);
-        return () => clearTimeout(timer);
+        audioRef.current.pause();
       }
+      return;
     }
-  }, [currentVideoIndex, videoIds, resolvedPreviewUrl]);
 
-  // Manage AAC preview stream playback when usingPreviewStream is active
+    if (!playerRef.current || typeof playerRef.current.getPlayerState !== 'function') return;
+    try {
+      const state = playerRef.current.getPlayerState();
+      if (isPlaying && state !== window.YT?.PlayerState?.PLAYING && state !== window.YT?.PlayerState?.BUFFERING) {
+        playerRef.current.playVideo();
+      } else if (!isPlaying && state === window.YT?.PlayerState?.PLAYING) {
+        playerRef.current.pauseVideo();
+      }
+    } catch (e) {}
+  }, [isPlaying, usePreview]);
+
   useEffect(() => {
-    if (!usingPreviewStream || !resolvedPreviewUrl || !audioRef.current) return;
-    const audio = audioRef.current;
-    audio.src = resolvedPreviewUrl;
-    audio.volume = Math.max(0, Math.min(1, volumeRef.current));
-    const startSec = pendingInitialSeekRef.current > 0 ? pendingInitialSeekRef.current : 0;
-    pendingInitialSeekRef.current = 0;
+    if (usePreview && audioRef.current) {
+      audioRef.current.volume = volume / 100;
+      return;
+    }
+    if (!playerRef.current || typeof playerRef.current.setVolume !== 'function') return;
+    try {
+      playerRef.current.setVolume(volume);
+    } catch (e) {}
+  }, [volume, usePreview]);
 
-    const handleLoaded = () => {
-      if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {
-        lastReportedDurationRef.current = audio.duration;
-        onDurationChangeRef.current?.(audio.duration);
-      }
-      if (startSec > 0 && startSec < (audio.duration || 30)) {
-        try {
-          audio.currentTime = startSec;
-        } catch {}
-      }
-      if (isPlayingRef.current) {
-        audio.play().catch(() => {});
-      }
-    };
+  useEffect(() => {
+    if (seekTo === null) return;
+    if (usePreview && audioRef.current) {
+      audioRef.current.currentTime = seekTo;
+      return;
+    }
+    if (!playerRef.current || typeof playerRef.current.seekTo !== 'function') return;
+    try {
+      playerRef.current.seekTo(seekTo, true);
+    } catch (e) {}
+  }, [seekTo, usePreview]);
 
-    audio.addEventListener('loadedmetadata', handleLoaded);
-    return () => {
-      audio.removeEventListener('loadedmetadata', handleLoaded);
-    };
-  }, [usingPreviewStream, resolvedPreviewUrl]);
-
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
-      isCreatingPlayerRef.current = false;
-      if (playerRef.current) {
+      if (progressInterval.current) clearInterval(progressInterval.current);
+      if (playerRef.current && typeof playerRef.current.destroy === 'function') {
         try {
           playerRef.current.destroy();
-        } catch {}
-        playerRef.current = null;
+          playerRef.current = null;
+        } catch (e) {}
+      }
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = '';
+        audioRef.current = null;
       }
     };
   }, []);
 
-  // Synchronize play/pause state without interrupting active playback
-  useEffect(() => {
-    if (usingPreviewStream && audioRef.current) {
-      if (isPlaying) {
-        if (audioRef.current.paused) audioRef.current.play().catch(() => {});
-      } else {
-        if (!audioRef.current.paused) audioRef.current.pause();
-      }
-      return;
-    }
-
-    if (isSwitchingTrackRef.current || !activeVideoIdRef.current) {
-      if (isPlaying && !activeVideoIdRef.current) {
-        setErrorMsg('Finding audio...');
-      }
-      return;
-    }
-
-    if (playerRef.current && typeof playerRef.current.getPlayerState === 'function') {
-      try {
-        const state = playerRef.current.getPlayerState();
-        if (isPlaying) {
-          const targetVol = Math.max(0, Math.min(100, Math.round(volumeRef.current * 100)));
-          if (targetVol > 0) playerRef.current.unMute?.();
-          if (state !== window.YT?.PlayerState?.PLAYING && state !== window.YT?.PlayerState?.BUFFERING) {
-            playerRef.current.playVideo();
-          }
-        } else {
-          if (state === window.YT?.PlayerState?.PLAYING || state === window.YT?.PlayerState?.BUFFERING) {
-            playerRef.current.pauseVideo();
-          }
-        }
-      } catch {}
-    }
-  }, [isPlaying, usingPreviewStream]);
-
-  // Synchronize volume
-  useEffect(() => {
-    if (usingPreviewStream && audioRef.current) {
-      audioRef.current.volume = Math.max(0, Math.min(1, volume));
-      return;
-    }
-
-    if (playerRef.current && typeof playerRef.current.setVolume === 'function') {
-      try {
-        const targetVol = Math.max(0, Math.min(100, Math.round(volume * 100)));
-        playerRef.current.setVolume(targetVol);
-        if (!isSwitchingTrackRef.current) {
-          if (targetVol === 0) {
-            playerRef.current.mute?.();
-          } else {
-            playerRef.current.unMute?.();
-          }
-        }
-      } catch {}
-    }
-  }, [volume, usingPreviewStream]);
-
-  // Synchronize explicit user seeking only when seekTo changes
-  useEffect(() => {
-    if (seekTo === undefined) {
-      lastSeekValueRef.current = undefined;
-      return;
-    }
-    if (lastSeekValueRef.current !== undefined && Math.abs(lastSeekValueRef.current - seekTo) < 0.05) {
-      return;
-    }
-    lastSeekValueRef.current = seekTo;
-
-    if (usingPreviewStream && audioRef.current) {
-      try {
-        audioRef.current.currentTime = seekTo;
-        lastReportedTimeRef.current = seekTo;
-      } catch {}
-      return;
-    }
-
-    if (isSwitchingTrackRef.current || !activeVideoIdRef.current) return;
-    if (playerRef.current && typeof playerRef.current.seekTo === 'function') {
-      try {
-        playerRef.current.seekTo(seekTo, true);
-        lastReportedTimeRef.current = seekTo;
-      } catch {}
-    }
-  }, [seekTo, usingPreviewStream]);
-
-  // Passive 1-second video-to-player synchronization check (never interrupts or seeks the video)
-  useEffect(() => {
-    const syncFromMedia = () => {
-      if (usingPreviewStream && audioRef.current) {
-        const dur = audioRef.current.duration;
-        if (typeof dur === 'number' && !isNaN(dur) && dur > 0 && Math.abs(dur - lastReportedDurationRef.current) >= 1) {
-          lastReportedDurationRef.current = dur;
-          onDurationChangeRef.current?.(dur);
-        }
-        const ct = audioRef.current.currentTime;
-        if (typeof ct === 'number' && !isNaN(ct) && ct >= 0 && Math.abs(ct - lastReportedTimeRef.current) >= 0.2) {
-          lastReportedTimeRef.current = ct;
-          onProgressRef.current?.(ct);
-        }
-        return;
-      }
-
-      if (
-        !isSwitchingTrackRef.current &&
-        activeVideoIdRef.current &&
-        playerRef.current &&
-        typeof playerRef.current.getCurrentTime === 'function' &&
-        typeof playerRef.current.getPlayerState === 'function'
-      ) {
-        try {
-          const state = playerRef.current.getPlayerState();
-          // Sync duration from actual video stream if not yet synced or changed
-          if (typeof playerRef.current.getDuration === 'function') {
-            const dur = playerRef.current.getDuration();
-            if (typeof dur === 'number' && !isNaN(dur) && dur > 0 && Math.abs(dur - lastReportedDurationRef.current) >= 1) {
-              lastReportedDurationRef.current = dur;
-              onDurationChangeRef.current?.(dur);
-            }
-          }
-
-          // Passively read current video timestamp every 1s (whether playing or scrubbed while paused)
-          if (
-            state === window.YT?.PlayerState?.PLAYING ||
-            state === window.YT?.PlayerState?.PAUSED ||
-            state === window.YT?.PlayerState?.BUFFERING
-          ) {
-            const currentTime = playerRef.current.getCurrentTime();
-            if (
-              typeof currentTime === 'number' &&
-              !isNaN(currentTime) &&
-              currentTime >= 0 &&
-              Math.abs(currentTime - lastReportedTimeRef.current) >= 0.2
-            ) {
-              lastReportedTimeRef.current = currentTime;
-              onProgressRef.current?.(currentTime);
-            }
-          }
-        } catch {}
-      }
-    };
-
-    const interval = setInterval(syncFromMedia, 1000);
-    return () => clearInterval(interval);
-  }, [usingPreviewStream]);
+  if (!query) return null;
 
   return (
-    <div className="w-full h-full relative bg-[#121214] overflow-hidden rounded-md group">
-      <div ref={containerRef} className="w-full h-full pointer-events-auto" />
-      <audio
-        ref={audioRef}
-        className="hidden"
-        onEnded={() => onEndedRef.current?.()}
-        onPlay={() => onPlayStateChangeRef.current?.(true)}
-        onPause={() => onPlayStateChangeRef.current?.(false)}
-      />
-      {usingPreviewStream && !errorMsg && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#121214]/90 text-[var(--text-secondary)] text-xs font-mono gap-1.5 px-4 text-center pointer-events-none">
-          <span className="px-2 py-0.5 rounded-sm bg-[var(--accent)]/15 border border-[var(--accent)]/30 text-[var(--accent)] text-[10px] font-bold uppercase tracking-wider">
-            AAC Preview Stream
+    <div
+      className={
+        showVideo
+          ? 'relative w-full h-full bg-[var(--surface-base)] overflow-hidden'
+          : 'fixed -bottom-[1000px] -right-[1000px] w-1 h-1 opacity-0 pointer-events-none overflow-hidden'
+      }
+    >
+      {loading && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--surface-base)]/90 z-10 backdrop-blur-sm">
+          <Loader2 className="h-6 w-6 text-[var(--accent)] animate-spin mb-2" />
+          <span className="text-[11px] font-mono text-[var(--text-secondary)]">
+            {retryCountRef.current > 0 ? 'Bribing the drummer...' : 'Summoning the audio...'}
           </span>
-          <span>Playing official 30s catalog preview</span>
         </div>
       )}
-      {errorMsg && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#121214]/90 text-[var(--text-primary)] text-xs font-mono z-10 text-center px-3">
-          {errorMsg}
+      {error && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[var(--surface-base)]/95 z-10 p-4 text-center">
+          <span className="text-xs font-mono text-red-500">{error}</span>
         </div>
       )}
+      {usePreview && showVideo && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--surface-base)] z-10 p-6 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[var(--accent)]/10 border border-[var(--accent)]/20 flex items-center justify-center mb-3">
+            <Music className="w-7 h-7 text-[var(--accent)] animate-pulse" />
+          </div>
+          <p className="text-sm font-semibold text-[var(--text-primary)] mb-1">30-Second Studio Teaser</p>
+          <p className="text-xs text-[var(--text-secondary)] max-w-xs">
+            The full video is acting like a diva right now, so here is the studio preview instead.
+          </p>
+        </div>
+      )}
+      <div ref={containerRef} className="w-full h-full [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0" />
     </div>
   );
 }

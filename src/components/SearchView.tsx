@@ -1,426 +1,655 @@
 import React, { useState, useEffect } from 'react';
-import { LoadingState } from './LoadingState';
-import { Search, Play, BrainCircuit, Sparkles, Disc, User } from 'lucide-react';
-import { YTSong, YTPlaylist } from '../types';
-import { TrackList } from './TrackList';
-import { getArtistName } from '../utils';
+import { Play, Heart, Plus, User, Disc, ChevronRight, Sparkles, Music } from 'lucide-react';
+import { getApiUrl } from '../config';
+import { normalizeTrack } from '../services/storage';
+import { startHoverPreview, stopHoverPreview, useHoverPreviewId } from '../services/hoverPreview';
 
 interface SearchViewProps {
   query: string;
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
-  onSearch: (q: string) => void;
-  currentTrackId?: string;
-  currentTrack?: YTSong | null;
-  isPlaying?: boolean;
-  onPlay: (track: YTSong, remaining?: YTSong[]) => void;
-  onAddToQueue: (track: YTSong) => void;
-  onStartRadio?: (track: YTSong) => void;
-  onMoreLikeThis?: (track: YTSong) => void;
-  playlists: YTPlaylist[];
-  onAddToPlaylist: (track: YTSong, playlistId: string) => void;
-  onCreatePlaylistWithTrack: (track: YTSong) => void;
-  hasSearched: boolean;
-  onAlbumClick?: (id: string, title?: string, artist?: string) => void;
-  onArtistClick?: (id: string, name?: string) => void;
+  onPlayTrack: (track: any) => void;
+  onAddToQueue: (track: any) => void;
+  onToggleLike: (track: any) => void;
+  likedSongs: any[];
+  currentTrack: any;
+  isPlaying: boolean;
+  onSelectArtist: (artistId: string) => void;
+  onSelectAlbum: (albumId: string) => void;
+  userHistory?: any[];
 }
 
-const MOOD_GENRES = [
-  'Chill',
-  'Workout',
-  'Party',
-  'Focus',
-  'Sleep',
-  'Romance',
-  'Hip Hop',
-  'Pop',
-  'Rock',
-  'Jazz',
-  'Classical',
-  'R&B',
-  'Electronic',
-  'Country',
-  'Indie',
-];
-
-export function SearchView({
+export default function SearchView({
   query,
-  activeTab,
-  setActiveTab,
-  onSearch,
-  currentTrackId,
+  onPlayTrack,
+  onAddToQueue,
+  onToggleLike,
+  likedSongs,
   currentTrack,
   isPlaying,
-  onPlay,
-  onAddToQueue,
-  onStartRadio,
-  onMoreLikeThis,
-  playlists,
-  onAddToPlaylist,
-  onCreatePlaylistWithTrack,
-  hasSearched,
-  onAlbumClick,
-  onArtistClick,
+  onSelectArtist,
+  onSelectAlbum,
+  userHistory = []
 }: SearchViewProps) {
-  const [results, setResults] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [retryTrigger, setRetryTrigger] = useState(0);
+  const [results, setResults] = useState<{
+    songs: any[];
+    artists: any[];
+    albums: any[];
+    intermixedResults?: any[];
+    topResult?: any;
+  }>({ songs: [], artists: [], albums: [], intermixedResults: [] });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'songs' | 'artists' | 'albums'>('all');
+  const previewingTrackId = useHoverPreviewId();
 
-  // Force unified 'all' categorization so Albums, Artists, and Songs are always categorized together and AI-ranked
   useEffect(() => {
-    if (activeTab !== 'all') {
-      setActiveTab('all');
-    }
-  }, [activeTab, setActiveTab]);
-
-  useEffect(() => {
-    if (!query || !query.trim()) {
-      setResults([]);
-      setError(null);
+    if (!query.trim()) {
+      setResults({ songs: [], artists: [], albums: [], intermixedResults: [] });
       return;
     }
 
-    let isMounted = true;
-    const fetchResults = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const url = `/api/search?q=${encodeURIComponent(query.trim())}&type=all`;
-        const res = await fetch(url);
-        if (!res.ok) {
-          throw new Error(`Search request failed (${res.status})`);
-        }
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
-          throw new Error('Unexpected response format');
-        }
-        const data = await res.json();
+    const parseSearchPayload = (data: any) => {
+      if (Array.isArray(data)) {
+        const songs = data.filter((i: any) => i?.type === 'SONG' || i?.entityType === 'song').map(normalizeTrack).filter(Boolean);
+        const artists = data.filter((i: any) => i?.type === 'ARTIST' || i?.entityType === 'artist').map((a: any) => ({
+          id: String(a.id || a.artistId || a.name),
+          name: String(a.name || a.title || 'Unknown Artist'),
+          genre: String(a.genre || a.primaryGenreName || 'Artist'),
+          artworkUrl: a.artworkUrl || a.thumbnails?.[0]?.url || '',
+          entityType: 'artist'
+        }));
+        const albums = data.filter((i: any) => i?.type === 'ALBUM' || i?.entityType === 'album').map((al: any) => ({
+          id: String(al.id || al.albumId || al.name),
+          title: String(al.title || al.name || 'Unknown Album'),
+          artist: typeof al.artist === 'string' ? al.artist : String(al.artist?.name || 'Various Artists'),
+          artworkUrl: al.artworkUrl || al.thumbnails?.[1]?.url || al.thumbnails?.[0]?.url || '',
+          entityType: 'album'
+        }));
+        const intermixed = [...songs.map(s => ({ ...s, entityType: 'song' })), ...artists, ...albums];
+        return { songs, artists, albums, intermixedResults: intermixed, topResult: intermixed[0] || null };
+      }
+      const songs = Array.isArray(data?.songs) ? data.songs.map(normalizeTrack).filter(Boolean) : [];
+      const artists = Array.isArray(data?.artists) ? data.artists : [];
+      const albums = Array.isArray(data?.albums) ? data.albums : [];
+      const intermixedResults = Array.isArray(data?.intermixedResults)
+        ? data.intermixedResults.map((item: any) => (item?.entityType === 'song' || item?.type === 'SONG' ? { ...normalizeTrack(item), entityType: 'song' } : item))
+        : [];
+      return {
+        songs,
+        artists,
+        albums,
+        intermixedResults,
+        topResult: data?.topResult || intermixedResults[0] || songs[0] || null
+      };
+    };
 
-        if (isMounted) {
-          const finalData = Array.isArray(data) ? data : [];
-          setResults(finalData);
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          console.error(err);
-          setError('Could not load search results. Please check your connection and try again.');
+    const fetchResults = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch(getApiUrl('/api/search'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            q: query,
+            likedSongs: likedSongs.slice(0, 15),
+            history: userHistory.slice(0, 15)
+          })
+        });
+        if (!res.ok) throw new Error('Search tripped over a cable');
+        const data = await res.json();
+        setResults(parseSearchPayload(data));
+      } catch (err) {
+        try {
+          const fallbackRes = await fetch(getApiUrl(`/api/search?q=${encodeURIComponent(query)}`));
+          const fallbackData = await fallbackRes.json();
+          setResults(parseSearchPayload(fallbackData));
+        } catch {
+          setError('Even our search bar has no idea what that means. Try spelling it like a human.');
         }
       } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        setLoading(false);
       }
     };
 
     fetchResults();
+  }, [query]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [query, retryTrigger]);
+  const isLiked = (id: string) => likedSongs.some(t => t.id === id);
 
-  const handleMoodClick = (mood: string) => {
-    onSearch(mood);
-  };
-
-  const renderContent = () => {
-    if (isLoading) {
-      return <LoadingState className="flex-1 py-20" />;
-    }
-
-    if (error) {
-      return (
-        <div className="text-center py-12 flex flex-col items-center gap-3">
-          <p className="text-red-400 text-sm font-medium">{error}</p>
-          <button
-            onClick={() => setRetryTrigger(prev => prev + 1)}
-            className="px-4 py-2 rounded-sm bg-[#18181b] hover:bg-[#222226] border border-white/[0.08] text-xs font-bold text-[var(--text-primary)] transition cursor-pointer"
-          >
-            Try Again
-          </button>
-        </div>
-      );
-    }
-
-    if (results.length === 0 && query && hasSearched) {
-      return (
-        <div className="flex-1 flex flex-col items-center justify-center py-20 text-[var(--text-muted)]">
-          <Search className="w-10 h-10 mb-4 opacity-50" />
-          <p className="text-sm">No results found for &ldquo;{query}&rdquo;.</p>
-        </div>
-      );
-    }
-
-    if (!query) {
-      return null;
-    }
-
-    // AI-Ranked Songs, Artists, and Albums
-    const displaySongs: YTSong[] = results
-      .filter(r => r.type === 'SONG')
-      .sort((a, b) => (b.aiRankScore || 0) - (a.aiRankScore || 0))
-      .map(r => ({
-        ...r,
-        videoId: r.videoId,
-        name: r.name || 'Unknown',
-        artist: r.artist || { name: 'Unknown' },
-        thumbnails: r.thumbnails || [],
-      }));
-
-    const displayArtists = results
-      .filter(r => (r.type as string) === 'ARTIST')
-      .sort((a, b) => (b.aiRankScore || 0) - (a.aiRankScore || 0));
-
-    const displayAlbums = results
-      .filter(r => (r.type as string) === 'ALBUM')
-      .sort((a, b) => (b.aiRankScore || 0) - (a.aiRankScore || 0));
-
-    // Determine AI-recommended category order (e.g. ['SONG', 'ARTIST', 'ALBUM'] or ['ARTIST', 'SONG', 'ALBUM'])
-    const categoryOrder: ('SONG' | 'ARTIST' | 'ALBUM')[] =
-      Array.isArray(results[0]?.aiCategoryOrder) && results[0].aiCategoryOrder.length === 3
-        ? results[0].aiCategoryOrder
-        : ['SONG', 'ARTIST', 'ALBUM'];
-
-    // Determine single #1 highest AI-scored match across all categories
-    const allRanked = [...results].sort((a, b) => (b.aiRankScore || 0) - (a.aiRankScore || 0));
-    const topMatch = allRanked[0];
-
-    const renderSongsSection = (rankIdx: number) =>
-      displaySongs.length > 0 ? (
-        <div key="cat-songs" className="space-y-3">
-          <div className="flex items-center justify-between px-2 sm:px-0">
-            <h3 className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <span>Songs</span>
-              <span className="text-[10px] font-mono text-[var(--accent)] bg-[#18181b] border border-white/[0.08] px-2 py-0.5 rounded-sm uppercase">
-                AI Rank #{rankIdx + 1} Category
-              </span>
-            </h3>
-          </div>
-          <TrackList
-            onArtistClick={onArtistClick}
-            tracks={displaySongs}
-            currentTrackId={currentTrackId}
-            currentTrack={currentTrack}
-            isPlaying={isPlaying}
-            onPlay={(t, idx) => {
-              onPlay(t, displaySongs.slice(idx + 1));
-            }}
-            onAddToQueue={onAddToQueue}
-            onStartRadio={onStartRadio}
-            onMoreLikeThis={onMoreLikeThis}
-            playlists={playlists}
-            onAddToPlaylist={onAddToPlaylist}
-            onCreatePlaylistWithTrack={onCreatePlaylistWithTrack}
-          />
-        </div>
-      ) : null;
-
-    const renderArtistsSection = (rankIdx: number) =>
-      displayArtists.length > 0 ? (
-        <div key="cat-artists" className="space-y-3">
-          <div className="flex items-center justify-between px-2 sm:px-0">
-            <h3 className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <span>Artists</span>
-              <span className="text-[10px] font-mono text-[var(--accent)] bg-[#18181b] border border-white/[0.08] px-2 py-0.5 rounded-sm uppercase">
-                AI Rank #{rankIdx + 1} Category
-              </span>
-            </h3>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 px-2 sm:px-0">
-            {displayArtists.map((artist, idx) => (
-              <div
-                key={`art-${artist.artistId || idx}`}
-                className="flex flex-col items-center cursor-pointer group bg-[#18181b] border border-white/[0.08] hover:border-[var(--accent)] p-3 rounded-md transition duration-150"
-                onClick={() =>
-                  onArtistClick && (artist.artistId || artist.name)
-                    ? onArtistClick(artist.artistId || artist.name, artist.name)
-                    : onSearch(`${artist.name} songs`)
-                }
-              >
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden mb-2.5 bg-[#121214] border border-white/[0.08] group-hover:border-[var(--accent)] transition">
-                  <img
-                    src={artist.thumbnails?.[0]?.url || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4'}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    alt={artist.name}
-                  />
-                </div>
-                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] text-center leading-tight w-full truncate group-hover:text-[var(--accent)] transition">
-                  {artist.name}
-                </span>
-                <span className="text-[10px] font-mono text-[var(--text-muted)] mt-1">
-                  Artist · #{idx + 1}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null;
-
-    const renderAlbumsSection = (rankIdx: number) =>
-      displayAlbums.length > 0 ? (
-        <div key="cat-albums" className="space-y-3">
-          <div className="flex items-center justify-between px-2 sm:px-0">
-            <h3 className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <span>Albums</span>
-              <span className="text-[10px] font-mono text-[var(--accent)] bg-[#18181b] border border-white/[0.08] px-2 py-0.5 rounded-sm uppercase">
-                AI Rank #{rankIdx + 1} Category
-              </span>
-            </h3>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 px-2 sm:px-0">
-            {displayAlbums.map((album, idx) => (
-              <div
-                key={`alb-${album.albumId || idx}`}
-                className="cursor-pointer group bg-[#18181b] p-3 rounded-md border border-white/[0.08] hover:border-[var(--accent)] transition duration-150"
-                onClick={() =>
-                  onAlbumClick && album.albumId
-                    ? onAlbumClick(album.albumId, album.name, album.artist?.name)
-                    : onSearch(`${album.name} ${album.artist?.name || ''}`)
-                }
-              >
-                <div className="aspect-square rounded-sm overflow-hidden mb-2.5 bg-[#121214] border border-white/[0.08]">
-                  <img
-                    src={
-                      album.thumbnails?.[1]?.url ||
-                      album.thumbnails?.[0]?.url ||
-                      'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'
-                    }
-                    className="w-full h-full object-cover group-hover:scale-105 transition"
-                    alt={album.name}
-                  />
-                </div>
-                <h4 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight w-full truncate">
-                  {album.name}
-                </h4>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-tight w-full mt-0.5 truncate">
-                  {album.artist?.name || 'Unknown'}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null;
-
+  if (!query.trim()) {
     return (
-      <div className="space-y-8 animate-in fade-in duration-200">
-        {/* AI Personalized Top Result Spotlight */}
-        {topMatch && (
-          <div className="px-2 sm:px-0">
-            <div className="bg-[#18181b] border border-white/[0.08] rounded-md p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <img
-                  src={
-                    topMatch.thumbnails?.[1]?.url ||
-                    topMatch.thumbnails?.[0]?.url ||
-                    'https://images.unsplash.com/photo-1614680376593-902f74cf0d41'
-                  }
-                  alt={topMatch.name}
-                  className={`w-14 h-14 object-cover shrink-0 border border-white/[0.08] ${
-                    topMatch.type === 'ARTIST' ? 'rounded-full' : 'rounded-sm'
-                  }`}
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-[var(--accent)]/15 border border-[var(--accent)]/40 text-[var(--accent)] flex items-center gap-1">
-                      <BrainCircuit className="w-3 h-3" /> #1 AI Match ({topMatch.type})
-                    </span>
-                    <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                      Ranked by your listening recommendations
-                    </span>
-                  </div>
-                  <h4 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate mt-1">
-                    {topMatch.name}
-                  </h4>
-                  <p className="text-xs text-[var(--text-secondary)] truncate">
-                    {topMatch.type === 'ARTIST'
-                      ? topMatch.primaryGenreName || 'Featured Artist'
-                      : getArtistName(topMatch.artist)}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => {
-                  if (topMatch.type === 'SONG') {
-                    onPlay(topMatch, displaySongs.filter(s => s.videoId !== topMatch.videoId));
-                  } else if (topMatch.type === 'ARTIST' && onArtistClick) {
-                    onArtistClick(topMatch.artistId || topMatch.name, topMatch.name);
-                  } else if (topMatch.type === 'ALBUM' && onAlbumClick) {
-                    onAlbumClick(topMatch.albumId, topMatch.name, topMatch.artist?.name);
-                  }
-                }}
-                className="px-4 py-2 rounded-sm bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition duration-150 cursor-pointer shrink-0"
-              >
-                {topMatch.type === 'SONG' ? (
-                  <>
-                    <Play className="w-3.5 h-3.5 fill-current" /> Play Best Match
-                  </>
-                ) : topMatch.type === 'ARTIST' ? (
-                  <>
-                    <User className="w-3.5 h-3.5" /> Open Artist
-                  </>
-                ) : (
-                  <>
-                    <Disc className="w-3.5 h-3.5" /> Open Album
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Render Categories in AI-Ranked Priority Order */}
-        {categoryOrder.map((cat, idx) => {
-          if (cat === 'SONG') return renderSongsSection(idx);
-          if (cat === 'ARTIST') return renderArtistsSection(idx);
-          if (cat === 'ALBUM') return renderAlbumsSection(idx);
-          return null;
-        })}
+      <div className="flex flex-col items-center justify-center py-24 text-center px-6">
+        <div className="w-16 h-16 rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] flex items-center justify-center mb-4">
+          <Sparkles className="w-7 h-7 text-[var(--accent)]" />
+        </div>
+        <h3 className="text-xl font-bold text-[var(--text-primary)] mb-2">Type Something Already</h3>
+        <p className="text-[var(--text-secondary)] text-sm max-w-md">
+          Search for a song you heard in a coffee shop, that one artist you pretend to know, or an album from 2014 you still haven't moved on from.
+        </p>
       </div>
     );
-  };
+  }
 
-  return (
-    <div className="flex-1 overflow-y-auto pb-32 px-1 sm:px-6 py-4">
-      <div className="max-w-5xl mx-auto flex flex-col h-full">
-        {/* Mood & Genre Filters */}
-        <div className="mb-6 px-2 sm:px-0">
-          {!query && <h2 className="text-xl font-bold text-[var(--text-primary)] mb-4">Discover Moods &amp; Genres</h2>}
-          <div className="flex flex-wrap gap-2">
-            {MOOD_GENRES.map(mood => (
-              <button
-                key={mood}
-                onClick={() => handleMoodClick(mood)}
-                className={`px-3.5 py-1.5 rounded-sm text-xs font-bold border transition duration-150 cursor-pointer ${
-                  query.toLowerCase() === mood.toLowerCase()
-                    ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
-                    : 'bg-[#18181b] border-white/[0.08] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {mood}
-              </button>
+  if (loading) {
+    return (
+      <div className="space-y-8 animate-pulse">
+        <div className="flex gap-2">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="h-9 w-24 bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-lg"></div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 h-64 bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-2xl"></div>
+          <div className="lg:col-span-7 space-y-2.5">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="h-16 bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-xl"></div>
             ))}
           </div>
         </div>
+      </div>
+    );
+  }
 
-        {/* Unified "All" Categorized & AI-Ranked Header */}
-        {query && hasSearched && (
-          <div className="flex items-center justify-between gap-3 mb-6 border-b border-white/[0.08] pb-2.5 px-2 sm:px-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-sm bg-[var(--accent)] text-white">
-                All Results
-              </span>
-              <span className="text-xs text-[var(--text-secondary)]">
-                Songs, Artists &amp; Albums categorized and ranked by AI recommendations
-              </span>
+  if (error) {
+    return (
+      <div className="text-center py-12 bg-[var(--surface-raised)] rounded-2xl border border-[var(--border-subtle)] p-8">
+        <p className="text-red-500 font-medium">{error}</p>
+      </div>
+    );
+  }
+
+  const hasResults = results.songs.length > 0 || results.artists.length > 0 || results.albums.length > 0;
+
+  if (!hasResults) {
+    return (
+      <div className="text-center py-20 bg-[var(--surface-raised)] rounded-2xl border border-[var(--border-subtle)]">
+        <p className="text-[var(--text-primary)] text-lg font-bold mb-1">Zero results for "{query}"</p>
+        <p className="text-[var(--text-secondary)] text-sm">Either that song doesn't exist or your cat walked across the keyboard.</p>
+      </div>
+    );
+  }
+
+  const intermixedFeed: any[] = results.intermixedResults && results.intermixedResults.length > 0
+    ? results.intermixedResults
+    : [
+        ...results.songs.map((s) => ({ ...s, entityType: 'song' })),
+        ...results.artists.map((a) => ({ ...a, entityType: 'artist' })),
+        ...results.albums.map((al) => ({ ...al, entityType: 'album' })),
+      ];
+
+  const topMatch = results.topResult || intermixedFeed[0] || (
+    results.songs[0] ? { ...results.songs[0], entityType: 'song' } :
+    results.artists[0] ? { ...results.artists[0], entityType: 'artist' } :
+    results.albums[0] ? { ...results.albums[0], entityType: 'album' } : null
+  );
+
+  return (
+    <div className="space-y-8 pb-12">
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {(['all', 'songs', 'artists', 'albums'] as const).map((filter) => (
+            <button
+              key={filter}
+              onClick={() => setActiveFilter(filter)}
+              className={`px-4 py-2 rounded-lg text-xs font-mono uppercase tracking-wider transition-all ${
+                activeFilter === filter
+                  ? 'bg-[var(--accent)] text-white font-semibold shadow-sm'
+                  : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              {filter === 'all' ? 'All Results' : filter}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ALL VIEW: Silently Ranked & Intermixed Songs, Artists & Albums */}
+      {activeFilter === 'all' && (
+        <div className="space-y-10">
+          {/* Top Highlight + Quick Picks */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            {topMatch && (
+              <div className="lg:col-span-5 flex flex-col">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">Top Match</h3>
+                </div>
+
+                <div
+                  onMouseEnter={() => {
+                    if ((topMatch.entityType || 'song') === 'song') startHoverPreview(topMatch);
+                  }}
+                  onMouseLeave={() => stopHoverPreview()}
+                  onClick={() => {
+                    if (topMatch.entityType === 'artist') onSelectArtist(topMatch.id);
+                    else if (topMatch.entityType === 'album') onSelectAlbum(topMatch.id);
+                    else onPlayTrack(topMatch);
+                  }}
+                  className="flex-1 bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/40 rounded-2xl p-6 transition-all cursor-pointer group relative overflow-hidden flex flex-col justify-between shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className={`relative w-28 h-28 sm:w-32 sm:h-32 overflow-hidden shadow-md border border-[var(--border-subtle)] ${topMatch.entityType === 'artist' ? 'rounded-full' : 'rounded-2xl'}`}>
+                      {topMatch.artworkUrl ? (
+                        <img src={topMatch.artworkUrl} alt={topMatch.title || topMatch.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      ) : (
+                        <div className="w-full h-full bg-[var(--surface-elevated)] flex items-center justify-center">
+                          {topMatch.entityType === 'artist' ? <User className="w-12 h-12 text-[var(--text-secondary)]" /> : <Disc className="w-12 h-12 text-[var(--text-secondary)]" />}
+                        </div>
+                      )}
+                    </div>
+
+                    <span className="px-2.5 py-1 rounded-md bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[10px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+                      {topMatch.entityType || 'song'}
+                    </span>
+                  </div>
+
+                  <div className="mt-6 flex items-end justify-between gap-4">
+                    <div className="min-w-0">
+                      <h4 className="text-2xl font-bold text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors">
+                        {topMatch.title || topMatch.name}
+                      </h4>
+                      <p className="text-sm text-[var(--text-secondary)] truncate mt-1">
+                        {topMatch.entityType === 'artist'
+                          ? topMatch.genre || 'Artist'
+                          : topMatch.artist}
+                      </p>
+                    </div>
+
+                    <div className="w-12 h-12 rounded-xl bg-[var(--accent)] text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform shrink-0">
+                      {topMatch.entityType === 'song' ? (
+                        <Play className="w-5 h-5 fill-current ml-0.5" />
+                      ) : (
+                        <ChevronRight className="w-5 h-5" />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Next 4 Intermixed Items (Songs, Artists, or Albums) */}
+            <div className="lg:col-span-7 flex flex-col">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">Best Matches</h3>
+              </div>
+              <div className="space-y-2 flex-1 flex flex-col justify-between">
+                {intermixedFeed.slice(1, 5).map((item, idx) => {
+                  const type = item.entityType || 'song';
+                  const isCurrentSong = type === 'song' && currentTrack?.id === item.id;
+
+                  if (type === 'artist') {
+                    return (
+                      <div
+                        key={`top-artist-${item.id}-${idx}`}
+                        onClick={() => onSelectArtist(item.id)}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/30 transition-all group cursor-pointer"
+                      >
+                        <div className="flex items-center space-x-3.5 min-w-0 flex-1">
+                          <div className="relative w-12 h-12 rounded-full overflow-hidden flex-shrink-0 bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
+                            {item.artworkUrl ? (
+                              <img src={item.artworkUrl} alt={item.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <User className="w-6 h-6 text-[var(--text-secondary)]" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors">
+                                {item.name}
+                              </p>
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-[9px] font-mono uppercase">
+                                Artist
+                              </span>
+                            </div>
+                            <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">{item.genre || 'Artist Profile'}</p>
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] group-hover:text-[var(--accent)] mr-2" />
+                      </div>
+                    );
+                  }
+
+                  if (type === 'album') {
+                    return (
+                      <div
+                        key={`top-album-${item.id}-${idx}`}
+                        onClick={() => onSelectAlbum(item.id)}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/30 transition-all group cursor-pointer"
+                      >
+                        <div className="flex items-center space-x-3.5 min-w-0 flex-1">
+                          <div className="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
+                            {item.artworkUrl ? (
+                              <img src={item.artworkUrl} alt={item.title} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Disc className="w-6 h-6 text-[var(--text-secondary)]" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors">
+                                {item.title}
+                              </p>
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-[9px] font-mono uppercase">
+                                Album
+                              </span>
+                            </div>
+                            <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">{item.artist}</p>
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] group-hover:text-[var(--accent)] mr-2" />
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={`top-song-${item.id}-${idx}`}
+                      className={`flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border transition-all group cursor-pointer ${
+                        isCurrentSong ? 'border-[var(--accent)]/40 bg-[var(--surface-elevated)]' : 'border-[var(--border-subtle)]'
+                      }`}
+                      onMouseEnter={() => startHoverPreview(item)}
+                      onMouseLeave={() => stopHoverPreview()}
+                      onClick={() => onPlayTrack(item)}
+                    >
+                      <div className="flex items-center space-x-3.5 min-w-0 flex-1">
+                        <div className="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-[var(--surface-elevated)]">
+                          <img src={item.artworkUrl} alt={item.title} className="w-full h-full object-cover" />
+                          <div className={`absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity ${isCurrentSong ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                            <Play className="w-5 h-5 text-white fill-current" />
+                          </div>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className={`text-sm font-semibold truncate ${isCurrentSong ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>
+                              {item.title}
+                            </p>
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-[9px] font-mono uppercase">
+                              {previewingTrackId === item.id ? 'Previewing' : 'Song'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                            {item.artist} {item.album ? `• ${item.album}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center space-x-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onToggleLike(item); }}
+                          className={`p-2 rounded-lg hover:bg-[var(--surface-base)] ${isLiked(item.id) ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                        >
+                          <Heart className={`w-4 h-4 ${isLiked(item.id) ? 'fill-current' : ''}`} />
+                        </button>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onAddToQueue(item); }}
+                          className="p-2 rounded-lg hover:bg-[var(--surface-base)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          title="Add to Queue"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        )}
 
-        {/* Results Container */}
-        <div className="flex-1">{renderContent()}</div>
-      </div>
+          {/* Complete Intermixed Feed */}
+          {intermixedFeed.length > 5 && (
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">More Results</h3>
+                  <p className="text-xs text-[var(--text-secondary)]">Songs, artists, and albums blended together</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {intermixedFeed.slice(5).map((item, idx) => {
+                  const type = item.entityType || 'song';
+                  const isCurrentSong = type === 'song' && currentTrack?.id === item.id;
+
+                  if (type === 'artist') {
+                    return (
+                      <div
+                        key={`mix-artist-${item.id}-${idx}`}
+                        onClick={() => onSelectArtist(item.id)}
+                        className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/30 transition-all group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          <div className="w-12 h-12 rounded-full overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border-subtle)] shrink-0">
+                            {item.artworkUrl ? (
+                              <img src={item.artworkUrl} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <User className="w-5 h-5 text-[var(--text-secondary)]" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-[9px] font-mono uppercase">
+                                Artist
+                              </span>
+                            </div>
+                            <p className="text-sm font-semibold text-[var(--text-primary)] truncate mt-1 group-hover:text-[var(--accent)] transition-colors">
+                              {item.name}
+                            </p>
+                            <p className="text-xs text-[var(--text-secondary)] truncate">{item.genre || 'Artist'}</p>
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] group-hover:text-[var(--accent)] shrink-0" />
+                      </div>
+                    );
+                  }
+
+                  if (type === 'album') {
+                    return (
+                      <div
+                        key={`mix-album-${item.id}-${idx}`}
+                        onClick={() => onSelectAlbum(item.id)}
+                        className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/30 transition-all group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          <div className="w-12 h-12 rounded-lg overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border-subtle)] shrink-0">
+                            {item.artworkUrl ? (
+                              <img src={item.artworkUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Disc className="w-5 h-5 text-[var(--text-secondary)]" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-[9px] font-mono uppercase">
+                                Album
+                              </span>
+                            </div>
+                            <p className="text-sm font-semibold text-[var(--text-primary)] truncate mt-1 group-hover:text-[var(--accent)] transition-colors">
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-[var(--text-secondary)] truncate">{item.artist}</p>
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] group-hover:text-[var(--accent)] shrink-0" />
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={`mix-song-${item.id}-${idx}`}
+                      onMouseEnter={() => startHoverPreview(item)}
+                      onMouseLeave={() => stopHoverPreview()}
+                      onClick={() => onPlayTrack(item)}
+                      className={`flex items-center justify-between p-3 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border transition-all group cursor-pointer ${
+                        isCurrentSong ? 'border-[var(--accent)]/40 bg-[var(--surface-elevated)]' : 'border-[var(--border-subtle)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                        <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-[var(--surface-elevated)] shrink-0">
+                          {item.artworkUrl ? (
+                            <img src={item.artworkUrl} alt={item.title} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <Music className="w-5 h-5 text-[var(--text-secondary)]" />
+                            </div>
+                          )}
+                          <div className={`absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity ${isCurrentSong ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                            <Play className="w-4 h-4 text-white fill-current" />
+                          </div>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-[9px] font-mono uppercase">
+                              {previewingTrackId === item.id ? 'Previewing' : 'Song'}
+                            </span>
+                          </div>
+                          <p className={`text-sm font-semibold truncate mt-1 ${isCurrentSong ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>
+                            {item.title}
+                          </p>
+                          <p className="text-xs text-[var(--text-secondary)] truncate">{item.artist}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center space-x-1 shrink-0">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onToggleLike(item); }}
+                          className={`p-1.5 rounded-lg hover:bg-[var(--surface-base)] ${isLiked(item.id) ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                        >
+                          <Heart className={`w-4 h-4 ${isLiked(item.id) ? 'fill-current' : ''}`} />
+                        </button>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onAddToQueue(item); }}
+                          className="p-1.5 rounded-lg hover:bg-[var(--surface-base)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          title="Add to Queue"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SONGS TAB */}
+      {activeFilter === 'songs' && results.songs.length > 0 && (
+        <div>
+          <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4">Songs</h3>
+          <div className="space-y-2">
+            {results.songs.map((track) => {
+              const isCurrent = currentTrack?.id === track.id;
+              return (
+                <div
+                  key={track.id}
+                  className={`flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border transition-colors group cursor-pointer ${
+                    isCurrent ? 'border-[var(--accent)]/40 bg-[var(--surface-elevated)]' : 'border-[var(--border-subtle)]'
+                  }`}
+                  onMouseEnter={() => startHoverPreview(track)}
+                  onMouseLeave={() => stopHoverPreview()}
+                  onClick={() => onPlayTrack(track)}
+                >
+                  <div className="flex items-center space-x-3.5 min-w-0 flex-1">
+                    <div className="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-[var(--surface-elevated)]">
+                      <img src={track.artworkUrl} alt={track.title} className="w-full h-full object-cover" />
+                      <div className={`absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity ${isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                        <Play className="w-5 h-5 text-white fill-current" />
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-sm font-semibold truncate ${isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>
+                        {track.title}
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                        {track.artist} {track.album ? `• ${track.album}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-1">
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onToggleLike(track); }}
+                      className={`p-2 rounded-lg hover:bg-[var(--surface-base)] ${isLiked(track.id) ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                    >
+                      <Heart className={`w-4 h-4 ${isLiked(track.id) ? 'fill-current' : ''}`} />
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onAddToQueue(track); }}
+                      className="p-2 rounded-lg hover:bg-[var(--surface-base)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ARTISTS TAB */}
+      {activeFilter === 'artists' && results.artists.length > 0 && (
+        <div>
+          <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4">Artists</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {results.artists.map((artist) => (
+              <div
+                key={artist.id}
+                onClick={() => onSelectArtist(artist.id)}
+                className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-4 rounded-2xl transition-all cursor-pointer group text-center flex flex-col items-center"
+              >
+                <div className="w-24 h-24 rounded-full bg-[var(--surface-elevated)] mb-3 flex items-center justify-center overflow-hidden shadow-md group-hover:scale-105 transition-transform border border-[var(--border-subtle)]">
+                  {artist.artworkUrl ? (
+                    <img src={artist.artworkUrl} alt={artist.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-10 h-10 text-[var(--text-secondary)] group-hover:text-[var(--accent)] transition-colors" />
+                  )}
+                </div>
+                <h4 className="font-semibold text-[var(--text-primary)] text-sm truncate w-full group-hover:text-[var(--accent)] transition-colors">{artist.name}</h4>
+                <p className="text-xs text-[var(--text-secondary)] mt-1 truncate w-full">{artist.genre || 'Artist'}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ALBUMS TAB */}
+      {activeFilter === 'albums' && results.albums.length > 0 && (
+        <div>
+          <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4">Albums</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {results.albums.map((album) => (
+              <div
+                key={album.id}
+                onClick={() => onSelectAlbum(album.id)}
+                className="bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3.5 rounded-2xl transition-all cursor-pointer group flex flex-col"
+              >
+                <div className="w-full aspect-square rounded-xl overflow-hidden mb-3 bg-[var(--surface-elevated)] relative shadow-sm">
+                  {album.artworkUrl ? (
+                    <img src={album.artworkUrl} alt={album.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <Disc className="w-10 h-10 text-[var(--text-secondary)]" />
+                    </div>
+                  )}
+                </div>
+                <h4 className="font-semibold text-[var(--text-primary)] text-sm truncate w-full group-hover:text-[var(--accent)] transition-colors">{album.title}</h4>
+                <p className="text-xs text-[var(--text-secondary)] mt-1 truncate w-full">{album.artist}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

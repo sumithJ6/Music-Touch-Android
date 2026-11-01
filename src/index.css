@@ -6,7 +6,6 @@
   --font-display: 'Cabinet Grotesk', 'Clash Display', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Linear / Teenage Engineering Minimalist Craft Palette */
   --color-zinc-950: var(--surface-base);
   --color-zinc-900: var(--surface-raised);
   --color-zinc-800: var(--border-str);
@@ -25,7 +24,7 @@
   --color-purple-500: var(--accent);
   --color-purple-400: var(--accent-hover);
   --color-red-500: #ef4444;
-  --color-red-400: #f87171;
+  --color-red-400: #dc2626;
 
   --spacing-1: var(--space-1);
   --spacing-2: var(--space-2);
@@ -40,8 +39,7 @@
 }
 
 @layer base {
-  :root,
-  .dark {
+  :root {
     /* 4px base unit */
     --space-1: 4px;
     --space-2: 8px;
@@ -54,16 +52,41 @@
     --space-12: 48px;
     --space-16: 64px;
 
-    /* Warm Stone / Zinc Neutral Dark Palette (Linear / Teenage Engineering) */
+    /* Default Theme: Almost White & Emerald Green */
+    --surface-base: #f6faf7;
+    --surface-raised: #ffffff;
+    --surface-elevated: #ebf3ee;
+    --surface-highlight: #dfece4;
+
+    --text-primary: #0f1f17;
+    --text-secondary: #375143;
+    --text-muted: #5e786a;
+
+    /* Vibrant Emerald Green Accent */
+    --accent: #10b981;
+    --accent-hover: #059669;
+    --text-on-accent: #ffffff;
+
+    --border-subtle: rgba(15, 31, 23, 0.1);
+    --border-str: rgba(15, 31, 23, 0.16);
+
+    --shadow-color: rgba(15, 31, 23, 0.06);
+    --shadow-color-strong: rgba(15, 31, 23, 0.12);
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    /* Dark Mode Option: Dark Black & Precision Orange */
     --surface-base: #121214;
     --surface-raised: #18181b;
     --surface-elevated: #222226;
+    --surface-highlight: #2c2c32;
 
     --text-primary: #f4f4f5;
     --text-secondary: #a1a1aa;
     --text-muted: #71717a;
 
-    /* Precision Hardware Orange-Amber / Sage Accent */
+    /* Precision Hardware Orange-Amber Accent */
     --accent: #e56b38;
     --accent-hover: #f07b49;
     --text-on-accent: #ffffff;
@@ -150,7 +173,6 @@
   input, textarea {
     user-select: auto;
   }
-  /* Crisp 150ms tactile button feedback without heavy shadows */
   button {
     transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease, color 150ms ease !important;
   }
@@ -158,7 +180,6 @@
     transform: scale(0.97);
   }
 
-  /* Card & row interactions */
   .cursor-pointer {
     transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease !important;
   }

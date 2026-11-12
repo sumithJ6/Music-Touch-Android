@@ -67,8 +67,16 @@ export default function QueueList({
     setDragOverIndex(null);
   };
 
+  const formatDuration = (dur?: number) => {
+    if (!dur || isNaN(dur) || dur <= 0) return '3:15';
+    const totalSec = dur > 1000 ? Math.floor(dur / 1000) : Math.floor(dur);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  };
+
   return (
-    <div className="space-y-1.5">
+    <div className="bg-[var(--surface-raised)] border border-[var(--border-subtle)] rounded-xl overflow-hidden divide-y divide-[var(--border-subtle)] shadow-sm">
       {queue.map((track, index) => {
         const isCurrent = currentTrack && currentTrack.id === track.id;
         const isDragged = draggedIndex === index;
@@ -83,74 +91,88 @@ export default function QueueList({
             onDragLeave={handleDragLeave}
             onDrop={e => handleDrop(e, index)}
             onDragEnd={handleDragEnd}
-            className={`group flex items-center justify-between p-2.5 rounded-xl transition-all border ${
+            className={`group flex items-center justify-between px-3 py-1.5 h-[42px] transition-colors ${
               isCurrent
-                ? 'bg-[var(--accent)]/10 border-[var(--accent)]/40 text-[var(--accent)]'
-                : 'bg-[var(--surface-raised)] hover:bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                ? 'bg-[var(--accent)]/12 text-[var(--accent)]'
+                : 'hover:bg-[var(--surface-elevated)] text-[var(--text-primary)]'
             } ${isDragged ? 'opacity-40' : 'opacity-100'} ${
               isDragOver ? 'border-t-2 border-t-[var(--accent)]' : ''
             }`}
           >
-            <div className="flex items-center space-x-3 flex-1 min-w-0">
+            <div className="flex items-center space-x-2.5 flex-1 min-w-0">
               {onReorderQueue && (
-                <div className="cursor-grab active:cursor-grabbing text-[var(--text-secondary)] hover:text-[var(--text-primary)] p-1">
-                  <GripVertical className="w-4 h-4" />
+                <div className="cursor-grab active:cursor-grabbing text-[var(--text-secondary)] hover:text-[var(--text-primary)] p-0.5">
+                  <GripVertical className="w-3.5 h-3.5" />
                 </div>
               )}
+              <span
+                className={`text-[11px] font-mono tabular-nums w-5 text-right shrink-0 ${
+                  isCurrent ? 'text-[var(--accent)] font-bold' : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {String(index + 1).padStart(2, '0')}
+              </span>
               <div
-                className="relative w-11 h-11 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer bg-[var(--surface-elevated)]"
+                className="relative w-7 h-7 rounded overflow-hidden flex-shrink-0 cursor-pointer bg-[var(--surface-elevated)]"
                 onClick={() => onPlayTrack(track)}
               >
-                <img
-                  src={track.artworkUrl}
-                  alt={track.title}
-                  className="w-full h-full object-cover"
-                />
+                {track.artworkUrl ? (
+                  <img
+                    src={track.artworkUrl}
+                    alt={track.title}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src =
+                        'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&auto=format&fit=crop&q=80';
+                    }}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <Music className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+                  </div>
+                )}
                 <div
                   className={`absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity ${
                     isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                   }`}
                 >
                   {isCurrent && isPlaying ? (
-                    <Volume2 className="w-4 h-4 text-[var(--accent)] animate-pulse" />
+                    <Volume2 className="w-3.5 h-3.5 text-[var(--accent)] animate-pulse" />
                   ) : (
-                    <Play className="w-4 h-4 text-white fill-current" />
+                    <Play className="w-3 h-3 text-white fill-current" />
                   )}
                 </div>
               </div>
 
               <div
-                className="flex-1 min-w-0 cursor-pointer"
+                className="flex-1 min-w-0 cursor-pointer flex items-center gap-2"
                 onClick={() => onPlayTrack(track)}
               >
                 <p
-                  className={`text-sm font-medium truncate ${
+                  className={`text-xs sm:text-sm font-medium truncate ${
                     isCurrent ? 'text-[var(--accent)] font-semibold' : 'text-[var(--text-primary)]'
                   }`}
                 >
                   {track.title}
                 </p>
-                <p className="text-xs text-[var(--text-secondary)] truncate">{track.artist}</p>
+                <span className="text-[var(--text-secondary)] text-xs hidden sm:inline">·</span>
+                <p className="text-xs text-[var(--text-secondary)] truncate hidden sm:inline max-w-[200px]">
+                  {track.artist}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center space-x-3 ml-4">
-              <span className="text-xs font-mono text-[var(--text-secondary)] hidden sm:inline-block">
-                {track.duration
-                  ? `${Math.floor(track.duration / 60000)}:${(
-                      (track.duration % 60000) /
-                      1000
-                    )
-                      .toFixed(0)
-                      .padStart(2, '0')}`
-                  : ''}
+            <div className="flex items-center space-x-2.5 ml-3">
+              <span className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)] hidden sm:inline-block">
+                {formatDuration(track.duration)}
               </span>
               <button
                 onClick={() => onRemoveFromQueue(index)}
-                className="p-1.5 text-[var(--text-secondary)] hover:text-red-500 rounded-lg hover:bg-[var(--surface-base)] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                className="p-1 text-[var(--text-secondary)] hover:text-red-500 rounded hover:bg-[var(--surface-base)] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                 title="Kick Out of Queue"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

@@ -6,7 +6,29 @@ declare global {
   interface Window {
     onYouTubeIframeAPIReady: () => void;
     YT: any;
+    __musictouchPrebufferCache?: Map<
+      string,
+      { videoIds: string[]; previewUrl: string | null; timestamp: number }
+    >;
   }
+}
+
+export function getPrebufferCache() {
+  if (typeof window === 'undefined') {
+    return new Map<string, { videoIds: string[]; previewUrl: string | null; timestamp: number }>();
+  }
+  if (!window.__musictouchPrebufferCache) {
+    window.__musictouchPrebufferCache = new Map();
+  }
+  return window.__musictouchPrebufferCache;
+}
+
+export function buildPrebufferKey(trackId?: string, title?: string, artist?: string, query?: string) {
+  return `${String(trackId || '').trim().toLowerCase()}::${String(title || '').trim().toLowerCase()}::${String(
+    artist || ''
+  )
+    .trim()
+    .toLowerCase()}::${String(query || '').trim().toLowerCase()}`;
 }
 
 interface YouTubeEmbedProps {
@@ -19,6 +41,7 @@ interface YouTubeEmbedProps {
   onPlayStateChange: (isPlaying: boolean) => void;
   onEnded: () => void;
   volume: number;
+  playbackRate?: number;
   seekTo: number | null;
   initialPosition?: number;
   onProgress: (playedSeconds: number, duration: number) => void;
@@ -38,6 +61,7 @@ export default function YouTubeEmbed({
   onPlayStateChange,
   onEnded,
   volume,
+  playbackRate = 1,
   seekTo,
   initialPosition = 0,
   onProgress,
@@ -65,6 +89,7 @@ export default function YouTubeEmbed({
 
   const isPlayingRef = useRef(isPlaying);
   const volumeRef = useRef(volume);
+  const playbackRateRef = useRef(playbackRate);
   const initialPositionRef = useRef(initialPosition);
   const videoIdsRef = useRef<string[]>(videoIds);
   const previewUrlRef = useRef<string | null>(previewUrl);
@@ -76,20 +101,45 @@ export default function YouTubeEmbed({
   const onProgressRef = useRef(onProgress);
   const onAvailabilityChangeRef = useRef(onAvailabilityChange);
 
-  useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
-  useEffect(() => { volumeRef.current = volume; }, [volume]);
-  useEffect(() => { initialPositionRef.current = initialPosition; }, [initialPosition]);
-  useEffect(() => { videoIdsRef.current = videoIds; }, [videoIds]);
-  useEffect(() => { previewUrlRef.current = previewUrl; }, [previewUrl]);
-  useEffect(() => { propPreviewUrlRef.current = propPreviewUrl; }, [propPreviewUrl]);
-  useEffect(() => { queryRef.current = query; }, [query]);
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+  useEffect(() => {
+    volumeRef.current = volume;
+  }, [volume]);
+  useEffect(() => {
+    playbackRateRef.current = playbackRate;
+  }, [playbackRate]);
+  useEffect(() => {
+    initialPositionRef.current = initialPosition;
+  }, [initialPosition]);
+  useEffect(() => {
+    videoIdsRef.current = videoIds;
+  }, [videoIds]);
+  useEffect(() => {
+    previewUrlRef.current = previewUrl;
+  }, [previewUrl]);
+  useEffect(() => {
+    propPreviewUrlRef.current = propPreviewUrl;
+  }, [propPreviewUrl]);
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
   useEffect(() => {
     trackKeyRef.current = `${trackId || ''}:::${trackTitle || ''}:::${trackArtist || ''}:::${query}`;
   }, [trackId, trackTitle, trackArtist, query]);
-  useEffect(() => { onPlayStateChangeRef.current = onPlayStateChange; }, [onPlayStateChange]);
-  useEffect(() => { onEndedRef.current = onEnded; }, [onEnded]);
-  useEffect(() => { onProgressRef.current = onProgress; }, [onProgress]);
-  useEffect(() => { onAvailabilityChangeRef.current = onAvailabilityChange; }, [onAvailabilityChange]);
+  useEffect(() => {
+    onPlayStateChangeRef.current = onPlayStateChange;
+  }, [onPlayStateChange]);
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+  }, [onEnded]);
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+  }, [onProgress]);
+  useEffect(() => {
+    onAvailabilityChangeRef.current = onAvailabilityChange;
+  }, [onAvailabilityChange]);
 
   const currentVideoId = videoIds[currentIndex] || null;
 
@@ -141,6 +191,22 @@ export default function YouTubeEmbed({
   ) => {
     if (reqId !== activeRequestIdRef.current) return;
 
+    // 0ms Instant Pre-Buffer Check
+    const cache = getPrebufferCache();
+    const exactKey = buildPrebufferKey(trackId, trackTitle, trackArtist, searchQuery);
+    const titleArtistKey = buildPrebufferKey('', trackTitle, trackArtist, '');
+    const cachedHit = cache.get(exactKey) || (trackTitle && trackArtist ? cache.get(titleArtistKey) : undefined);
+
+    if (cachedHit && cachedHit.videoIds.length > 0 && retryCountRef.current === 0) {
+      setPreviewUrl(cachedHit.previewUrl || fallbackPreview || null);
+      setVideoIds(cachedHit.videoIds);
+      setCurrentIndex(0);
+      setUsePreview(false);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -162,7 +228,6 @@ export default function YouTubeEmbed({
       );
       const data = await res.json();
 
-      // Always verify that the user hasn't clicked a different song or advanced the queue while fetching
       if (reqId !== activeRequestIdRef.current) return;
 
       if (!res.ok) {
@@ -182,6 +247,18 @@ export default function YouTubeEmbed({
           : [];
 
       if (resolvedIds.length > 0) {
+        cache.set(exactKey, {
+          videoIds: resolvedIds,
+          previewUrl: resolvedPreview,
+          timestamp: Date.now()
+        });
+        if (trackTitle && trackArtist) {
+          cache.set(titleArtistKey, {
+            videoIds: resolvedIds,
+            previewUrl: resolvedPreview,
+            timestamp: Date.now()
+          });
+        }
         setVideoIds(resolvedIds);
         setCurrentIndex(0);
         setUsePreview(false);
@@ -195,7 +272,7 @@ export default function YouTubeEmbed({
             : searchQuery.replace(/official audio|lyric video|audio/gi, '').trim();
         retryTimeoutRef.current = setTimeout(() => {
           fetchPlayableMedia(fallbackQuery, fallbackPreview, reqId);
-        }, 180);
+        }, 160);
       } else if (resolvedPreview) {
         setVideoIds([]);
         setUsePreview(true);
@@ -220,7 +297,7 @@ export default function YouTubeEmbed({
         }
         retryTimeoutRef.current = setTimeout(() => {
           fetchPlayableMedia(fallbackQuery, fallbackPreview, reqId);
-        }, 200);
+        }, 180);
       } else if (fallbackPreview) {
         setPreviewUrl(fallbackPreview);
         setVideoIds([]);
@@ -260,7 +337,6 @@ export default function YouTubeEmbed({
       return;
     }
 
-    // Stop any previous track's video/audio immediately so old audio never bleeds into the newly selected song
     if (audioRef.current) {
       try {
         audioRef.current.pause();
@@ -289,15 +365,22 @@ export default function YouTubeEmbed({
     }
 
     if (playerRef.current && typeof playerRef.current.stopVideo === 'function') {
-      try { playerRef.current.stopVideo(); } catch (e) {}
+      try {
+        playerRef.current.stopVideo();
+      } catch (e) {}
     }
 
     const audio = new Audio(previewUrl);
-    audio.volume = volumeRef.current / 100;
+    audio.volume = Math.max(0, Math.min(1, volumeRef.current / 100));
+    audio.playbackRate = playbackRateRef.current || 1;
     audioRef.current = audio;
 
     const handleLoadedMetadata = () => {
-      if (!hasAppliedInitialSeekRef.current && initialPositionRef.current > 0 && initialPositionRef.current < audio.duration) {
+      if (
+        !hasAppliedInitialSeekRef.current &&
+        initialPositionRef.current > 0 &&
+        initialPositionRef.current < audio.duration
+      ) {
         audio.currentTime = initialPositionRef.current;
         hasAppliedInitialSeekRef.current = true;
       }
@@ -347,9 +430,10 @@ export default function YouTubeEmbed({
   useEffect(() => {
     if (!apiReady || !currentVideoId || usePreview) return;
 
-    const startSec = !hasAppliedInitialSeekRef.current && initialPositionRef.current > 0
-      ? Math.floor(initialPositionRef.current)
-      : 0;
+    const startSec =
+      !hasAppliedInitialSeekRef.current && initialPositionRef.current > 0
+        ? Math.floor(initialPositionRef.current)
+        : 0;
 
     loadedVideoTrackKeyRef.current = `${trackKeyRef.current}:::${currentVideoId}`;
 
@@ -359,6 +443,11 @@ export default function YouTubeEmbed({
       } else {
         playerRef.current.cueVideoById({ videoId: currentVideoId, startSeconds: startSec });
       }
+      try {
+        if (typeof playerRef.current.setPlaybackRate === 'function') {
+          playerRef.current.setPlaybackRate(playbackRateRef.current || 1);
+        }
+      } catch {}
       hasAppliedInitialSeekRef.current = true;
       return;
     }
@@ -384,13 +473,17 @@ export default function YouTubeEmbed({
       events: {
         onReady: (event: any) => {
           event.target.setVolume(volumeRef.current);
+          try {
+            if (typeof event.target.setPlaybackRate === 'function') {
+              event.target.setPlaybackRate(playbackRateRef.current || 1);
+            }
+          } catch {}
           if (!hasAppliedInitialSeekRef.current && initialPositionRef.current > 0) {
             try {
               event.target.seekTo(initialPositionRef.current, true);
               hasAppliedInitialSeekRef.current = true;
             } catch (e) {}
           }
-          // Ensure loaded video matches the latest authoritative track from Player
           const latestVideoId = videoIdsRef.current[0];
           if (latestVideoId && latestVideoId !== currentVideoId) {
             event.target.loadVideoById({ videoId: latestVideoId, startSeconds: 0 });
@@ -404,7 +497,6 @@ export default function YouTubeEmbed({
         },
         onStateChange: (event: any) => {
           if (event.data === window.YT.PlayerState.PLAYING) {
-            // Double-check that the currently playing YouTube video ID belongs to the current active track
             try {
               const playingUrl = event.target?.getVideoUrl?.() || '';
               const activeIds = videoIdsRef.current;
@@ -416,11 +508,15 @@ export default function YouTubeEmbed({
                 event.target.loadVideoById({ videoId: activeIds[0], startSeconds: 0 });
                 return;
               }
+              if (typeof event.target.setPlaybackRate === 'function') {
+                event.target.setPlaybackRate(playbackRateRef.current || 1);
+              }
             } catch {}
 
             onPlayStateChangeRef.current(true);
             setError(null);
             if (progressInterval.current) clearInterval(progressInterval.current);
+            // 250ms high-precision progress loop for smooth karaoke lyric highlighting
             progressInterval.current = setInterval(() => {
               if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
                 const current = playerRef.current.getCurrentTime();
@@ -429,7 +525,7 @@ export default function YouTubeEmbed({
                   onProgressRef.current(current, duration);
                 }
               }
-            }, 1000);
+            }, 250);
           } else if (event.data === window.YT.PlayerState.PAUSED) {
             onPlayStateChangeRef.current(false);
             if (progressInterval.current) clearInterval(progressInterval.current);
@@ -441,7 +537,7 @@ export default function YouTubeEmbed({
         },
         onError: () => {
           const reqIdAtError = activeRequestIdRef.current;
-          setCurrentIndex((prevIndex) => {
+          setCurrentIndex(prevIndex => {
             const latestIds = videoIdsRef.current;
             const latestPreview = previewUrlRef.current;
             const latestQuery = queryRef.current;
@@ -451,12 +547,13 @@ export default function YouTubeEmbed({
               return prevIndex + 1;
             } else if (retryCountRef.current < MAX_RETRIES) {
               retryCountRef.current += 1;
-              const fallbackQuery = retryCountRef.current === 1
-                ? latestQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' video'
-                : latestQuery.split('-')[0].trim() + ' audio';
+              const fallbackQuery =
+                retryCountRef.current === 1
+                  ? latestQuery.replace(/official audio|lyric video|audio/gi, '').trim() + ' video'
+                  : latestQuery.split('-')[0].trim() + ' audio';
               retryTimeoutRef.current = setTimeout(
                 () => fetchPlayableMedia(fallbackQuery, latestPropPreview, reqIdAtError),
-                200
+                180
               );
               return prevIndex;
             } else if (latestPreview) {
@@ -495,7 +592,11 @@ export default function YouTubeEmbed({
     if (!playerRef.current || typeof playerRef.current.getPlayerState !== 'function') return;
     try {
       const state = playerRef.current.getPlayerState();
-      if (isPlaying && state !== window.YT?.PlayerState?.PLAYING && state !== window.YT?.PlayerState?.BUFFERING) {
+      if (
+        isPlaying &&
+        state !== window.YT?.PlayerState?.PLAYING &&
+        state !== window.YT?.PlayerState?.BUFFERING
+      ) {
         playerRef.current.playVideo();
       } else if (!isPlaying && state === window.YT?.PlayerState?.PLAYING) {
         playerRef.current.pauseVideo();
@@ -505,7 +606,7 @@ export default function YouTubeEmbed({
 
   useEffect(() => {
     if (usePreview && audioRef.current) {
-      audioRef.current.volume = volume / 100;
+      audioRef.current.volume = Math.max(0, Math.min(1, volume / 100));
       return;
     }
     if (!playerRef.current || typeof playerRef.current.setVolume !== 'function') return;
@@ -513,6 +614,17 @@ export default function YouTubeEmbed({
       playerRef.current.setVolume(volume);
     } catch (e) {}
   }, [volume, usePreview]);
+
+  useEffect(() => {
+    if (usePreview && audioRef.current) {
+      audioRef.current.playbackRate = playbackRate || 1;
+      return;
+    }
+    if (!playerRef.current || typeof playerRef.current.setPlaybackRate !== 'function') return;
+    try {
+      playerRef.current.setPlaybackRate(playbackRate || 1);
+    } catch (e) {}
+  }, [playbackRate, usePreview]);
 
   useEffect(() => {
     if (seekTo === null) return;
@@ -563,15 +675,21 @@ export default function YouTubeEmbed({
       {usePreview && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--surface-base)] z-10 p-6 text-center">
           <div className="w-14 h-14 rounded-2xl bg-[var(--accent)]/10 border border-[var(--accent)]/20 flex items-center justify-center mb-3">
-            <Music className="w-7 h-7 text-[var(--accent)] animate-pulse" />
+            <Music className="w-7 h-7 text-[var(--accent)]" />
           </div>
-          <p className="text-sm font-semibold text-[var(--text-primary)] mb-1">30-Second Studio Teaser</p>
+          <p className="text-sm font-semibold text-[var(--text-primary)] mb-1">
+            30-Second Studio Teaser
+          </p>
           <p className="text-xs text-[var(--text-secondary)] max-w-xs">
             The full video is acting like a diva right now, so here is the studio preview instead.
           </p>
         </div>
       )}
-      <div ref={containerRef} className="w-full h-full [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0" />
+      <div
+        ref={containerRef}
+        className="w-full h-full [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0"
+      />
     </div>
   );
 }
+
